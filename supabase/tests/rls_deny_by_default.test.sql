@@ -231,6 +231,36 @@ select announcement.id, member.id
        (values ('ffffffff-0000-0000-0000-000000000006'::uuid),
                ('eeeeeeee-0000-0000-0000-000000000156'::uuid)) as member (id)
  where announcement.title = 'rls-deal';
+-- R67 (#1232): a Form with a question of each kind of row below it, one
+-- earlier wording, one instance and a Response with an answer from each
+-- fixture Member. The owner writes them as the commands would; the Response
+-- owned by the claimless uid is the one an own-row limb would expose.
+insert into forms (title, instance_mode, created_by)
+  values ('rls-form', 'separate', 'ffffffff-0000-0000-0000-000000000006');
+insert into form_questions (form_id, position, type, text)
+  select id, 1, 'single_choice', 'rls-question' from forms where title = 'rls-form';
+insert into form_question_options (question_id, position, label)
+  select question.id, option.position, option.label
+    from form_questions as question,
+         (values (1, 'rls-yes'), (2, 'rls-no')) as option (position, label)
+   where question.text = 'rls-question';
+insert into form_wording_changes (question_id, field, previous_text)
+  select id, 'text', 'rls-earlier-question' from form_questions where text = 'rls-question';
+insert into form_instances (form_id, group_id, label)
+  select id, pg_temp.dept_group('edu'), 'rls-instance' from forms where title = 'rls-form';
+insert into form_responses (instance_id, member_id, role_at)
+  select instance.id, member.id, 'voluntar'
+    from form_instances as instance,
+         (values ('ffffffff-0000-0000-0000-000000000006'::uuid),
+                 ('eeeeeeee-0000-0000-0000-000000000156'::uuid)) as member (id)
+   where instance.label = 'rls-instance';
+insert into form_answers (response_id, question_id, option_id)
+  select response.id, option.question_id, option.id
+    from form_responses as response
+    join form_instances as instance on instance.id = response.instance_id
+    join form_questions as question on question.form_id = instance.form_id
+    join form_question_options as option on option.question_id = question.id and option.position = 1
+   where instance.label = 'rls-instance';
 
 -- ==================== The claimless sweep (AC) ====================
 -- `set role authenticated` with no JWT has no caller identity at all:

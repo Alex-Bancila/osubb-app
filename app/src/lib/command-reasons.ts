@@ -787,6 +787,64 @@ const REASON_COPY = new Map<string, string>([
     'adherence_message_changed',
     'Mesajul tocmai a fost actualizat. Citește noua versiune.',
   ],
+
+  /* ---- Forms (R67, #1232): writing a Form, its lock, archive and delete ---- */
+  ['form_manage_forbidden', 'Doar BC și Moderatorul pot scrie formulare.'],
+  ['invalid_form', 'Formularul nu mai este disponibil. Reîncarcă pagina.'],
+  ['form_not_found', 'Formularul nu mai există. Reîncarcă pagina.'],
+  [
+    'invalid_form_instance_mode',
+    'Alege cum se strâng răspunsurile: separat pe fiecare loc sau un singur set.',
+  ],
+  ['invalid_form_min_level', 'Alege nivelul minim din listă.'],
+  ['form_description_too_long', 'Descrierea are cel mult 2000 de caractere.'],
+  [
+    'form_locked',
+    'Formularul are deja răspunsuri, așa că poți schimba doar textele. Pentru altceva, folosește Duplică.',
+  ],
+  [
+    'form_has_responses',
+    'Formularul are răspunsuri și nu poate fi șters definitiv. Îl poți arhiva.',
+  ],
+  [
+    'form_in_use',
+    'Formularul este încă pus pe un anunț, un eveniment sau o resursă. Scoate-l de acolo, apoi șterge-l.',
+  ],
+  ['form_archived', 'Formularul este deja arhivat.'],
+  ['form_not_archived', 'Formularul nu este arhivat.'],
+  [
+    'invalid_questions',
+    'Întrebările nu au putut fi citite. Reîncarcă pagina și încearcă din nou.',
+  ],
+  ['questions_required', 'Adaugă cel puțin o întrebare.'],
+  ['too_many_questions', 'Un formular are cel mult 50 de întrebări.'],
+  ['invalid_question_type', 'Alege tipul întrebării din listă.'],
+  ['question_text_required', 'Scrie textul fiecărei întrebări.'],
+  ['question_text_too_long', 'O întrebare are cel mult 600 de caractere.'],
+  [
+    'scale_label_too_long',
+    'Eticheta de la capătul scalei are cel mult 80 de caractere.',
+  ],
+  ['too_few_options', 'O întrebare cu variante are cel puțin 2 variante.'],
+  ['too_many_options', 'O întrebare are cel mult 20 de variante.'],
+  ['option_label_required', 'Scrie textul fiecărei variante.'],
+  ['option_label_too_long', 'O variantă are cel mult 240 de caractere.'],
+  [
+    'duplicate_option_label',
+    'Două variante ale aceleiași întrebări nu pot avea același text.',
+  ],
+  [
+    'invalid_question_id',
+    'Formularul s-a schimbat între timp. Reîncarcă pagina.',
+  ],
+  [
+    'invalid_option_id',
+    'Formularul s-a schimbat între timp. Reîncarcă pagina.',
+  ],
+  [
+    'group_has_form_instances',
+    'Grupul nu poate fi șters definitiv: pe un anunț, un eveniment sau o resursă din el a fost pus un formular, iar răspunsurile rămân. Îl poți arhiva.',
+  ],
   /*
    * ---- #1143 (audit M27, L83): the refusals that had no copy ----
    * The audit's 22 (event_not_visible is now event_not_found, above), then

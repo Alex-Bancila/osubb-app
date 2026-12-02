@@ -88,3 +88,18 @@ it('names the Adherence Message: a save holds, an answer goes', () => {
     'confirmarea mesajului pentru Voluntarii Activi',
   ]);
 });
+
+/* R67 (#1232): a Form the Member wrote, an instance they closed and a
+   Response they sent all hold the account, under one kind. */
+it('names Forms once, whichever Form column holds the account', () => {
+  expect(memberHeldSentence({ 'forms.created_by': 1 })).toBe(
+    'Contul are istoric în formulare.',
+  );
+  expect(
+    memberHeldSentence({
+      'form_instances.closed_by': 1,
+      'form_responses.member_id': 2,
+      'announcements.created_by': 1,
+    }),
+  ).toBe('Contul are istoric în anunțuri și formulare.');
+});

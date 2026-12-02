@@ -28,7 +28,7 @@ set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
 
-select plan(50);
+select plan(52);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('10870000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -246,6 +246,14 @@ insert into public.retention_signals (kind, member_id, role_at_listing, reason)
 values ('adunarea_generala', pg_temp.u(31), 'vot', 'not_ubb_student');
 insert into public.member_imports (member_id, sheet_email, sheet_row, imported_by)
 values (pg_temp.u(4), 'member.4.1087@test.local', 3, pg_temp.u(32));
+-- R67 (#1232): a Form the Member wrote, and an instance another Member's Form
+-- placed that this Member closed.
+insert into public.forms (title, instance_mode, created_by)
+values ('Formular #1087', 'separate', pg_temp.u(36)),
+       ('Formular închis #1087', 'separate', pg_temp.u(4));
+insert into public.form_instances (form_id, group_id, label, closed_at, closed_by)
+select id, pg_temp.g('Grup #1087'), 'Închis #1087', now(), pg_temp.u(37)
+  from public.forms where title = 'Formular închis #1087';
 -- A table created after the R59 migration, naming Members with a cascade:
 -- nobody has decided it goes with an account, so it holds one.
 create table public.test_1087_future (member_id uuid not null references public.profiles (id) on delete cascade);
@@ -439,6 +447,10 @@ select is(pg_temp.held(pg_temp.u(31), 'retention_signals.member_id'), pg_temp.ex
   'a Retention Signal holds the account');
 select is(pg_temp.held(pg_temp.u(32), 'member_imports.imported_by'), pg_temp.expect_held(),
   'an import the Member ran holds the account');
+select is(pg_temp.held(pg_temp.u(36), 'forms.created_by'), pg_temp.expect_held(),
+  'a Form the Member wrote holds the account');
+select is(pg_temp.held(pg_temp.u(37), 'form_instances.closed_by'), pg_temp.expect_held(),
+  'closing a Form''s instance holds the account');
 select is(pg_temp.held(pg_temp.u(33), 'test_1087_future.member_id'), pg_temp.expect_held(),
   'a table added later holds the account until someone decides its rows go with it');
 select is(pg_temp.held(pg_temp.u(34), 'profiles.test_1087_mentor'), pg_temp.expect_held(),
@@ -455,7 +467,7 @@ reset role;
 select is((select count(*) from public.profiles where id = any (array[
             pg_temp.u(20), pg_temp.u(21), pg_temp.u(22), pg_temp.u(23), pg_temp.u(24), pg_temp.u(25),
             pg_temp.u(26), pg_temp.u(28), pg_temp.u(29), pg_temp.u(30), pg_temp.u(31), pg_temp.u(32),
-            pg_temp.u(33), pg_temp.u(34)])), 14::bigint,
+            pg_temp.u(33), pg_temp.u(34), pg_temp.u(36), pg_temp.u(37)])), 16::bigint,
   'every refused Member is still there');
 
 -- ==================== 6. The last active BC member and Moderator ====================
