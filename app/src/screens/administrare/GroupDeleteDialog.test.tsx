@@ -32,6 +32,7 @@ const EMPTY: GroupDeletePreview = {
   campaigns: 0,
   applications: 0,
   requests: 0,
+  formInstances: 0,
   protected: false,
 };
 const FULL: GroupDeletePreview = {
@@ -240,6 +241,22 @@ it('says a protected Group cannot be deleted and offers only Păstrează -- arch
       .map((button) => button.textContent),
   ).toEqual(['Păstrează', '']);
   expect(within(dialog).queryByRole('textbox')).toBeNull();
+});
+
+it('keeps a Group holding a Form Instance: no delete in either mode, archiving offered (#1232)', async () => {
+  preview({ ...FULL, formInstances: 3 });
+  const user = userEvent.setup();
+  show();
+  const dialog = await open(user);
+  expect(dialog).toHaveAccessibleDescription(
+    'Logistică nu poate fi șters definitiv: pe anunțurile, evenimentele sau resursele lui a fost pus un formular în 3 locuri, iar răspunsurile rămân. Îl poți arhiva.',
+  );
+  expect(within(dialog).queryByRole('textbox')).toBeNull();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Șterge tot' }),
+  ).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: 'Arhivează' }));
+  expect(archive).toHaveBeenCalledTimes(1);
 });
 
 it('reads the preview again when the server says the Group changed', async () => {

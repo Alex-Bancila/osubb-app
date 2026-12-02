@@ -41,6 +41,11 @@ export type GroupDeletePreview = {
   campaigns: number;
   applications: number;
   requests: number;
+  /**
+   * Form Instances placed on the subtree's items, closed ones included
+   * (#1232): while there is one, `delete_group` refuses in either mode.
+   */
+  formInstances: number;
   protected: boolean;
 };
 
@@ -95,6 +100,7 @@ export function readGroupDeletePreview(value: Json): GroupDeletePreview {
     campaigns: count(row.campaigns),
     applications: count(row.applications),
     requests: count(row.requests),
+    formInstances: count(row.form_instances),
     protected: row.protected === true,
   };
 }

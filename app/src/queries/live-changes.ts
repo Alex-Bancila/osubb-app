@@ -166,6 +166,17 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
     'evaluation_settings',
     [keys.evaluation.all, keys.points.all, keys.campaigns.all],
   ],
+  /* R67: a Form and its questions, options and earlier wordings (Formulare
+     and the editor). An instance or a Response moves BC's lock and use of a
+     Form (`form_states`); an answer moves the results read under the same
+     family. */
+  ['forms', [keys.forms.all]],
+  ['form_questions', [keys.forms.all]],
+  ['form_question_options', [keys.forms.all]],
+  ['form_wording_changes', [keys.forms.all]],
+  ['form_instances', [keys.forms.all]],
+  ['form_responses', [keys.forms.all]],
+  ['form_answers', [keys.forms.all]],
 ]);
 
 /**
