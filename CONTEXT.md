@@ -313,7 +313,7 @@ A Member's recorded presence at an Event: they give the Presence Code its manage
 _Avoid_: Attendance (the code's old name for the RSVP list), check-in, RSVP (an intention, not presence), participation
 
 **Presence Code** (Cod de prezență):
-What an Event's managers show so that Members can prove they are in the room: a QR with a short number beneath it, both replaced every few moments, so a photograph sent to someone elsewhere is worth nothing (ruling R67). A Member scans the QR with their camera, or opens the Event in the application and types the number; either way only the code on show at that moment is accepted. It cannot be printed: it exists only on the screen of a manager who is showing it, and it can be shown only around the Event, from one hour before its start until two hours after its end, never for a cancelled Event or one that is still a Cerere de aprobare.
+What an Event's managers show so that Members can prove they are in the room: a QR with a short number beneath it, both replaced every few moments, so a photograph sent to someone elsewhere is worth nothing (ruling R67). A Member scans the QR with their camera, or opens the Event in the application and types the number; either way only the code on show at that moment is accepted. It cannot be printed: it exists only on the screen of a manager who is showing it, and it can be shown only around the Event, from one hour before its start until two hours after its end, never for a cancelled Event or one that is still a Cerere de aprobare. An Event with no end counts as ending at midnight after the day it starts, and one that is Toată ziua at midnight after its last day.
 _Avoid_: QR alone (the number is the same code), PIN, token, check-in code
 
 ## Communication
