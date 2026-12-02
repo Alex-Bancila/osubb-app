@@ -309,7 +309,7 @@ The Privacy Notice names the new personal data before any Member's answers are s
 
 ### What to build
 
-- A migration setting `privacy_notice_version` to 1.6, and the text in `screens/privacy/PrivacyNoticeContent.tsx`:
+- Version 1.6 of the text in `docs/legal/politica-de-confidentialitate.md` (the source of truth) and in `app/src/screens/privacy/PrivacyNoticeContent.tsx`, and in the same PR a migration raising `privacy_notice_version` to 1.6:
   - Section 2: a Form's answers, with the Role held then and, for some Forms, the Groups and the Resource or Announcement the Form was opened from; Presence at Events.
   - Section 4: who reads them. BC and the Moderator; the managers of the item a Form sits on; for the list of those present also every BCE member.
   - That BC can delete the answers of a Form that is no longer in use.
@@ -331,7 +331,7 @@ Named answers and a record of who was at an Event are new personal data. A new v
 
 ### Required tests
 
-- The existing Privacy Notice suites, moved to 1.6.
+- The existing Privacy Notice suites, moved to 1.6: `supabase/tests/privacy_notice_acknowledgements.test.sql`, `supabase/tests/org_settings.test.sql`, `app/src/screens/privacy/privacy-notice.test.tsx`, `app/src/components/shell/PrivacyGate.test.tsx`.
 
 ### Blocked by
 
