@@ -2,7 +2,7 @@
 
 - **Date:** 2026-11-16
 - **Decided in:** the design session of 2026-11-16 (ruling R67), one question at a time, and completed on 2026-12-02 with the fourteen points the five prototypes left open and the choice of direction.
-- **Status:** the rules and the UI direction are decided (§UI directions). Nothing is built. Issue drafts: `docs/superpowers/plans/2026-12-02-forms-resources-presence-issue-drafts.md`.
+- **Status:** the rules and the UI direction are decided (§UI directions). Nothing is built. Issues: umbrella #1231 and #1232 to #1242, filed on 2026-12-02 from `docs/superpowers/plans/2026-12-02-forms-resources-presence-issue-drafts.md`.
 - **Amends:** ADR-0008 where an Event knows only who intends to come (RSVP); ruling R59's list of what gives a Member history (a Form Response, a Presence); ruling R43's list of pages that open on Grupuri preferate (Resurse); ruling R53's Reminders (one more); `CONTEXT.md` §Forms and Resources (new: **Form**, **Form Instance**, **Form Response**, **Resource**), §Calendar (**Presence**, **Presence Code**, **RSVP**), §Communication (**Announcement**, **Reminder**, **Grupuri preferate**), §Members and structure (**Minimum Level**) and §Access (**Member Deletion**).
 
 ## The request
@@ -206,11 +206,11 @@ The draft kept on the device, the editor's warning, the 20 answers at a time, th
 
 ## Delivery
 
-Three parts, in this order, each its own issues and PRs with tests; issue drafts go to a file for review before anything is filed.
+Three parts, in this order, each its own issues and PRs with tests, under umbrella #1231.
 
-1. **Forms**: §A, Formulare, answering, the Form on an Announcement, the Privacy Notice.
-2. **Resurse**: §B, the page, the navigation entry, the Form on a Resource, "Postează în Resurse".
-3. **Presence**: §C and its pages; drops `events.has_qr`.
+1. **Forms** (#1232 to #1236): §A, Formulare, answering, the Form on an Announcement, the Privacy Notice.
+2. **Resurse** (#1237, #1238): §B, the page, the navigation entry, the Form on a Resource, "Postează în Resurse".
+3. **Presence** (#1239 to #1242): §C and its pages; drops `events.has_qr`.
 
 Every migration is dated after the newest on `main` when it is written.
 

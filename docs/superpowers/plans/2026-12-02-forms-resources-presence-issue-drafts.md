@@ -1,31 +1,31 @@
 # Forms, Resurse and Presence — issue drafts (ruling R67)
 
-**Status: drafts for Alex's review. Nothing is filed.** Written on 2026-12-02, after the fourteen open points of the spec and the UI direction were decided. Spec: `docs/superpowers/specs/2026-11-16-forms-resources-presence-design.md`.
+**Status: filed on 2026-12-02 after Alex's go-ahead.** The umbrella is #1231 and Issues 1 to 11 are #1232 to #1242, in order. The bodies below are the drafts as reviewed, with this file's own numbering ("Issue N"); the published issues carry the GitHub numbers. Written after the fourteen open points of the spec and the UI direction were decided. Spec: `docs/superpowers/specs/2026-11-16-forms-resources-presence-design.md`.
 
-## Before anything is filed
+## How they were filed
 
-- **No issue exists yet.** A search of `Alex-Bancila/osubb-app` on 2026-12-02 for Formulare, Resurse, Prezență and R67 found none, open or closed.
-- **The spec is not on `main`.** It and the glossary terms sit on the unpushed branch `claude/feedback-resources-qr-attendance-55b0af`. Every issue below cites the spec by path, so that branch goes first, as a docs-only PR.
-- **One new label is proposed:** `page-resurse`. Formulare uses `page-administrare`, Presence `page-calendar`.
-- **Order of creation:** the umbrella, then Issues 1 to 11 in number order, so each `Blocked by` can name real numbers. "Issue N" below is this file's numbering; the published bodies carry the GitHub numbers.
-- **Still Alex's to correct:** the four Romanian sentences a Member reads when present without points (Issue 9), and the text of Privacy Notice 1.6 (Issue 5).
+- **No duplicate existed.** A search of `Alex-Bancila/osubb-app` on 2026-12-02 for Formulare, Resurse, Prezență and R67 found no issue, open or closed.
+- **The spec reaches `main` through PR #1230,** a docs-only PR of branch `claude/feedback-resources-qr-attendance-55b0af`. Every issue cites the spec by path.
+- **One new label was created:** `page-resurse`. Formulare uses `page-administrare`, Presence `page-calendar`.
+- **Order of creation:** the umbrella, then Issues 1 to 11 in number order, so each `Blocked by` names real numbers.
+- **Still Alex's to correct:** the four Romanian sentences a Member reads when present without points (Issue 11), and the text of Privacy Notice 1.6 (Issue 5).
 
 ## Order and blockers
 
-| Issue | What                                                      | Part        | Blocked by |
-| ----- | --------------------------------------------------------- | ----------- | ---------- |
-| 0     | Umbrella                                                  | —           | —          |
-| 1     | Forms on the server: writing, the lock, wording history   | 1. Forms    | none       |
-| 2     | A Form on an Announcement: answering and reading (server) | 1. Forms    | 1          |
-| 3     | Formulare: the list and writing a Form (page)             | 1. Forms    | 1          |
-| 4     | Answering a Form and reading its answers (pages)          | 1. Forms    | 2, 3       |
-| 5     | Privacy Notice 1.6                                        | 1. Forms    | 2          |
-| 6     | Resurse on the server                                     | 2. Resurse  | 2          |
-| 7     | Resurse (page)                                            | 2. Resurse  | 4, 6       |
-| 8     | Presence on the server: setup and the Presence Code       | 3. Presence | 2          |
-| 9     | Presence on the server: the Form, the Task and the points | 3. Presence | 8          |
-| 10    | Presence for managers (pages)                             | 3. Presence | 4, 9       |
-| 11    | Presence for the Member (pages)                           | 3. Presence | 4, 9       |
+| Issue | GitHub | What                                                      | Part        | Blocked by |
+| ----- | ------ | --------------------------------------------------------- | ----------- | ---------- |
+| 0     | #1231  | Umbrella                                                  | —           | —          |
+| 1     | #1232  | Forms on the server: writing, the lock, wording history   | 1. Forms    | none       |
+| 2     | #1233  | A Form on an Announcement: answering and reading (server) | 1. Forms    | 1          |
+| 3     | #1234  | Formulare: the list and writing a Form (page)             | 1. Forms    | 1          |
+| 4     | #1235  | Answering a Form and reading its answers (pages)          | 1. Forms    | 2, 3       |
+| 5     | #1236  | Privacy Notice 1.6                                        | 1. Forms    | 2          |
+| 6     | #1237  | Resurse on the server                                     | 2. Resurse  | 2          |
+| 7     | #1238  | Resurse (page)                                            | 2. Resurse  | 4, 6       |
+| 8     | #1239  | Presence on the server: setup and the Presence Code       | 3. Presence | 2          |
+| 9     | #1240  | Presence on the server: the Form, the Task and the points | 3. Presence | 8          |
+| 10    | #1241  | Presence for managers (pages)                             | 3. Presence | 4, 9       |
+| 11    | #1242  | Presence for the Member (pages)                           | 3. Presence | 4, 9       |
 
 Issues 2 and 3 can run side by side once 1 is merged; so can 6 and 8 once 2 is merged, and 10 and 11 once 9 is. Two backend issues never run at once on one machine's local stack without the second stack (ports +100).
 
