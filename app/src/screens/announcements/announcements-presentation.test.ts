@@ -81,6 +81,8 @@ function rawRow(
     pinned: true,
     form_label: null,
     form_url: null,
+    form_id: null,
+    form_instance_id: null,
     links: [],
     kind: 'announcement',
     code: null,

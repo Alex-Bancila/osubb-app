@@ -845,6 +845,41 @@ const REASON_COPY = new Map<string, string>([
     'group_has_form_instances',
     'Grupul nu poate fi șters definitiv: pe un anunț, un eveniment sau o resursă din el a fost pus un formular, iar răspunsurile rămân. Îl poți arhiva.',
   ],
+  /* ---- Forms (R67, #1233): placing, answering, stopping, deleting Responses ---- */
+  ['form_not_allowed_for_deal', 'Un deal nu poate avea formular.'],
+  [
+    'invalid_form_instance',
+    'Formularul nu mai este disponibil. Reîncarcă pagina.',
+  ],
+  [
+    'invalid_via',
+    'Formularul nu a putut fi deschis de aici. Reîncarcă pagina.',
+  ],
+  [
+    'invalid_answers',
+    'Răspunsurile nu au putut fi citite. Reîncarcă pagina și încearcă din nou.',
+  ],
+  [
+    'answer_too_long',
+    'Un răspuns scurt are cel mult 400 de caractere, iar un paragraf cel mult 4000.',
+  ],
+  ['answer_required', 'Răspunde la toate întrebările obligatorii.'],
+  [
+    'form_instance_not_found',
+    'Formularul nu mai există sau nu îl poți deschide. Reîncarcă pagina.',
+  ],
+  ['form_closed', 'Formularul nu mai primește răspunsuri.'],
+  ['form_already_answered', 'Ai trimis deja răspunsul la acest formular.'],
+  [
+    'form_answers_forbidden',
+    'Nu poți opri sau relua răspunsurile la acest formular.',
+  ],
+  ['form_answers_stopped', 'Răspunsurile sunt deja oprite.'],
+  ['form_answers_not_stopped', 'Formularul primește deja răspunsuri.'],
+  [
+    'form_instance_not_closed',
+    'Răspunsurile se șterg doar după ce locul s-a închis: formularul a fost scos de acolo sau anunțul a fost șters.',
+  ],
   /*
    * ---- #1143 (audit M27, L83): the refusals that had no copy ----
    * The audit's 22 (event_not_visible is now event_not_found, above), then
