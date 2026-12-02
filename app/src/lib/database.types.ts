@@ -1108,6 +1108,7 @@ export type Database = {
       form_wording_changes: {
         Row: {
           changed_at: string
+          created_at: string
           field: string
           id: number
           option_id: number | null
@@ -1117,6 +1118,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           changed_at?: string
+          created_at?: string
           field: string
           id?: never
           option_id?: number | null
@@ -1125,6 +1127,7 @@ export type Database = {
         }
         Update: {
           changed_at?: string
+          created_at?: string
           field?: string
           id?: never
           option_id?: number | null

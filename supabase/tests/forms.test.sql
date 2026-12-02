@@ -24,7 +24,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(117);
+select plan(120);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12320000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -355,6 +355,19 @@ select throws_ok($$ select public.update_form(null, 'Nul #1232', null, 0, pg_tem
   'PT400', 'invalid_form', 'update_form names a Form');
 select throws_ok($$ select public.update_form(-1, 'Lipsă #1232', null, 0, pg_temp.one()) $$,
   'PT404', 'form_not_found', 'an unknown Form is not found');
+-- An id is honoured only where it belongs: another Form's question, or another
+-- question's option, is refused and nothing of the other Form moves.
+select throws_ok(
+  format('select public.update_form(%s, %L, null, 3, %L)', pg_temp.form_id('Nivel 3 #1232'), 'Nivel 3 #1232',
+         jsonb_build_array(pg_temp.snap(pg_temp.form_id('Feedback #1232'))->0)),
+  'PT400', 'invalid_question_id', 'update_form never takes another Form''s question');
+select throws_ok(
+  format('select public.update_form(%s, %L, %L, 0, %L)', pg_temp.form_id('Feedback #1232'), 'Feedback #1232', 'După atelier.',
+         (select jsonb_set(s, '{2,options,0,id}', s->3->'options'->0->'id')
+            from (select pg_temp.snap(pg_temp.form_id('Feedback #1232')) as s) as current_form)),
+  'PT400', 'invalid_option_id', 'nor another question''s option');
+select is(pg_temp.snap(pg_temp.form_id('Feedback #1232'))->0->>'text', 'Numele echipei',
+  'and the other Form''s question is untouched');
 reset role;
 
 -- The table holds each limit for any writer (constraints kit).

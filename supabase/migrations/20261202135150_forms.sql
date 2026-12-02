@@ -159,6 +159,7 @@ create table public.form_wording_changes (
   field         text not null,
   previous_text text,
   changed_at    timestamptz not null default now(),
+  created_at    timestamptz not null default now(),
   constraint form_wording_changes_subject_ck check (num_nonnulls(question_id, option_id) = 1),
   -- field names the column that changed: a question's text or a scale's end
   -- label, or an option's label.
@@ -699,6 +700,7 @@ begin
          scale_max_label = listed.value->>'scale_max_label'
     from jsonb_array_elements(p_questions) with ordinality as listed (value, place)
    where question.id = (listed.value->>'id')::bigint
+     and question.form_id = p_form_id
      and (question.position, question.type, question.text, question.required,
           question.scale_min_label, question.scale_max_label)
          is distinct from
