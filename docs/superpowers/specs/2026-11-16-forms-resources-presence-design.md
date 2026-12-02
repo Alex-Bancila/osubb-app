@@ -1,8 +1,8 @@
 # Forms, Resurse and Presence — design
 
 - **Date:** 2026-11-16
-- **Decided in:** the design session of 2026-11-16 (ruling R67), one question at a time.
-- **Status:** the rules are decided. The pages are not: five UI directions are compared first (§UI directions). Nothing is built.
+- **Decided in:** the design session of 2026-11-16 (ruling R67), one question at a time, and completed on 2026-12-02 with the fourteen points the five prototypes left open and the choice of direction.
+- **Status:** the rules and the UI direction are decided (§UI directions). Nothing is built. Issue drafts: `docs/superpowers/plans/2026-12-02-forms-resources-presence-issue-drafts.md`.
 - **Amends:** ADR-0008 where an Event knows only who intends to come (RSVP); ruling R59's list of what gives a Member history (a Form Response, a Presence); ruling R43's list of pages that open on Grupuri preferate (Resurse); ruling R53's Reminders (one more); `CONTEXT.md` §Forms and Resources (new: **Form**, **Form Instance**, **Form Response**, **Resource**), §Calendar (**Presence**, **Presence Code**, **RSVP**), §Communication (**Announcement**, **Reminder**, **Grupuri preferate**), §Members and structure (**Minimum Level**) and §Access (**Member Deletion**).
 
 ## The request
@@ -41,7 +41,7 @@ Each point is an answer given in the session, in the order given. Where a later 
 ## Names
 
 - **Form** (Formular), **Form Instance** (in copy a _loc_, plural _locuri_, as in "pus în 4 locuri", decided 2026-12-02; never "instanță"; one instance is shown by its item's name), **Form Response** (Răspuns), **Resource** (Resursă, page **Resurse**), **Presence** (Prezență), **Presence Code** (Cod de prezență).
-- The two kinds of Form are described in copy by what happens to the answers; the labels are chosen with the UI direction. In code: `separate` and `single`.
+- The two kinds of Form are described in copy by what happens to the answers: **Răspunsuri separate pe fiecare loc** and **Un singur set de răspunsuri · doar BC** (decision 5). In code: `separate` and `single`.
 - `attendance` stays the code's name for RSVPs (`event_attendance`, `useEventAttendance`, `AttendanceList`) and is used for nothing new. Every new identifier says `presence`.
 - An Announcement's old `form_label` / `form_url` pair is an Attached Link to an external form, not a Form; new columns say `form_instance`.
 
