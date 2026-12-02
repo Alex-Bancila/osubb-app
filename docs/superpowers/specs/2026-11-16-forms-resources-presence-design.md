@@ -35,7 +35,7 @@ Each point is an answer given in the session, in the order given. Where a later 
 18. **After the first code the Form is fixed; the points change for everyone.** The Form is neither swapped nor taken off, though managers may stop Presence early. Whoever may set the points may change them later, with a reason and after a confirmation that names how many Members move from the old points to the new; every Task already given is corrected. Deleting the Event afterwards takes nothing back.
 19. **The term is Presence (Prezență), not Attendance.** The code already calls the RSVP list `event_attendance`. Who was present is read by those who read the Event's RSVPs (R61); the answers stay with the Event's managers, BC and the Moderator. A Member sees their own Presence, its points and their own Response.
 20. **Points are optional.** Presence without them records who came and collects the answers; nobody receives a Task. Points can be added or taken off later through the step of decision 18.
-21. **Managers can open the Form again** when many Members were marked present and did not send it: everyone in that state gets until the end of the next day and one Notification. It can be repeated and never brings the code back.
+21. **Managers can open the Form again** when many Members were marked present and did not send it: everyone in that state gets until the end of the next day and one Notification. It can be repeated and never brings the code back. **Scoate din prezență** on any row of the list takes one Member off, whatever their state: their Task and its points go with it where there is one, their Response stays (confirmed 2026-12-02). They cannot give the code again at that Event.
 22. **Smaller points, proposed on 2026-11-16 and not objected to:** the Privacy Notice becomes 1.6; no export of Responses in this version; whoever manages a Resource or an Announcement can close its Form to new answers and open it again; delivery in three parts (§Delivery).
 
 ## Names
@@ -121,11 +121,11 @@ An item points at its instance: `announcements.form_instance_id`, `resources.for
 
 **Tables**
 
-| Table                    | Holds                                                                                                                                                                                                                |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `event_presence`         | One row per Event that records Presence: `event_id`, `form_instance_id`, `difficulty` and `rating` (both null for no points), `points_set_by`, `started_at` (the first code given), `stopped_at`, `form_open_until`. |
-| `event_presence_entries` | One row per Member who gave the code: `event_id`, `member_id`, `code_given_at`, `form_sent_at`, `task_id` (null without points, or for a Member who cannot receive them).                                            |
-| a secret per Event       | In `private`, read by no client role: what the changing code is derived from.                                                                                                                                        |
+| Table                    | Holds                                                                                                                                                                                                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event_presence`         | One row per Event that records Presence: `event_id`, `form_instance_id`, `difficulty` and `rating` (both null for no points), `points_set_by`, `started_at` (the first code given), `stopped_at`, `form_open_until`.          |
+| `event_presence_entries` | One row per Member who gave the code: `event_id`, `member_id`, `code_given_at`, `form_sent_at`, `task_id` (null without points, or for a Member who cannot receive them), `removed_at` and `removed_by` (null while present). |
+| a secret per Event       | In `private`, read by no client role: what the changing code is derived from.                                                                                                                                                 |
 
 `events.has_qr` is dropped: Presence is the row in `event_presence`.
 
@@ -161,7 +161,7 @@ Each affected Member gets one Notification carrying the reason. Entries whose Fo
 
 **The Reminder:** `private.send_reminders` gains one branch — at 09:00 on the day `form_open_until` falls, every Member with an entry and no `form_sent_at`, for the first window only (a reopening sends its own Notification).
 
-**Removing one Member's Presence** needs nothing new: a manager deletes that Member's Task with its points, and the entry is removed with it.
+**Removing one Member's Presence** (`remove_event_presence(event, member)`, decision 21; the Event's managers, BC, the Moderator): one command for every state of the entry, after a confirmation that names the Member and, where there are any, the points they lose. In one transaction it sets `removed_at` and `removed_by` on the entry and, where `task_id` is set, deletes that Task with its points through `private.delete_tasks_effect`, as `delete_task(…, true)` does, then clears `task_id`. The Member gets one Notification naming the Event, in place of the delete's own. The Response stays, as answers outlive their item, and the by-person view marks it _scos din prezență_. A removed entry counts nowhere: not in the count of those present, the Reminder, a reopening or a change of points; `send_form_response` treats it as no entry, and `give_presence_code` refuses the Member at that Event with `PT409 presence_removed`. There is no undo in this version; a Member removed by mistake receives a completed Task by hand. Deleting that Task from the Tracker marks the entry removed in the same way, so the list and the points never disagree.
 
 **Who reads what:** `event_presence` by whoever reads the Event; the entries by the Member (own row), the Event's managers and live level ≥ 5 (the `event_attendance_read` rule); the Responses as §A.
 
@@ -175,20 +175,20 @@ Each affected Member gets one Notification carrying the reason. Entries whose Fo
 4. **Answering:** the Member's page for one instance, their name shown as already known; the sent state, where they reread their answers.
 5. **Placing:** the Form picker in the Event, Resource and Announcement forms, with the note that a single instance's answers go to BC.
 6. **Resurse** (`/resurse`) on phone and laptop: the viewer's Resources by Group, search, the Grupuri preferate chip for level ≥ 5, and add, edit, delete for those who manage.
-7. **Presence for managers:** adding it to an Event (Form, optional Dificultate and Nota), the Presence Code screen, the list of those present in three states (Form sent with points, Form sent without points, code given only), **Redeschide formularul**, stopping, changing the points with its confirmation.
+7. **Presence for managers:** adding it to an Event (Form, optional Dificultate and Nota), the Presence Code screen, the list of those present in three states (Form sent with points, Form sent without points, code given only) with **Scoate din prezență** on every row and those removed listed apart, **Redeschide formularul**, stopping, changing the points with its confirmation.
 8. **Presence for the Member:** scanning or typing the code, the Form, the result (points, or present without points and why), and the reminder state when the Form is still owed.
 
 ### E. Member Deletion, live changes, Notifications
 
-- **R59:** `form_responses.member_id` and `event_presence_entries.member_id` hold an account (history), as do the actor columns (`forms.created_by`, `resources.created_by`, `form_instances.closed_by`, `event_presence.points_set_by`). `member-delete-text.ts` names the new kinds.
+- **R59:** `form_responses.member_id` and `event_presence_entries.member_id` hold an account (history), as do the actor columns (`forms.created_by`, `resources.created_by`, `form_instances.closed_by`, `event_presence.points_set_by`, `event_presence_entries.removed_by`). `member-delete-text.ts` names the new kinds.
 - **Live changes (ADR-0011):** every new domain table carries `broadcast_change`. A manager's list of those present and a Form's counts move as answers arrive.
-- **Notifications:** the existing "Task evaluat" for a Presence Task; one for changed points; one for a reopened Form. Nothing for a new Form, a new Resource or a new Response.
+- **Notifications:** the existing "Task evaluat" for a Presence Task; one for changed points; one for a reopened Form; one for a Member taken off the list. Nothing for a new Form, a new Resource or a new Response.
 
 ### F. Tests (with each part, same PR)
 
 - **pgTAP, Forms:** deny-by-default and the claimless sweep on every table; only level ≥ 6 writes; the Minimum Level hides a Form from a lower Level and refuses its placing; every answer validation; one Response per Member per instance; the lock (wording passes, every structural change refused); archive, delete with and without Responses; a `separate` instance per placement and one shared `single` instance; closing on delete and on taking the Form off; who reads Responses before and after closing; `role_at` and `groups_at`; R59 holds; the grants roster and `conventions.test.sql`.
 - **pgTAP, Resurse:** the write rule per Group Role and for the Organization Group; the read rule for a member, a member of a Group below, a non-member, BCE on a visible and on a Private Group, each Minimum Level; no Notification written.
-- **pgTAP, Presence:** the code window; a current, a previous and a stale code; the wrong-code limit; an entry without a Form has no Task; the Task's Group, Campaign, title, actor and points; the excluded Members present without points; no points set; the deadline and the reopening; the Reminder's hour and recipients; changing, adding and removing points for everyone with the ledger showing the reversal; the Form fixed after the first code; deleting the Event leaves Tasks and points; a 150-Member Event passing the `task_create` cap.
+- **pgTAP, Presence:** the code window; a current, a previous and a stale code; the wrong-code limit; an entry without a Form has no Task; the Task's Group, Campaign, title, actor and points; the excluded Members present without points; no points set; the deadline and the reopening; the Reminder's hour and recipients; changing, adding and removing points for everyone with the ledger showing the reversal; removing one Member in each of the three states (the Task and points taken back, the Response kept, the code refused afterwards, the count, the Reminder, a reopening and a change of points all skipping them) and the Tracker's delete of a Presence Task marking its entry removed; the Form fixed after the first code; deleting the Event leaves Tasks and points; a 150-Member Event passing the `task_create` cap.
 - **Vitest:** each page of §D in the chosen direction; the phone bar showing Mai mult for a volunteer; Formulare's tab opening for a Group manager and not for a volunteer.
 - **Mutation acceptance**, as on earlier waves: reverting a single rule (the lock, the code check, the actor of the Task) must fail a named assertion.
 
