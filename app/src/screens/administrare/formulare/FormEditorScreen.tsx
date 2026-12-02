@@ -5,7 +5,7 @@ import {
   type DragEvent,
   type FormEvent,
 } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { Copy, Lock, Plus } from 'lucide-react';
 import { BackLink, Page, PageHeader } from '../../../components/layout';
 import { ErrorState, Loading } from '../../../components/states';
@@ -59,7 +59,7 @@ import {
   FORMULARE_PATH,
   INSTANCE_MODE_HINT,
   INSTANCE_MODE_LABEL,
-  readReceipt,
+  useReceipt,
   type FormulareState,
 } from './form-text';
 import { QuestionCard, SheetCard, type DragHandlers } from './QuestionCard';
@@ -127,16 +127,24 @@ export default function FormEditorScreen() {
       </Page>
     );
 
-  if (form.isError)
+  // Whether the Form has Responses decides what may change: without it the
+  // page does not open, rather than open a locked Form as if it were free.
+  // A refresh that fails once the page is open keeps the draft on screen.
+  const formFailed = form.isError && form.data === undefined;
+  const statesFailed = states.isError && states.data === undefined;
+  if (formFailed || statesFailed)
     return (
       <Page>
         <BackToFormulare />
         <PageHeader eyebrow="Administrare" title="Formular" />
         <ErrorState
-          error={form.error}
+          error={formFailed ? form.error : states.error}
           text="Nu am putut încărca formularul."
-          onRetry={() => void form.refetch()}
-          retrying={form.isFetching}
+          onRetry={() => {
+            if (formFailed) void form.refetch();
+            if (statesFailed) void states.refetch();
+          }}
+          retrying={form.isFetching || states.isFetching}
         />
       </Page>
     );
@@ -170,7 +178,7 @@ function FormEditor({
   reload: (() => Promise<FormDetail | null>) | null;
 }) {
   const formElementId = useId();
-  const location = useLocation();
+  const opened = useReceipt();
   const coarse = useCoarsePointer();
   const save = useSaveForm();
   const action = useFormAction();
@@ -179,14 +187,12 @@ function FormEditor({
   );
   const [saved, setSaved] = useState(() => fingerprint(draft));
   const [history, setHistory] = useState(() => historyByQuestion(form));
-  const [receipt, setReceipt] = useState<string | null>(() =>
-    readReceipt(location.state),
-  );
+  const [receipt, setReceipt] = useState<string | null>(opened);
   const [failure, setFailure] = useState<string | null>(null);
   const [carried, setCarried] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const dirty = fingerprint(draft) !== saved;
-  const guard = useLeaveGuard(dirty);
+  const guard = useLeaveGuard(dirty, FORMULARE_PATH);
   // One value per draft: a message stays while the value it judged is the
   // same one, and a list (the questions, a question's options) is judged by
   // identity.

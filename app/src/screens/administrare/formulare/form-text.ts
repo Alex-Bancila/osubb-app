@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import {
   AlignLeft,
   CircleDot,
@@ -31,6 +33,24 @@ export function readReceipt(state: unknown): string | null {
       ? (state as FormulareState).receipt
       : undefined;
   return typeof receipt === 'string' ? receipt : null;
+}
+
+/**
+ * The receipt this page was opened with, read once and then dropped from the
+ * history entry, so a reload does not say it again (as Grupuri does, #1017).
+ */
+export function useReceipt(): string | null {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [receipt] = useState(() => readReceipt(location.state));
+  useEffect(() => {
+    if (readReceipt(location.state) !== null)
+      void navigate(
+        { pathname: location.pathname, search: location.search },
+        { replace: true, state: null },
+      );
+  }, [location, navigate]);
+  return receipt;
 }
 
 /** The two kinds, named by what happens to the answers (decision 5). */

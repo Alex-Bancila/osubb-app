@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   coarse: false,
   forms: new Map<number, FormDetail>(),
   locked: new Set<number>(),
+  statesFail: false,
   save: vi.fn(),
   act: vi.fn(),
   refetch: vi.fn(),
@@ -35,15 +36,20 @@ vi.mock('../../../queries/forms', () => ({
     refetch: () => api.refetch(formId) as unknown,
   }),
   useFormStates: (enabled: boolean) => ({
-    data: enabled
-      ? new Map(
-          [...api.forms.keys()].map((id) => [
-            id,
-            { locked: api.locked.has(id), inUse: false },
-          ]),
-        )
-      : undefined,
-    isPending: !enabled,
+    data:
+      enabled && !api.statesFail
+        ? new Map(
+            [...api.forms.keys()].map((id) => [
+              id,
+              { locked: api.locked.has(id), inUse: false },
+            ]),
+          )
+        : undefined,
+    isPending: !enabled || api.statesFail,
+    isError: enabled && api.statesFail,
+    error: api.statesFail ? new Error('form_states failed') : null,
+    isFetching: false,
+    refetch: () => Promise.resolve(),
   }),
   useSaveForm: () => ({ mutateAsync: api.save, isPending: false }),
   useFormAction: () => ({
@@ -186,6 +192,7 @@ beforeEach(() => {
   api.coarse = false;
   api.forms = new Map([[ANSWERED.id, ANSWERED]]);
   api.locked = new Set();
+  api.statesFail = false;
   api.save.mockReset();
   api.act.mockReset();
   api.refetch.mockReset();
@@ -494,6 +501,36 @@ describe('writing a Form (R67, #1234)', () => {
     expect(window.location.pathname).toBe('/administrare/formulare');
   });
 
+  it('leaves by back to Formulare when the editor opened first in its tab', async () => {
+    const user = userEvent.setup();
+    // A link from elsewhere: nothing in the tab before the editor.
+    window.history.replaceState(null, '', '/administrare/formulare/5');
+    render(
+      <BrowserRouter>
+        <Routes>
+          <Route path="/administrare/formulare" element={<Where />} />
+          <Route
+            path="/administrare/formulare/:formId"
+            element={<FormEditorScreen />}
+          />
+        </Routes>
+      </BrowserRouter>,
+    );
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Titlul formularului' }),
+      '!',
+    );
+    act(() => window.history.back());
+    const dialog = await leaveDialog();
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Pleacă fără să salvezi' }),
+    );
+    expect(await screen.findByTestId('where')).toHaveTextContent(
+      '/administrare/formulare',
+    );
+    expect(window.location.pathname).toBe('/administrare/formulare');
+  });
+
   it('leaves by a link without asking once the changes are saved', async () => {
     const user = userEvent.setup();
     api.save.mockResolvedValue(5);
@@ -679,6 +716,15 @@ describe('a Form with Responses (decision 10)', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Copia a fost creată. Schimb-o cum vrei, apoi salveaz-o.',
     );
+    // Said once: a reload of the copy does not say it again.
+    await waitFor(() =>
+      expect(
+        (window.history.state as { usr?: unknown } | null)?.usr ?? null,
+      ).toBeNull(),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Copia a fost creată.',
+    );
     // The copy is not locked: its types can change.
     expect(
       screen.getByRole('combobox', { name: 'Tipul întrebării 1' }),
@@ -697,5 +743,15 @@ describe('a Form that is not there', () => {
     expect(
       screen.getByText('Formularul nu există sau a fost șters.'),
     ).toBeVisible();
+  });
+
+  it('does not open when whether it has Responses cannot be read', () => {
+    api.locked = new Set([ANSWERED.id]);
+    api.statesFail = true;
+    open('/administrare/formulare/5');
+    expect(screen.getByText('Nu am putut încărca formularul.')).toBeVisible();
+    expect(
+      screen.queryByRole('textbox', { name: 'Titlul formularului' }),
+    ).toBeNull();
   });
 });

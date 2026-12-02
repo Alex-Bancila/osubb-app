@@ -34,6 +34,17 @@ function pushGuard() {
   );
 }
 
+/**
+ * The router's place of this entry in the tab's history (`idx`, which the
+ * guard entry copies from the page's own); `null` where it is not known.
+ */
+function historyIndex(): number | null {
+  const state: unknown = window.history.state;
+  if (state === null || typeof state !== 'object') return null;
+  const idx = (state as Record<string, unknown>).idx;
+  return typeof idx === 'number' ? idx : null;
+}
+
 /** Where the Member asked to go when the page asked first. */
 type Attempt =
   | { kind: 'link'; to: string }
@@ -53,15 +64,22 @@ type Leave = { to: string; replace: boolean; state?: unknown };
  *   entry over the page's own, at the same address. Back lands on the page's
  *   own entry and the page asks, putting the guard back; once nothing is
  *   unsaved, the same back goes on by itself, so the extra entry costs no
- *   second press;
+ *   second press. A page that opened first in its tab has nothing before it:
+ *   leaving by back goes to `home`;
  * - **closing or reloading the tab**: the browser's own question
  *   (`beforeunload`).
  *
  * `leave` is the page's own way out (after a save): it steps off the guard
  * entry first, so the history holds the page once. `confirm` runs a step of
  * the page's own that drops the draft (Duplică), asking first while `dirty`.
+ *
+ * A held link is followed by its address alone: a `Link`'s own `state` or
+ * `replace` does not carry over (no link on the editor has either).
  */
-export function useLeaveGuard(dirty: boolean): {
+export function useLeaveGuard(
+  dirty: boolean,
+  home: string,
+): {
   dialog: ReactNode;
   leave: (to: string, options?: { replace?: boolean; state?: unknown }) => void;
   confirm: (run: () => void) => void;
@@ -188,6 +206,12 @@ export function useLeaveGuard(dirty: boolean): {
     if (current.kind === 'run') {
       setAttempt(null);
       current.run();
+      return;
+    }
+    // The page opened first in its tab (a link from elsewhere): there is no
+    // entry before it to go back to, so back leads to the page's home.
+    if (historyIndex() === 0) {
+      leave(home);
       return;
     }
     // Back, past the guard just put back and the page's own entry.

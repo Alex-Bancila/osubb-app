@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   Archive,
   ArchiveRestore,
@@ -40,7 +40,7 @@ import {
   INSTANCE_MODE_LABEL,
   NEW_FORM_PATH,
   questionCount,
-  readReceipt,
+  useReceipt,
   type FormulareState,
 } from './form-text';
 
@@ -223,15 +223,14 @@ function FormList({
  */
 export default function FormulareTab() {
   const navigate = useNavigate();
-  const location = useLocation();
+  const opened = useReceipt();
   const canWrite = useCapability('manageRoles').data === true;
   const forms = useForms();
   const states = useFormStates(canWrite);
   const act = useFormAction();
-  const [notice, setNotice] = useState<Notice | null>(() => {
-    const receipt = readReceipt(location.state);
-    return receipt ? { tone: 'done', text: receipt } : null;
-  });
+  const [notice, setNotice] = useState<Notice | null>(() =>
+    opened ? { tone: 'done', text: opened } : null,
+  );
   const [deleting, setDeleting] = useState<FormSummary | null>(null);
   const deleteTrigger = useRef<HTMLElement | null>(null);
   const listId = useId();
