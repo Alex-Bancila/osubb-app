@@ -24,6 +24,7 @@ const HELD_KINDS: readonly (readonly [
   ['cereri de activitate realizată', ['completed_work_requests']],
   ['evenimente', ['events', 'event_attendance']],
   ['anunțuri', ['announcements']],
+  ['formulare', ['forms', 'form_instances', 'form_responses']],
   ['campanii', ['campaigns']],
   ['cereri de înscriere în grupuri', ['group_applications']],
   ['funcții în grupuri', ['group_members']],

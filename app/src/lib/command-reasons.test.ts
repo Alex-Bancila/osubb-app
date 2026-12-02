@@ -429,6 +429,55 @@ it('has Romanian copy for every delete-for-good refusal', () => {
     expect(reasonCopy(reason), reason).toBeDefined();
 });
 
+/*
+ * #1232 (ruling R67): every reason the Form commands raise, the four limits
+ * private.require_text_length names (form_description, question_text,
+ * option_label, scale_label) included, which the live-reason gate below
+ * cannot see because they are not literal messages.
+ */
+it.each([
+  'form_manage_forbidden',
+  'invalid_form',
+  'form_not_found',
+  'invalid_form_instance_mode',
+  'invalid_form_min_level',
+  'form_description_too_long',
+  'form_locked',
+  'form_has_responses',
+  'form_in_use',
+  'form_archived',
+  'form_not_archived',
+  'invalid_questions',
+  'questions_required',
+  'too_many_questions',
+  'invalid_question_type',
+  'question_text_required',
+  'question_text_too_long',
+  'scale_label_too_long',
+  'too_few_options',
+  'too_many_options',
+  'option_label_required',
+  'option_label_too_long',
+  'duplicate_option_label',
+  'invalid_question_id',
+  'invalid_option_id',
+])('has Romanian copy for the Form reason %s', (reason) => {
+  const copy = reasonCopy(reason);
+  expect(copy).toBeDefined();
+  expect(copy).not.toMatch(/_/);
+});
+
+it('says a locked Form takes only new words, and where to go for more (R67 decision 10)', () => {
+  expect(
+    commandErrorMessage({ code: 'PT409', message: 'form_locked' }, 'fallback'),
+  ).toBe(
+    'Formularul are deja răspunsuri, așa că poți schimba doar textele. Pentru altceva, folosește Duplică.',
+  );
+  expect(reasonCopy('form_description_too_long')).toBe(
+    'Descrierea are cel mult 2000 de caractere.',
+  );
+});
+
 /* #1087 (ruling R59): every reason Member Deletion raises that has no copy yet. */
 it('says why a Member cannot be deleted for good, and what to do instead', () => {
   const said = (message: string) =>

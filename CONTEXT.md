@@ -509,3 +509,12 @@ The organization claim listing the Groups a Member explicitly belongs to, via `g
 
 **Work ownership → `group_id`**:
 `tasks.group_id`, `events.group_id`, `campaigns.group_id`, `completed_work_requests.group_id`, and `announcements.group_id` name one owning Group. Organization-wide Events use the Organization Group marker; an organization-wide Task or Announcement Audience opens visibility beyond its owning Group without changing its Origin.
+
+**Form → `forms`, `form_questions`, `form_question_options`, `form_wording_changes`**:
+Written only by `create_form`, `update_form`, `duplicate_form`, `archive_form`, `unarchive_form` and `delete_form` (live level ≥ 6, #1232). The kind is `forms.instance_mode`: `separate` → Răspunsuri separate pe fiecare loc, `single` → Un singur set de răspunsuri · doar BC, fixed by `create_form`. Its Minimum Level is `forms.min_level`; archived is `forms.archived_at`. The question types are `form_questions.type`: `short_text` → Răspuns scurt, `long_text` → Paragraf, `single_choice` → O singură variantă, `multiple_choice` → Mai multe variante, `scale` → Scală 1–5 (its end labels `scale_min_label`, `scale_max_label`); Obligatoriu is `form_questions.required`, and an option is a `form_question_options` row. The lock is `private.form_has_responses(form_id)`, read live: any Response on any instance. A question's text, a scale's end label or an option's label changed after the lock keeps its earlier words and date in `form_wording_changes` (`field` = `text`, `scale_min_label`, `scale_max_label` or `label`).
+
+**Form Instance (loc) → `form_instances`**:
+`group_id` and `label` name the Group and the item a separate instance was placed for; a `single` Form's one instance has neither and is created with the Form. `closed_at`/`closed_by` mark an instance closed for good; `answers_stopped_at` is a manager's pause. An item that carries an instance does so through a foreign key to `form_instances`, which `private.form_in_use` finds in the catalog.
+
+**Form Response (Răspuns) → `form_responses`, `form_answers`**:
+One `form_responses` row per Member and instance (`member_id`, `role_at`, `groups_at` for a single instance, `via_announcement_id`/`via_label` for the item it came through, `sent_at`); its answers are `form_answers` rows, one per answered question and one per chosen option of a Mai multe variante question, each a `text`, an `option_id` or a `scale`.

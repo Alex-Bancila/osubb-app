@@ -822,6 +822,391 @@ export type Database = {
           },
         ]
       }
+      form_answers: {
+        Row: {
+          created_at: string
+          id: number
+          option_id: number | null
+          question_id: number
+          response_id: number
+          scale: number | null
+          text: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          option_id?: number | null
+          question_id: number
+          response_id: number
+          scale?: number | null
+          text?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          option_id?: number | null
+          question_id?: number
+          response_id?: number
+          scale?: number | null
+          text?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "form_answers_option_id_fkey"
+            columns: ["option_id"]
+            isOneToOne: false
+            referencedRelation: "form_question_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "form_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_answers_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "form_responses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      form_instances: {
+        Row: {
+          answers_stopped_at: string | null
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          form_id: number
+          group_id: number | null
+          id: number
+          label: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answers_stopped_at?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          form_id: number
+          group_id?: number | null
+          id?: never
+          label?: string | null
+          updated_at?: string
+        }
+        Update: {
+          answers_stopped_at?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          form_id?: number
+          group_id?: number | null
+          id?: never
+          label?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "form_instances_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "my_points"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "form_instances_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_instances_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_instances_form_id_fkey"
+            columns: ["form_id"]
+            isOneToOne: false
+            referencedRelation: "forms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_instances_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      form_question_options: {
+        Row: {
+          created_at: string
+          id: number
+          label: string
+          position: number
+          question_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          label: string
+          position: number
+          question_id: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          label?: string
+          position?: number
+          question_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "form_question_options_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "form_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      form_questions: {
+        Row: {
+          created_at: string
+          form_id: number
+          id: number
+          position: number
+          required: boolean
+          scale_max_label: string | null
+          scale_min_label: string | null
+          text: string
+          type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          form_id: number
+          id?: never
+          position: number
+          required?: boolean
+          scale_max_label?: string | null
+          scale_min_label?: string | null
+          text: string
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          form_id?: number
+          id?: never
+          position?: number
+          required?: boolean
+          scale_max_label?: string | null
+          scale_min_label?: string | null
+          text?: string
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "form_questions_form_id_fkey"
+            columns: ["form_id"]
+            isOneToOne: false
+            referencedRelation: "forms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      form_responses: {
+        Row: {
+          created_at: string
+          groups_at: number[] | null
+          id: number
+          instance_id: number
+          member_id: string
+          role_at: Database["public"]["Enums"]["member_role"]
+          sent_at: string
+          via_announcement_id: number | null
+          via_label: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          groups_at?: number[] | null
+          id?: never
+          instance_id: number
+          member_id: string
+          role_at: Database["public"]["Enums"]["member_role"]
+          sent_at?: string
+          via_announcement_id?: number | null
+          via_label?: string | null
+        }
+        Update: {
+          created_at?: string
+          groups_at?: number[] | null
+          id?: never
+          instance_id?: number
+          member_id?: string
+          role_at?: Database["public"]["Enums"]["member_role"]
+          sent_at?: string
+          via_announcement_id?: number | null
+          via_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "form_responses_instance_id_fkey"
+            columns: ["instance_id"]
+            isOneToOne: false
+            referencedRelation: "form_instances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_responses_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "my_points"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "form_responses_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_responses_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_responses_via_announcement_id_fkey"
+            columns: ["via_announcement_id"]
+            isOneToOne: false
+            referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      form_wording_changes: {
+        Row: {
+          changed_at: string
+          field: string
+          id: number
+          option_id: number | null
+          previous_text: string | null
+          question_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          field: string
+          id?: never
+          option_id?: number | null
+          previous_text?: string | null
+          question_id?: number | null
+        }
+        Update: {
+          changed_at?: string
+          field?: string
+          id?: never
+          option_id?: number | null
+          previous_text?: string | null
+          question_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "form_wording_changes_option_id_fkey"
+            columns: ["option_id"]
+            isOneToOne: false
+            referencedRelation: "form_question_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_wording_changes_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "form_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      forms: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          id: number
+          instance_mode: string
+          min_level: number
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by: string
+          description?: string | null
+          id?: never
+          instance_mode: string
+          min_level?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          id?: never
+          instance_mode?: string
+          min_level?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "forms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "my_points"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "forms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "forms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_applications: {
         Row: {
           created_at: string
@@ -3233,6 +3618,26 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      archive_form: {
+        Args: { p_form_id: number }
+        Returns: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          id: number
+          instance_mode: string
+          min_level: number
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "forms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       archive_group: {
         Args: { p_group_id: number }
         Returns: {
@@ -3744,6 +4149,32 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_form: {
+        Args: {
+          p_description: string
+          p_instance_mode: string
+          p_min_level: number
+          p_questions: Json
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          id: number
+          instance_mode: string
+          min_level: number
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "forms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_group: {
         Args: {
           p_category: string
@@ -3934,6 +4365,26 @@ export type Database = {
       }
       delete_campaign: { Args: { p_campaign_id: number }; Returns: Json }
       delete_event: { Args: { p_event_id: number }; Returns: Json }
+      delete_form: {
+        Args: { p_form_id: number }
+        Returns: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          id: number
+          instance_mode: string
+          min_level: number
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "forms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       delete_group: {
         Args: { p_group_id: number; p_mode: string }
         Returns: Json
@@ -3951,6 +4402,26 @@ export type Database = {
           name: string
           points: number
         }[]
+      }
+      duplicate_form: {
+        Args: { p_form_id: number }
+        Returns: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          id: number
+          instance_mode: string
+          min_level: number
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "forms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       duplicate_task: {
         Args: { p_deadline: string; p_task_id: number }
@@ -4037,6 +4508,14 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      form_states: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          form_id: number
+          in_use: boolean
+          locked: boolean
+        }[]
       }
       give_up_task: {
         Args: { p_reason: string; p_task_id: number }
@@ -5249,6 +5728,26 @@ export type Database = {
           tasks: number
         }[]
       }
+      unarchive_form: {
+        Args: { p_form_id: number }
+        Returns: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          id: number
+          instance_mode: string
+          min_level: number
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "forms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       unarchive_group: {
         Args: { p_group_id: number }
         Returns: {
@@ -5363,6 +5862,32 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "events"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      update_form: {
+        Args: {
+          p_description: string
+          p_form_id: number
+          p_min_level: number
+          p_questions: Json
+          p_title: string
+        }
+        Returns: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          id: number
+          instance_mode: string
+          min_level: number
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "forms"
           isOneToOne: true
           isSetofReturn: false
         }
