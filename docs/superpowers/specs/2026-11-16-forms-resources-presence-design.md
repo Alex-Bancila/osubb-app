@@ -18,7 +18,7 @@ Each point is an answer given in the session, in the order given. Where a later 
 1. **Only BC and the Moderator write Forms.** Whoever creates an Event, a Resource or an Announcement, BC included, only picks a Form from a list; no Form is written from those forms.
 2. **The thing is a Form (Formular); the page is Formulare.** Not "Formulare de feedback": a Form also serves a sign-up or a survey, and Feedback is already the reviewer's note on a returned Task.
 3. **A Member answers once, and a sent Response is final.** It is never changed or sent again.
-4. **Each use of a Form is a Form Instance with its own Responses**, kept apart from every other instance, so Resurse Umane and Imagine & PR use one Form without reading each other's answers. The app names an instance after the item it sits on.
+4. **Each use of a Form is a Form Instance with its own Responses**, kept apart from every other instance, so Resurse Umane and Imagine & PR use one Form without reading each other's answers. The app names an instance after the item it sits on. A Group manager sees only the instances they read: no total, average or count across the Form's other instances and no other item's name; only BC and the Moderator see a Form's instances side by side (confirmed 2026-12-02). A comparison for managers would be its own decision, with a minimum number of answers before anything is shown.
 5. **Formulare is its own page in Administrare, and the Form's author fixes its kind once.** A Form is made either for _separate instances_ (every placement gets its own) or as a _single instance_ (one set of answers wherever it is placed). The kind never changes. This replaced two earlier answers: Formulare as a view of Portofoliu Interne, and choosing an existing instance at each placement. An Event takes only a Form made for separate instances.
 6. **A Form belongs to no Group. Its Minimum Level decides who may pick it:** the lowest Level that sees the Form in Formulare and may place it. It never limits who answers; that follows the item.
 7. **Only BC and the Moderator read a single-instance Form's Responses**, since they may arrive through items of several Groups. The placing form says so.
@@ -104,7 +104,7 @@ An item points at its instance: `announcements.form_instance_id`, `resources.for
 
 **Placing on an Announcement.** `create_announcement` / `update_announcement` gain an optional Form. A `separate` Form makes a new instance named after the Announcement; a `single` Form points at its one instance. Taking the Form off, or deleting the Announcement, closes a `separate` instance and leaves a `single` one untouched. An Announcement written for an Event never carries the Event's Form. An Announcement that is a Cerere de aprobare is answerable only once approved, as it is only then read.
 
-**Reads for the page.** The Forms list, a Form with its questions, the instances the caller may read (with the Group filter working through `form_instances.group_id`, so a Form nobody has used appears only with no Group chosen), the counts per closed question for one instance, the Responses by person, and the Member's own Response. Counts are computed in the database, per instance; no read ever asks an authority helper once per Response (R54's rule): authority is decided once per instance.
+**Reads for the page.** The Forms list, a Form with its questions, the instances the caller may read (with the Group filter working through `form_instances.group_id`, so a Form nobody has used appears only with no Group chosen), the counts per closed question for one instance, the Responses by person, and the Member's own Response. Counts are computed in the database, per instance; no read ever asks an authority helper once per Response (R54's rule): authority is decided once per instance. No read gives anyone below BC a figure summed or averaged over instances, or the names of instances they cannot read (decision 4); the view of one Form across its instances is BC's and the Moderator's.
 
 ### B. Resurse
 
@@ -206,19 +206,19 @@ Every migration is dated after the newest on `main` when it is written.
 
 The pages are chosen from five directions, each built as throwaway pages inside the app with made-up data and no database, in its own session and branch, never merged. Each covers the eight pages of §D on a phone and on a laptop.
 
-| Direction             | The idea                                                                                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1. Familiar           | Built like Google Forms: one long page of question cards; answers under Rezumat · Întrebare · Persoană; Resurse listed under Group headings; the Presence Code on a page of its own. |
-| 2. One step at a time | Phone-first: one question per screen when writing and when answering; Resurse as one searchable list with Group chips; Presence on a sheet over the Event.                           |
-| 3. Workbench          | Laptop-first, two panes: the Form beside a live preview; answers as a table of people by questions; Resurse beside the Group tree.                                                   |
-| 4. On the item        | Everything sits where the Form is placed: an Event gets Prezență and Răspunsuri tabs; Formulare is a slim library that links back to the items.                                      |
-| 5. Compare first      | Formulare opens on results: one Form across all its Events side by side, then one Event, then one person; a Presence Code screen made for a projector, with a live count.            |
+| Direction             | The idea                                                                                                                                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Familiar           | Built like Google Forms: one long page of question cards; answers under Rezumat · Întrebare · Persoană; Resurse listed under Group headings; the Presence Code on a page of its own.                              |
+| 2. One step at a time | Phone-first: one question per screen when writing and when answering; Resurse as one searchable list with Group chips; Presence on a sheet over the Event.                                                        |
+| 3. Workbench          | Laptop-first, two panes: the Form beside a live preview; answers as a table of people by questions; Resurse beside the Group tree.                                                                                |
+| 4. On the item        | Everything sits where the Form is placed: an Event gets Prezență and Răspunsuri tabs; Formulare is a slim library that links back to the items.                                                                   |
+| 5. Compare first      | Formulare opens on results: one Form across all its Events side by side (BC and the Moderator only, decision 4), then one Event, then one person; a Presence Code screen made for a projector, with a live count. |
 
 ## Non-goals
 
 - No Form written by anyone below BC, and none written from the Event, Resource or Announcement form.
 - No anonymous Forms, no editing or withdrawing a sent Response, no second Response.
-- No export of Responses, no charts beyond counts, percentages and a scale's average, no comparison of answers across Forms.
+- No export of Responses, no charts beyond counts, percentages and a scale's average, no comparison of answers across Forms, and none across a Form's instances for anyone below BC.
 - No question types beyond the five; no pages, conditions, files or dates.
 - No Notification for a new Resource; no categories, pinning or ordering rules for Resources beyond what the chosen direction shows.
 - No printed or fixed QR; no location check; no Presence set up on an Event without choosing a Form (a Member who never sends it is still present).
