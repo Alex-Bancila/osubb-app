@@ -841,6 +841,10 @@ const REASON_COPY = new Map<string, string>([
     'invalid_option_id',
     'Formularul s-a schimbat între timp. Reîncarcă pagina.',
   ],
+  [
+    'group_has_form_instances',
+    'Grupul nu poate fi șters definitiv: pe un anunț, un eveniment sau o resursă din el a fost pus un formular, iar răspunsurile rămân. Îl poți arhiva.',
+  ],
   /*
    * ---- #1143 (audit M27, L83): the refusals that had no copy ----
    * The audit's 22 (event_not_visible is now event_not_found, above), then

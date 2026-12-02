@@ -424,7 +424,8 @@ select pg_temp.as_member(3);
 select is(public.group_delete_preview(pg_temp.g('Copil #1017')),
   jsonb_build_object('subgroups', 1, 'members', 2, 'tasks', 1, 'tasks_with_points', 1,
     'points', (select points from awards where title = 'Nepot punctat #1017'), 'point_members', 1,
-    'events', 1, 'announcements', 1, 'campaigns', 1, 'applications', 0, 'requests', 0, 'protected', false),
+    'events', 1, 'announcements', 1, 'campaigns', 1, 'applications', 0, 'requests', 0,
+    'form_instances', 0, 'protected', false),
   'group_delete_preview: the parent''s Group Manager sees everything the Child Group''s subtree holds');
 select is((pg_temp.refusal(format($$select public.delete_group(%s, 'empty')$$, pg_temp.g('Copil #1017'))) ->> 'message'),
   'group_not_empty', 'delete_group(empty): a Group with content is refused');

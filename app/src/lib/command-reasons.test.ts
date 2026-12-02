@@ -461,6 +461,7 @@ it.each([
   'duplicate_option_label',
   'invalid_question_id',
   'invalid_option_id',
+  'group_has_form_instances',
 ])('has Romanian copy for the Form reason %s', (reason) => {
   const copy = reasonCopy(reason);
   expect(copy).toBeDefined();

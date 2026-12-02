@@ -24,7 +24,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(120);
+select plan(124);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12320000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -694,6 +694,20 @@ select results_eq(
   'a claimless caller reads none of the seven tables, their own Response included');
 select is((select count(*)::integer from public.form_states()), 0, 'nor any Form''s state');
 reset role;
+
+-- ==================== 10. A Group holding a Form Instance stays ====================
+-- 'Ședință #1232' sits on Grup #1232. Its Responses outlive their item, so
+-- delete_group takes the Group in neither mode and names why, never 23503.
+
+select pg_temp.as_member(1);
+select is((public.group_delete_preview(pg_temp.g())->>'form_instances')::integer, 1,
+  'the delete preview counts the Form Instances placed in the Group');
+select throws_ok(format('select public.delete_group(%s, %L)', pg_temp.g(), 'empty'),
+  'PT409', 'group_has_form_instances', 'an empty-mode delete of a Group holding a Form Instance is refused by name');
+select throws_ok(format('select public.delete_group(%s, %L)', pg_temp.g(), 'everything'),
+  'PT409', 'group_has_form_instances', 'and so is an everything-mode delete: the instance and its Responses stay');
+reset role;
+select is((select count(*)::integer from public.groups where id = pg_temp.g()), 1, 'the Group is still there');
 
 select * from finish();
 rollback;
