@@ -368,7 +368,7 @@ One use of a Form, with its own Form Responses kept apart from every other insta
 _Avoid_: Instanță in Romanian copy (it reads as a court), interface, singleton, template, copy, Form version
 
 **Form Response** (Răspuns):
-A Member's answers to one Form Instance, under their own name. A Member answers an instance once, and a sent Response is final: it is never changed or sent again. It records, without asking, who answered, the Role they held at that moment and when it was sent; a Response to a single-instance Form also records the Groups they belonged to then, since nothing else tells its answers apart by Group, and the Resource or Announcement it was opened from. Nothing else about the Member is copied: their name opens the Member Card.
+A Member's answers to one Form Instance, under their own name. A Member answers an instance once, and a sent Response is final: it is never changed or sent again. It records, without asking, who answered, the Role they held at that moment and when it was sent; a Response to a single-instance Form also records the Groups they belonged to directly then, never those above them, since nothing else tells its answers apart by Group (a Member in several counts once in each), and the Resource or Announcement it was opened from. Nothing else about the Member is copied: their name opens the Member Card.
 _Avoid_: Submission (a Task term), entry, feedback
 
 **Resource** (Resursă):
