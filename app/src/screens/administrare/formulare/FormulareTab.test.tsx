@@ -142,6 +142,10 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     expect(api.states).toHaveBeenCalledWith(true);
 
     expect(within(activeList()).getAllByRole('article')).toHaveLength(2);
+    // The tab already says Formulare: the lists are Active and Arhivate.
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
+    ).toEqual(['Active', 'Arhivate']);
     const feedback = card('Feedback după eveniment');
     expect(feedback).toHaveTextContent('3 întrebări · de la Recrut');
     expect(feedback).toHaveTextContent('Răspunsuri separate pe fiecare loc');
@@ -212,6 +216,7 @@ describe('Administrare › Formulare (R67, #1234)', () => {
       screen.queryByRole('list', { name: 'Formulare arhivate' }),
     ).toBeNull();
     expect(screen.getByText(/pe care le poți pune/)).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 
   it('says so when there is no Form yet, in each one’s words', () => {

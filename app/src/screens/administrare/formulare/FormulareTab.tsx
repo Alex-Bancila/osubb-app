@@ -294,10 +294,16 @@ export default function FormulareTab() {
         />
       )}
 
-      <section aria-labelledby={listId} className="space-y-4">
+      {/* The tab (on a phone, the page's title) already says Formulare:
+          BC's list is titled against Arhivate; a Group Manager's needs none. */}
+      <section
+        aria-labelledby={canWrite ? listId : undefined}
+        aria-label={canWrite ? undefined : 'Formulare'}
+        className="space-y-4"
+      >
         <SectionHeader
           titleId={listId}
-          title="Formulare"
+          title={canWrite ? 'Active' : undefined}
           description={
             canWrite
               ? 'Le scrii aici; cine are un rol într-un grup le pune pe anunțurile, evenimentele și resursele lui.'
