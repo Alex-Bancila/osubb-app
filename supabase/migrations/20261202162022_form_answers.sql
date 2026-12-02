@@ -184,8 +184,14 @@ begin
      where instance.form_id = v_form.id
        and instance.group_id is null;
     if new.form_instance_id is null then
+      -- create_form makes it and nothing deletes it; should it be missing,
+      -- two placings at once share the one form_instances_single_uidx keeps.
       insert into public.form_instances (form_id) values (v_form.id)
-      returning id into new.form_instance_id;
+      on conflict (form_id) where group_id is null do nothing;
+      select instance.id into new.form_instance_id
+        from public.form_instances as instance
+       where instance.form_id = v_form.id
+         and instance.group_id is null;
     end if;
   else
     insert into public.form_instances (form_id, group_id, label)

@@ -19,7 +19,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(39);
+select plan(40);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12333000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -200,12 +200,21 @@ reset role;
 select is(array[pg_temp.instance_count('Nivel #1233a'), pg_temp.instance_count('Arhivat #1233a')], array[0, 0],
   'a refused placing leaves no instance');
 
+create temp table altul_instance as select (pg_temp.ann('Anunț nou #1233a')).form_instance_id as id;
 select pg_temp.as_member(4);
 update public.announcements set form_id = null where title = 'Anunț nou #1233a';
+reset role;
+select is(array[(pg_temp.ann('Anunț nou #1233a')).form_instance_id,
+                (select id from altul_instance where (pg_temp.instance(id)).closed_at is null)],
+  array[(select id from altul_instance), (select id from altul_instance)],
+  'a Member who does not manage the Announcement cannot take its Form off');
+select pg_temp.as_member(4);
 delete from public.announcements where title = 'Anunț nou #1233a';
 reset role;
-select is((pg_temp.instance((pg_temp.ann('Anunț nou #1233a')).form_instance_id)).closed_at, null,
-  'a Member who does not manage the Announcement neither takes its Form off nor deletes it');
+select is(array[(pg_temp.ann('Anunț nou #1233a')).form_instance_id,
+                (select id from altul_instance where (pg_temp.instance(id)).closed_at is null)],
+  array[(select id from altul_instance), (select id from altul_instance)],
+  'nor delete it');
 
 -- ==================== 3. A Cerere de aprobare ====================
 
