@@ -15,6 +15,7 @@ vi.mock('../lib/auth', () => ({
 import {
   fetchFormInstances,
   fetchFormInstanceView,
+  fetchFormResponses,
   fetchOpenAnswers,
   FormAnswerError,
   groupAnswers,
@@ -208,6 +209,7 @@ describe('form_instance_results, read', () => {
       ],
       items: [
         { kind: 'announcement', id: 4, label: 'Training IT', count: 2 },
+        { kind: 'resource', id: 9, label: 'Feedback după training', count: 1 },
         { kind: null, id: null, label: 'Anunț șters', count: 1 },
       ],
       groups: [{ group_id: 5, name: 'IT', count: 3 }],
@@ -226,6 +228,11 @@ describe('form_instance_results, read', () => {
         via: { kind: 'announcement', id: 4 },
         label: 'Training IT',
         count: 2,
+      },
+      {
+        via: { kind: 'resource', id: 9 },
+        label: 'Feedback după training',
+        count: 1,
       },
       { via: null, label: 'Anunț șters', count: 1 },
     ]);
@@ -391,6 +398,46 @@ describe('Responses and open answers', () => {
     expect(nextOpenAnswersPage(page([90, 84, 71], 45))).toBe(71);
     expect(nextOpenAnswersPage(page([12, 4], 2))).toBeUndefined();
     expect(nextOpenAnswersPage(page([], 0))).toBeUndefined();
+  });
+});
+
+describe('the Responses of a loc', () => {
+  it('names the item each came through: an Announcement, a Resource (#1238), or none once deleted', async () => {
+    const response = (
+      id: number,
+      announcement: number | null,
+      resource: number | null,
+    ) => ({
+      id,
+      member_id: 'm',
+      role_at: 'Voluntar',
+      groups_at: [],
+      via_announcement_id: announcement,
+      via_resource_id: resource,
+      via_label: 'Training IT',
+      sent_at: '2026-12-01T10:00:00Z',
+    });
+    const { chain, calls } = recording({
+      data: [
+        response(1, 4, null),
+        response(2, null, 9),
+        response(3, null, null),
+      ],
+      error: null,
+    });
+    supabaseMock.from.mockReturnValue(chain);
+    const responses = await fetchFormResponses(41);
+    expect(responses.map((each) => each.via)).toEqual([
+      { kind: 'announcement', id: 4 },
+      { kind: 'resource', id: 9 },
+      null,
+    ]);
+    expect(calls).toContainEqual({
+      method: 'select',
+      args: [
+        'id,member_id,role_at,groups_at,via_announcement_id,via_resource_id,via_label,sent_at',
+      ],
+    });
   });
 });
 

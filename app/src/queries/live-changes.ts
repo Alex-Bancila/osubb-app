@@ -68,6 +68,8 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
       keys.requests.all,
       keys.leadership.all,
       keys.announcements.all,
+      // R67: a Group's path and privacy decide who reads its Resources.
+      keys.resources.all,
       CAPABILITIES,
     ],
   ],
@@ -84,6 +86,8 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
       keys.announcements.all,
       // R67: a Group Role decides who reads Formulare (forms_read).
       keys.forms.all,
+      // R67: membership and positions decide who reads and writes Resources.
+      keys.resources.all,
       CAPABILITIES,
       MEMBER_ROLE_GROUPS,
     ],
@@ -101,6 +105,8 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
       keys.adherence.all,
       // R67: the Role's level decides which Forms a Member reads.
       keys.forms.all,
+      // R67: the live level decides which Resources a Member reads.
+      keys.resources.all,
       CAPABILITIES,
     ],
   ],
@@ -173,14 +179,17 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
   /* R67: a Form and its questions, options and earlier wordings (Formulare
      and the editor). An instance or a Response moves BC's lock and use of a
      Form (`form_states`); an answer moves the results read under the same
-     family. */
-  ['forms', [keys.forms.all]],
+     family. A Resource row carries its Form's title, whether its answers
+     are stopped and whether the viewer has answered (Resurse). */
+  ['forms', [keys.forms.all, keys.resources.all]],
   ['form_questions', [keys.forms.all]],
   ['form_question_options', [keys.forms.all]],
   ['form_wording_changes', [keys.forms.all]],
-  ['form_instances', [keys.forms.all]],
-  ['form_responses', [keys.forms.all]],
+  ['form_instances', [keys.forms.all, keys.resources.all]],
+  ['form_responses', [keys.forms.all, keys.resources.all]],
   ['form_answers', [keys.forms.all]],
+  /* R67 (#1238): a Group's Resources (Resurse). */
+  ['resources', [keys.resources.all]],
   /* R67 §C: Presence on an Event and who gave its code. An Event's loc
      answers to them too (`form_instance_view`: present, the Form's window,
      can_answer), so the Forms family follows. */

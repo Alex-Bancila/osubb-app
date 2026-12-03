@@ -31,13 +31,15 @@ import { readAllRows } from './read-all';
 
 /**
  * The kinds of item a Form sits on that this page knows, each with its own
- * address parameter in `screens/forms/form-paths.ts`. #1238 adds
- * `resource`. An Event carries its Form through Presence (#1239, #1242).
+ * address parameter in `screens/forms/form-paths.ts`: an Announcement
+ * (#1235), a Resource (#1238), and an Event, which carries its Form through
+ * Presence (#1239, #1242).
  */
-export type FormItemKind = 'announcement' | 'event';
+export type FormItemKind = 'announcement' | 'resource' | 'event';
 
 export const FORM_ITEM_KINDS: readonly FormItemKind[] = [
   'announcement',
+  'resource',
   'event',
 ];
 
@@ -180,7 +182,10 @@ export type OwnResponse = {
 export type InstanceItem = FormVia & {
   title: string;
   groupId: number;
-  /** `approved` once it takes answers (a Cerere de aprobare waits). */
+  /**
+   * `approved` once it takes answers (a Cerere de aprobare waits); `null`
+   * for a Resource, which is never one.
+   */
   approvalStatus: string | null;
   /**
    * An Event only (#1239): until when a Member present sends its Form, and
@@ -533,7 +538,7 @@ export async function fetchFormResponses(
     supabase
       .from('form_responses')
       .select(
-        'id,member_id,role_at,groups_at,via_announcement_id,via_label,sent_at',
+        'id,member_id,role_at,groups_at,via_announcement_id,via_resource_id,via_label,sent_at',
       )
       .eq('instance_id', instanceId)
       .order('sent_at')
@@ -545,13 +550,22 @@ export async function fetchFormResponses(
     memberId: row.member_id,
     roleAt: row.role_at,
     groupsAt: row.groups_at,
-    via:
-      row.via_announcement_id === null
-        ? null
-        : { kind: 'announcement', id: row.via_announcement_id },
+    via: responseVia(row),
     viaLabel: row.via_label,
     sentAt: row.sent_at,
   }));
+}
+
+/** The item a single set's Response came through; null once it is deleted. */
+function responseVia(row: {
+  via_announcement_id: number | null;
+  via_resource_id: number | null;
+}): FormVia | null {
+  if (row.via_announcement_id !== null)
+    return { kind: 'announcement', id: row.via_announcement_id };
+  if (row.via_resource_id !== null)
+    return { kind: 'resource', id: row.via_resource_id };
+  return null;
 }
 
 /** The loc's Responses, oldest first, through `form_responses_read`. */
@@ -758,12 +772,14 @@ export function useSendFormResponse() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: sendFormResponse,
-    // The loc's view (now with the Response), its counts and the Form's lock.
-    // An Event's Form also settles the Presence: the Task and its points, or
-    // the reason there are none (#1240).
+    // The loc's view (now with the Response), its counts and the Form's lock;
+    // on Resurse, the row the Member answered through. An Event's Form also
+    // settles the Presence: the Task and its points, or the reason there are
+    // none (#1240).
     onSettled: (_data, _error, { via }) =>
       Promise.all([
         client.invalidateQueries({ queryKey: keys.forms.all }),
+        client.invalidateQueries({ queryKey: keys.resources.all }),
         ...(via.kind === 'event'
           ? [
               client.invalidateQueries({ queryKey: keys.events.presenceAll }),
@@ -803,7 +819,12 @@ export function useSwitchFormAnswers() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: switchFormAnswers,
-    onSettled: () => client.invalidateQueries({ queryKey: keys.forms.all }),
+    // A Resource's row says whether its answers are stopped.
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.forms.all }),
+        client.invalidateQueries({ queryKey: keys.resources.all }),
+      ]),
   });
 }
 

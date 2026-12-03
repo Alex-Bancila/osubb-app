@@ -481,6 +481,14 @@ export const keys = {
         { search, viewerId },
       ] as const,
   },
+  /* Resurse (R67, #1238): the Resources the viewer reads (`resource_list`),
+     with or without the Groups unticked in Grupuri preferate. Keyed by
+     viewer: who reads which Resource depends on their Groups and Level. */
+  resources: {
+    all: ['resources'] as const,
+    list: (viewerId: string | undefined, preferred: boolean) =>
+      ['resources', 'list', { viewerId, preferred }] as const,
+  },
   /* The organization settings (#681): every row, read by every Member. */
   orgSettings: {
     all: ['org-settings'] as const,

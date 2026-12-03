@@ -201,17 +201,19 @@ describe('live change signals (#961)', () => {
       expect(key.slice(0, 2)).toEqual(keys.events.presenceAll);
   });
 
-  it('a change of any Form table refreshes the Forms family and nothing else (R67)', async () => {
-    const tables = [
-      'forms',
-      'form_questions',
-      'form_question_options',
-      'form_wording_changes',
-      'form_instances',
-      'form_responses',
-      'form_answers',
+  it('a change of any Form table refreshes the Forms family, and Resurse where a row shows it (R67)', async () => {
+    // A Resource's row carries its Form's title, whether its answers are
+    // stopped and whether the viewer answered (#1238).
+    const tables: [string, boolean][] = [
+      ['forms', true],
+      ['form_questions', false],
+      ['form_question_options', false],
+      ['form_wording_changes', false],
+      ['form_instances', true],
+      ['form_responses', true],
+      ['form_answers', false],
     ];
-    for (const table of tables) {
+    for (const [table, resources] of tables) {
       resetSupabaseMock();
       const { invalidate, unmount } = setup();
       const { onChange } = await joined();
@@ -222,7 +224,30 @@ describe('live change signals (#961)', () => {
           LIVE,
         ),
       );
-      expect(invalidate, table).toHaveBeenCalledTimes(1);
+      if (resources)
+        expect(invalidate, table).toHaveBeenCalledWith(
+          { queryKey: keys.resources.all },
+          LIVE,
+        );
+      expect(invalidate, table).toHaveBeenCalledTimes(resources ? 2 : 1);
+      unmount();
+    }
+  });
+
+  it('a change of a Resource, a Group, a Group Role or a Role refreshes Resurse (#1238)', async () => {
+    for (const table of ['resources', 'groups', 'group_members', 'profiles']) {
+      resetSupabaseMock();
+      const { invalidate, unmount } = setup();
+      const { onChange } = await joined();
+      act(() => onChange({ payload: { table, op: 'UPDATE' } }));
+      await waitFor(() =>
+        expect(invalidate, table).toHaveBeenCalledWith(
+          { queryKey: keys.resources.all },
+          LIVE,
+        ),
+      );
+      if (table === 'resources')
+        expect(invalidate, table).toHaveBeenCalledTimes(1);
       unmount();
     }
   });

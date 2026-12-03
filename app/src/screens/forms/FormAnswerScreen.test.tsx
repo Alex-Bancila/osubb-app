@@ -561,6 +561,56 @@ describe('Answering a Form (R67 §D page 4, #1235)', () => {
       via: { kind: 'announcement', id: 4 },
     });
   });
+
+  describe('opened from a Resource (#1238)', () => {
+    const RESOURCE = {
+      kind: 'resource' as const,
+      id: 9,
+      title: 'Feedback după training',
+      groupId: 5,
+      // A Resource is never a Cerere de aprobare: it always takes answers.
+      approvalStatus: null,
+    };
+
+    it('answers through the Resource, and goes back to it on Resurse', async () => {
+      const user = userEvent.setup();
+      state.view = view({ items: [RESOURCE] });
+      show('/formular/31?resursa=9');
+      expect(screen.getByRole('link', { name: /Resurse/ })).toHaveAttribute(
+        'href',
+        '/resurse?resursa=9',
+      );
+      await user.type(
+        within(card('Cum te cheamă')).getByRole('textbox'),
+        'ana',
+      );
+      await user.click(screen.getByRole('radio', { name: 'Luni' }));
+      await user.click(screen.getByRole('button', { name: 'Trimite' }));
+      await waitFor(() => expect(state.send).toHaveBeenCalled());
+      expect(state.send.mock.calls[0]?.[0]).toMatchObject({
+        via: { kind: 'resource', id: 9 },
+      });
+    });
+
+    it('goes back to the Resource it is answered through when the address names none', () => {
+      state.view = view({ items: [RESOURCE] });
+      show('/formular/31');
+      expect(screen.getByRole('link', { name: /Resurse/ })).toHaveAttribute(
+        'href',
+        '/resurse?resursa=9',
+      );
+    });
+
+    it('says who answers it when this Member does not, never that it waits for BC', () => {
+      state.view = view({ canAnswer: false, items: [RESOURCE] });
+      show('/formular/31?resursa=9');
+      const why = document.querySelector('[data-slot="form-closed"]');
+      expect(why).toHaveTextContent(
+        'Îl completează cei care văd resursa pe care e pus.',
+      );
+      expect(why).not.toHaveTextContent('aprobare');
+    });
+  });
 });
 
 describe('an Event’s Form, after the code (R67 §D page 8, #1242)', () => {
