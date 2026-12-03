@@ -41,6 +41,7 @@ export type GroupDeletePreview = {
   campaigns: number;
   applications: number;
   requests: number;
+  resources: number;
   protected: boolean;
 };
 
@@ -95,6 +96,7 @@ export function readGroupDeletePreview(value: Json): GroupDeletePreview {
     campaigns: count(row.campaigns),
     applications: count(row.applications),
     requests: count(row.requests),
+    resources: count(row.resources),
     protected: row.protected === true,
   };
 }
@@ -111,7 +113,8 @@ export function groupIsEmpty(preview: GroupDeletePreview): boolean {
     preview.announcements === 0 &&
     preview.campaigns === 0 &&
     preview.applications === 0 &&
-    preview.requests === 0
+    preview.requests === 0 &&
+    preview.resources === 0
   );
 }
 

@@ -261,6 +261,11 @@ insert into form_answers (response_id, question_id, option_id)
     join form_questions as question on question.form_id = instance.form_id
     join form_question_options as option on option.question_id = question.id and option.position = 1
    where instance.label = 'rls-instance';
+-- R67 (#1237): a Resource of an ordinary Group, at Minimum Level 0, the
+-- widest one a policy could hand out.
+insert into resources (group_id, title, url, created_by)
+  values (pg_temp.dept_group('edu'), 'rls-resource', 'https://example.org/rls',
+          'ffffffff-0000-0000-0000-000000000006');
 
 -- ==================== The claimless sweep (AC) ====================
 -- `set role authenticated` with no JWT has no caller identity at all:

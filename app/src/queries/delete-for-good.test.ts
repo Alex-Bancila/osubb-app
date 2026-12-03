@@ -135,6 +135,7 @@ it('reads a Group’s preview and sends delete_group with its mode', async () =>
     campaigns: 0,
     applications: 0,
     requests: 0,
+    resources: 0,
     protected: false,
   };
   rpc.mockResolvedValue({ data: summary, error: null });
@@ -145,6 +146,7 @@ it('reads a Group’s preview and sends delete_group with its mode', async () =>
   expect(groupIsEmpty(preview)).toBe(true);
   expect(groupIsEmpty({ ...preview, announcements: 1 })).toBe(false);
   expect(groupIsEmpty({ ...preview, requests: 1 })).toBe(false);
+  expect(groupIsEmpty({ ...preview, resources: 1 })).toBe(false);
 
   rpc.mockResolvedValue({
     data: { ...summary, mode: 'empty', points_reversed: 0 },
