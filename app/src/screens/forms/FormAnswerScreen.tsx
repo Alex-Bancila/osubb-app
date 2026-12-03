@@ -403,9 +403,14 @@ export default function FormAnswerScreen() {
   const via = pickVia(data, wanted);
   const own = data.ownResponse;
   const state = own ? 'sent' : data.canAnswer && via ? 'open' : 'closed';
-  // #1242: an Event's Form answers to Presence, which says why itself.
+  // #1242: an Event's Form answers to Presence, which says why itself,
+  // unless the loc itself is closed or its answers are stopped.
   const event = data.items.find((item) => item.kind === 'event');
-  const why = state === 'closed' && !event ? closedText(data) : null;
+  const why =
+    state === 'closed' &&
+    (!event || data.instance.closedAt || data.instance.answersStoppedAt)
+      ? closedText(data)
+      : null;
 
   return (
     <Page width="reading" data-form-state={state}>

@@ -42,7 +42,7 @@ import { EventPresenceMember } from './EventPresenceMember';
 const EVENT: EventPresentation = {
   id: 12,
   title: 'Training IT',
-  type: 'training',
+  type: 'eveniment',
   groupId: 5,
   group: null,
   campaignId: null,

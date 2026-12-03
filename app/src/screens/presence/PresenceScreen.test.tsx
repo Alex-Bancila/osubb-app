@@ -47,7 +47,7 @@ import PresenceScreen from './PresenceScreen';
 const EVENT: EventPresentation = {
   id: 12,
   title: 'Training IT',
-  type: 'training',
+  type: 'eveniment',
   groupId: 5,
   group: null,
   campaignId: null,
@@ -86,6 +86,9 @@ const PRESENT = {
 };
 
 /** A refusal as PostgREST sends it, a raised one or the returned 409. */
+/** The shared copy for a reason; empty only if the reason were unknown. */
+const copy = (reason: string) => reasonCopy(reason) ?? '';
+
 const refused = (message: string) => ({
   data: null,
   error: { code: 'PT409', message, details: null, hint: null },
@@ -162,7 +165,7 @@ describe('the QR’s address, signed in (R67 §C, #1242)', () => {
   it('never sends a number that is not six digits', async () => {
     show('/prezenta/12?cod=12ab');
     expect(
-      await screen.findByText(reasonCopy('invalid_presence_code')!),
+      await screen.findByText(copy('invalid_presence_code')),
     ).toBeVisible();
     expect(supabaseMock.rpc).not.toHaveBeenCalled();
     expect(where()).toHaveTextContent(/^\/prezenta\/12$/);
@@ -204,7 +207,7 @@ describe('the address back from sign-in, without its number', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Trimite codul' }));
     expect(screen.getByRole('alert')).toHaveTextContent(
-      reasonCopy('invalid_presence_code')!,
+      copy('invalid_presence_code'),
     );
     expect(supabaseMock.rpc).not.toHaveBeenCalled();
   });
@@ -245,7 +248,7 @@ describe('refusals, in the app’s words', () => {
     supabaseMock.rpc.mockResolvedValue(refused('presence_code_invalid'));
     show('/prezenta/12?cod=123456');
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(reasonCopy('presence_code_invalid')!);
+    expect(alert).toHaveTextContent(copy('presence_code_invalid'));
     expect(where()).toHaveTextContent(/^\/prezenta\/12$/);
 
     // Typed again from the screen, refused again: the box is emptied.
@@ -255,7 +258,7 @@ describe('refusals, in the app’s words', () => {
     await waitFor(() => expect(input).toHaveValue(''));
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('alert')).toHaveTextContent(
-      reasonCopy('presence_code_invalid')!,
+      copy('presence_code_invalid'),
     );
     expect(supabaseMock.rpc).toHaveBeenCalledTimes(2);
   });
@@ -267,13 +270,13 @@ describe('refusals, in the app’s words', () => {
     expect(alert).toHaveTextContent(
       'Ai introdus prea multe coduri greșite. Mai poți încerca peste cel mult o oră.',
     );
-    expect(alert.textContent).not.toContain(reasonCopy('rate_limited')!);
+    expect(alert.textContent).not.toContain(copy('rate_limited'));
   });
 
   it.each([
-    ['presence_not_open', reasonCopy('presence_not_open')!],
-    ['presence_stopped', reasonCopy('presence_stopped')!],
-    ['event_not_approved', reasonCopy('event_not_approved')!],
+    ['presence_not_open', copy('presence_not_open')],
+    ['presence_stopped', copy('presence_stopped')],
+    ['event_not_approved', copy('event_not_approved')],
     [
       'presence_removed',
       'Ai fost scos din lista celor prezenți la acest eveniment, așa că nu mai poți da codul.',

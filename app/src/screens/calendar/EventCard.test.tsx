@@ -13,8 +13,8 @@ vi.mock('./EventRsvpControls', () => ({ default: () => null }));
 vi.mock('./EventAttendance', () => ({ EventAttendance: () => null }));
 vi.mock('./EventManageControls', () => ({ EventManageControls: () => null }));
 vi.mock('../presence/EventPresenceMember', () => ({
-  EventPresenceMember: ({ event }: { event: { id: number } }) => (
-    <p>Prezența ta pe evenimentul {event.id}</p>
+  EventPresenceMember: (props: { event: { id: number } }) => (
+    <p>Prezența ta pe evenimentul {props.event.id}</p>
   ),
 }));
 

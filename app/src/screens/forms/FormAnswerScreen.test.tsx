@@ -677,4 +677,22 @@ describe('an Event’s Form, after the code (R67 §D page 8, #1242)', () => {
     );
     expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
   });
+
+  it('still says when the answers are stopped on the Event’s loc', () => {
+    state.view = view({
+      instance: {
+        ...view().instance,
+        answersStoppedAt: '2099-12-03T18:00:00Z',
+      },
+      items: [EVENT_ITEM],
+      canAnswer: false,
+    });
+    state.presence = present();
+    show('/formular/31?eveniment=12');
+    expect(screen.getByText('Prezența ta este înregistrată.')).toBeVisible();
+    expect(
+      document.querySelector('[data-slot="form-closed"]'),
+    ).toHaveTextContent('Răspunsurile sunt oprite deocamdată');
+    expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
+  });
 });
