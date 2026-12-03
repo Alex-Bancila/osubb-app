@@ -6,6 +6,12 @@ import {
   loginEmailFrom,
   safeAuthDestination,
 } from './auth-destination';
+import { RESOURCES_PATH } from '../components/shell/navItems';
+import type { FormItemKind } from '../queries/form-answers';
+import { formAnswerPath, VIA_PARAM } from '../screens/forms/form-paths';
+
+/** Every item a Form sits on: `VIA_PARAM` has one entry per kind. */
+const formItemKinds = Object.keys(VIA_PARAM) as FormItemKind[];
 
 describe('safe authentication destinations', () => {
   it.each([
@@ -124,6 +130,49 @@ describe('the Presence Code through sign-in (R67, #1242)', () => {
       '/calendar?cod=123456',
     );
   });
+});
+
+describe('a Form and Resurse through sign-in (R67, #1254)', () => {
+  it.each(formItemKinds)(
+    'keeps a Form opened from its %s, the item named',
+    (kind) => {
+      const path = formAnswerPath(12, { kind, id: 3 });
+      expect(safeAuthDestination(path)).toBe(path);
+    },
+  );
+
+  it('keeps a Form with no item, and Resurse with a Resource in view', () => {
+    expect(safeAuthDestination(formAnswerPath(12))).toBe('/formular/12');
+    expect(safeAuthDestination(RESOURCES_PATH)).toBe('/resurse');
+    expect(safeAuthDestination(`${RESOURCES_PATH}?resursa=7`)).toBe(
+      '/resurse?resursa=7',
+    );
+  });
+
+  it('carries a Form link through every leg of the emailed link', () => {
+    const path = formAnswerPath(12, { kind: 'announcement', id: 3 });
+    window.history.replaceState({}, '', loginDestination(path));
+    const callback = new URL(authCallbackUrl());
+    expect(callback.searchParams.get('next')).toBe(path);
+    window.history.replaceState(
+      {},
+      '',
+      `/auth/confirm?${new URLSearchParams({
+        token_hash: 'h',
+        type: 'email',
+        redirect_to: callback.href,
+      })}`,
+    );
+    expect(confirmDestination()).toBe(path);
+    window.history.replaceState({}, '', '/');
+  });
+
+  it.each(['/formular', '/formular/12/x', '/resurse/7', '/resursele'])(
+    'refuses a near miss: %s',
+    (value) => {
+      expect(safeAuthDestination(value)).toBe('/');
+    },
+  );
 });
 
 describe('click-to-confirm destinations (#768)', () => {
