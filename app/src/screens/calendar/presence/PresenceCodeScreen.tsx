@@ -278,7 +278,7 @@ function CodeOnShow({
       <p
         data-slot="presence-code-digits"
         aria-label={`Codul ${code.split('').join(' ')}`}
-        className="m-0 font-mono text-[clamp(3rem,min(12vw,12vh),8rem)] leading-none font-extrabold tracking-[0.08em] tabular-nums"
+        className="m-0 text-[clamp(3rem,min(12vw,12vh),8rem)] leading-none font-extrabold tracking-[0.08em] tabular-nums"
       >
         {spacedCode(code)}
       </p>

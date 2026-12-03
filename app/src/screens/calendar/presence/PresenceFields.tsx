@@ -118,7 +118,7 @@ export function PresenceFields({
       // Each control locks itself once started; the fieldset would lock the
       // hint that explains the code too.
       disabled={disabled}
-      className="grid gap-3 rounded-md border border-border p-3"
+      className="m-0 grid min-w-0 gap-3 border-0 p-0"
     >
       <legend className="sr-only">Prezență</legend>
       <div className="flex items-center justify-between gap-2">

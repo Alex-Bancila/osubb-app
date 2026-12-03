@@ -1,15 +1,24 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MonitorUp } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 
 import { BackLink } from '../../../components/layout/BackLink';
+import { EmptyState } from '../../../components/layout/EmptyState';
+import { ListRow, rowListClass } from '../../../components/layout/ListRow';
 import { Page } from '../../../components/layout/Page';
 import { PageHeader } from '../../../components/layout/PageHeader';
+import { Panel } from '../../../components/layout/Panel';
 import { MemberName } from '../../../components/member/MemberName';
-import type { MemberIdentity } from '../../../components/member/member-identity';
+import {
+  memberDisplayName,
+  type MemberIdentity,
+} from '../../../components/member/member-identity';
 import { ErrorState, Loading } from '../../../components/states';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
+import { Badge } from '../../../components/ui/badge';
 import { buttonVariants } from '../../../components/ui/button';
+import { ActionMenu } from '../../../components/ui/menu';
+import { Toast } from '../../../components/ui/toast';
 import {
   bucharestDayKey,
   formatBucharestShort,
@@ -19,7 +28,6 @@ import {
 import { previewPoints } from '../../../lib/difficulty-levels';
 import { formatPointCount } from '../../../lib/format';
 import { NO_POINTS_REASON_LIST_TEXT } from '../../../lib/presence-reasons';
-import { cn } from '../../../lib/utils';
 import {
   formClosed,
   owingForm,
@@ -49,7 +57,7 @@ import {
   presenceCodePath,
   presenceListPath,
 } from './presence-paths';
-import { formLastMinute } from './presence-text';
+import { formLastMinute, presentLabel } from './presence-text';
 import { usePresenceViewer, type PresenceViewer } from './use-presence-viewer';
 
 const UNKNOWN_MEMBER = 'Membru OSUBB';
@@ -79,9 +87,7 @@ export default function PresenceListScreen() {
       label="Calendar"
     />
   );
-  const header = (title: string) => (
-    <PageHeader eyebrow="Calendar" title={title} />
-  );
+  const header = (title: string) => <PageHeader title={title} />;
   const notice = (text: string) => (
     <Page width="reading">
       {back}
@@ -183,8 +189,8 @@ function PresenceList({
     <Page>
       {back}
       <PageHeader
-        eyebrow="Calendar"
         title={event.title}
+        badge={<Badge>{presentLabel(presentCount(rows))}</Badge>}
         description={`Prezență · ${
           event.allDay
             ? formatBucharestShortDay(event.startsAt)
@@ -207,23 +213,10 @@ function PresenceList({
       />
 
       {receipt && (
-        <p role="status" className="m-0 text-sm font-medium">
+        <Toast key={receipt} onClose={() => setReceipt(null)}>
           {receipt}
-        </p>
+        </Toast>
       )}
-
-      <dl
-        data-slot="presence-stats"
-        className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4"
-      >
-        <Stat label="Prezenți" value={presentCount(rows)} />
-        <Stat
-          label="Au trimis formularul"
-          value={states.withPoints.length + states.withoutPoints.length}
-        />
-        <Stat label="Doar codul" value={states.codeOnly.length} />
-        <Stat label="Scoși din prezență" value={states.removed.length} />
-      </dl>
 
       {runs && closed && owed > 0 && (
         <Alert data-slot="presence-form-closed">
@@ -255,9 +248,9 @@ function PresenceList({
           ) : entries.data === undefined ? (
             <Loading label="Se încarcă lista…" />
           ) : rows.length === 0 ? (
-            <p className="m-0 text-muted-foreground" data-slot="presence-empty">
-              Nimeni nu a dat încă codul.
-            </p>
+            <Panel aria-label="Prezență">
+              <EmptyState>Nimeni nu a dat încă codul.</EmptyState>
+            </Panel>
           ) : (
             <>
               <StateSection
@@ -316,12 +309,11 @@ function PresenceList({
           )}
         </div>
 
-        <aside className="grid min-w-0 gap-4" aria-label="Despre prezență">
+        <aside className="grid min-w-0 gap-6" aria-label="Despre prezență">
           <CodeCard
             event={event}
             presence={presence}
             runs={runs}
-            showsCode={showsCode}
             onDone={setReceipt}
           />
           <PointsCard
@@ -342,15 +334,6 @@ function PresenceList({
         </aside>
       </div>
     </Page>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="grid gap-0.5 rounded-lg border border-border p-3">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="m-0 text-2xl font-extrabold tabular-nums">{value}</dd>
-    </div>
   );
 }
 
@@ -382,83 +365,105 @@ function StateSection({
   detail: (entry: PresenceEntry) => string | null;
   onDone: (receipt: string) => void;
 }) {
-  const headingId = useId();
+  // A state nobody is in is not drawn.
+  if (entries.length === 0) return null;
   return (
-    <section
-      aria-labelledby={headingId}
-      data-slot="presence-state"
-      className="grid gap-2"
+    <Panel
+      flush
+      title={
+        <>
+          {title} <Badge>{entries.length}</Badge>
+        </>
+      }
     >
-      <h2 id={headingId} className="m-0 text-base font-extrabold">
-        {title}{' '}
-        <span className="font-semibold text-muted-foreground tabular-nums">
-          {entries.length}
-        </span>
-      </h2>
-      {entries.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">Nimeni.</p>
-      ) : (
-        <ul className="m-0 grid list-none divide-y divide-border rounded-lg border border-border p-0">
-          {entries.map((entry) => {
-            const member = identity(entry.memberId);
-            const said = detail(entry);
-            // The points sit beside the name; a sentence goes under the
-            // times, so a name never gives way to it.
-            const awarded = said?.startsWith('+') === true;
-            return (
-              <li
-                key={entry.memberId}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2"
-              >
-                {/* At least 12rem for the name: on a phone the points and
-                    the action wrap under it rather than squeeze it. */}
-                <div className="grid min-w-0 flex-1 basis-48 gap-0.5">
-                  <MemberName {...member} size="sm" />
-                  <span className="text-xs text-muted-foreground">
-                    cod {when(entry.codeGivenAt, event)}
-                    {entry.formSentAt &&
-                      ` · formular ${when(entry.formSentAt, event)}`}
-                  </span>
-                  {said && !awarded && (
-                    <span className="text-sm text-muted-foreground">
-                      {said}
-                    </span>
-                  )}
-                </div>
-                {said && awarded && (
-                  <span className="text-sm font-bold text-(--success)">
-                    {said}
-                  </span>
-                )}
-                {canRemove && (
-                  <RemovePresenceDialog
-                    eventId={event.id}
-                    member={member}
-                    points={entry.taskId === null ? null : points}
-                    onDone={onDone}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+      <ul className={rowListClass}>
+        {entries.map((entry) => (
+          <PresenceRow
+            key={entry.memberId}
+            entry={entry}
+            event={event}
+            member={identity(entry.memberId)}
+            said={detail(entry)}
+            canRemove={canRemove}
+            points={entry.taskId === null ? null : points}
+            onDone={onDone}
+          />
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
-function SideCard({ title, children }: { title: string; children: ReactNode }) {
-  const headingId = useId();
+function PresenceRow({
+  entry,
+  event,
+  member,
+  said,
+  canRemove,
+  points,
+  onDone,
+}: {
+  entry: PresenceEntry;
+  event: EventPresentation;
+  member: MemberIdentity;
+  said: string | null;
+  canRemove: boolean;
+  points: number | null;
+  onDone: (receipt: string) => void;
+}) {
+  const [removing, setRemoving] = useState(false);
+  const menu = useRef<HTMLSpanElement>(null);
+  // The points sit in the value cell; a sentence goes under the times.
+  const awarded = said?.startsWith('+') === true;
+  const name = memberDisplayName(member.nickname, member.fullName);
   return (
-    <section
-      aria-labelledby={headingId}
-      className="grid gap-2 rounded-lg border border-border p-4"
+    <ListRow
+      value={
+        said && awarded ? (
+          <span className="text-sm font-semibold">{said}</span>
+        ) : undefined
+      }
+      action={
+        canRemove ? (
+          <span ref={menu}>
+            <ActionMenu
+              label={`Mai multe pentru ${name}`}
+              items={[
+                {
+                  label: 'Scoate din prezență',
+                  destructive: true,
+                  onSelect: () => setRemoving(true),
+                },
+              ]}
+            />
+            <RemovePresenceDialog
+              eventId={event.id}
+              member={member}
+              points={points}
+              open={removing}
+              onOpenChange={setRemoving}
+              returnFocus={() =>
+                menu.current?.querySelector<HTMLElement>(
+                  '[data-slot="action-menu"]',
+                ) ?? null
+              }
+              onDone={onDone}
+            />
+          </span>
+        ) : undefined
+      }
     >
-      <h2 id={headingId} className="m-0 text-base font-extrabold">
-        {title}
-      </h2>
-      {children}
-    </section>
+      <div className="grid gap-0.5">
+        <MemberName {...member} size="sm" />
+        <span className="text-xs text-muted-foreground">
+          cod {when(entry.codeGivenAt, event)}
+          {entry.formSentAt && ` · formular ${when(entry.formSentAt, event)}`}
+        </span>
+        {said && !awarded && (
+          <span className="text-sm text-muted-foreground">{said}</span>
+        )}
+      </div>
+    </ListRow>
   );
 }
 
@@ -466,13 +471,11 @@ function CodeCard({
   event,
   presence,
   runs,
-  showsCode,
   onDone,
 }: {
   event: EventPresentation;
   presence: EventPresenceSummary;
   runs: boolean;
-  showsCode: boolean;
   onDone: (receipt: string) => void;
 }) {
   const window = presenceCodeWindow(event);
@@ -485,24 +488,10 @@ function CodeCard({
   else
     state = `Se poate arăta de la ${formatBucharestShort(window.opensAt)} până la ${formatBucharestShort(window.closesAt)}.`;
   return (
-    <SideCard title="Codul">
+    <Panel title="Codul" stack={3}>
       <p className="m-0 text-sm">{state}</p>
       {runs && presence.stoppedAt === null && (
-        <div className="flex flex-wrap gap-2">
-          {showsCode && (
-            <Link
-              to={presenceCodePath(event.id)}
-              state={{
-                from: { to: presenceListPath(event.id), label: 'Prezență' },
-              }}
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                'min-h-11',
-              )}
-            >
-              Arată codul
-            </Link>
-          )}
+        <div>
           <StopPresenceDialog
             eventId={event.id}
             formOpenUntil={presence.formOpenUntil}
@@ -510,7 +499,7 @@ function CodeCard({
           />
         </div>
       )}
-    </SideCard>
+    </Panel>
   );
 }
 
@@ -531,7 +520,7 @@ function PointsCard({
 }) {
   const has = presence.difficulty !== null && presence.rating !== null;
   return (
-    <SideCard title="Puncte pentru prezență">
+    <Panel title="Puncte pentru prezență" stack={3}>
       <p className="m-0 text-sm" data-slot="presence-points">
         {has
           ? `Dificultate ${presence.difficulty}, Nota ${presence.rating}${points === null ? '' : ` · ${formatPointCount(points)}`}`
@@ -554,7 +543,7 @@ function PointsCard({
           />
         </div>
       )}
-    </SideCard>
+    </Panel>
   );
 }
 
@@ -571,7 +560,18 @@ function FormCard({
   const view = useFormInstanceView(manages ? presence.formInstanceId : null);
   const until = formLastMinute(presence.formOpenUntil);
   return (
-    <SideCard title="Formularul">
+    <Panel
+      title="Formularul"
+      stack={3}
+      action={
+        manages
+          ? {
+              label: 'Răspunsuri',
+              to: responsesPath(presence.formInstanceId),
+            }
+          : undefined
+      }
+    >
       {view.data && (
         <p className="m-0 text-sm font-medium">{view.data.form.title}</p>
       )}
@@ -580,15 +580,7 @@ function FormCard({
           ? `S-a închis la ${until}.`
           : `Deschis până la ${until}${presence.formReopenedAt ? ', redeschis' : ''}.`}
       </p>
-      {manages && (
-        <Link
-          to={responsesPath(presence.formInstanceId)}
-          className="text-sm font-medium underline underline-offset-4"
-        >
-          Vezi răspunsurile
-        </Link>
-      )}
-    </SideCard>
+    </Panel>
   );
 }
 
