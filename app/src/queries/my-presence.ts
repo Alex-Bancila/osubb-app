@@ -16,8 +16,8 @@ import { readAllRows } from './read-all';
  * Presence for the Member (R67 §C, #1242), over the #1239 and #1240 server:
  * the code they give, their own entries and the points a Presence Task gave
  * them. Every read is the Member's own rows (`event_presence_entries_read`,
- * `points_ledger_read`) or one Event's Presence (`event_presence_read`); no
- * per-row helper is asked of a list (R54).
+ * `points_ledger_read`); no per-row helper is asked of a list (R54). An
+ * Event's own Presence comes with the Event (`EventPresentation.presence`).
  */
 
 /* ------------------------------------------------------------------------ */
@@ -94,50 +94,6 @@ export function useMyPresenceEntry(eventId: number | null) {
   return useMyPresenceQuery(
     (entries) => entries.find((entry) => entry.eventId === eventId) ?? null,
   );
-}
-
-/* ------------------------------------------------------------------------ */
-/* One Event's Presence                                                       */
-/* ------------------------------------------------------------------------ */
-
-/** What the Member needs of an Event's Presence to give its code. */
-export type EventPresenceRow = {
-  eventId: number;
-  formInstanceId: number;
-  stoppedAt: string | null;
-  formOpenUntil: string;
-};
-
-export async function fetchEventPresence(
-  eventId: number,
-): Promise<EventPresenceRow | null> {
-  const { data, error } = await supabase
-    .from('event_presence')
-    .select('event_id, form_instance_id, stopped_at, form_open_until')
-    .eq('event_id', eventId)
-    .maybeSingle();
-  if (error) throw error;
-  return data
-    ? {
-        eventId: data.event_id,
-        formInstanceId: data.form_instance_id,
-        stoppedAt: data.stopped_at,
-        formOpenUntil: data.form_open_until,
-      }
-    : null;
-}
-
-/**
- * One Event's Presence; `null` when it records none. Asked only while its
- * code may be given (`enabled`), so a list of Events asks for a handful.
- */
-export function useEventPresence(eventId: number, enabled: boolean) {
-  const memberId = useAuth().session?.user.id;
-  return useQuery({
-    queryKey: keys.events.presenceOfEvent(eventId, memberId),
-    queryFn:
-      memberId && enabled ? () => fetchEventPresence(eventId) : skipToken,
-  });
 }
 
 /* ------------------------------------------------------------------------ */
