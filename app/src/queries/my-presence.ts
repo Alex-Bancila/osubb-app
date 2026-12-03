@@ -149,7 +149,7 @@ export function useEventPresence(eventId: number, enabled: boolean) {
  * ledger rows for it, so a change of the points (a reversal and a new award,
  * #1240) reads as the points held now.
  */
-export async function fetchTaskPoints(
+export async function fetchPresenceTaskPoints(
   memberId: string,
   taskId: number,
 ): Promise<number> {
@@ -168,7 +168,7 @@ export function usePresencePoints(taskId: number | null) {
     queryKey: keys.points.presence(memberId, taskId === null ? [] : [taskId]),
     queryFn:
       memberId && taskId !== null
-        ? () => fetchTaskPoints(memberId, taskId)
+        ? () => fetchPresenceTaskPoints(memberId, taskId)
         : skipToken,
   });
 }
@@ -203,7 +203,8 @@ export function readGivenPresence(data: Json): GivenPresence {
   };
 }
 
-export const GIVE_CODE_FAILED = 'Nu am putut trimite codul. Reîncearcă.';
+export const GIVE_PRESENCE_CODE_FAILED =
+  'Nu am putut trimite codul. Reîncearcă.';
 
 /**
  * Gives the code on show. A wrong number comes back as an ordinary refusal
@@ -221,7 +222,7 @@ export async function givePresenceCode({
     p_event_id: eventId,
     p_code: code,
   });
-  if (error) throw new CommandError(error, GIVE_CODE_FAILED);
+  if (error) throw new CommandError(error, GIVE_PRESENCE_CODE_FAILED);
   return readGivenPresence(data);
 }
 

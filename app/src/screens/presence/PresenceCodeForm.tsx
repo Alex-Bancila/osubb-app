@@ -5,8 +5,8 @@ import { Input } from '../../components/ui/input';
 import { useGivePresenceCode } from '../../queries/my-presence';
 import { presenceFormPath } from './presence-paths';
 import {
-  CODE_SHAPE,
-  CODE_SHAPE_MESSAGE,
+  PRESENCE_CODE_SHAPE,
+  PRESENCE_CODE_SHAPE_MESSAGE,
   presenceFailure,
 } from './presence-text';
 
@@ -41,8 +41,8 @@ export function PresenceCodeForm({
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (give.isPending) return;
-    if (!CODE_SHAPE.test(code)) {
-      setMessage(CODE_SHAPE_MESSAGE);
+    if (!PRESENCE_CODE_SHAPE.test(code)) {
+      setMessage(PRESENCE_CODE_SHAPE_MESSAGE);
       input.current?.focus();
       return;
     }

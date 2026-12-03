@@ -1,4 +1,5 @@
 import { describeFailure, reasonCopy } from '../../lib/command-reasons';
+import { GIVE_PRESENCE_CODE_FAILED } from '../../queries/my-presence';
 
 /**
  * The Presence pages' own words (R67 §D page 8, #1242). Every refusal reads
@@ -30,14 +31,12 @@ const PRESENCE_REFUSALS = new Map<string, string>([
   ],
 ]);
 
-export const GIVE_CODE_FALLBACK = 'Nu am putut trimite codul. Reîncearcă.';
-
 /** A refused code in the Presence pages' words, with the server's reason. */
 export function presenceFailure(error: unknown): {
   reason: string | undefined;
   message: string;
 } {
-  const { reason, message } = describeFailure(error, GIVE_CODE_FALLBACK);
+  const { reason, message } = describeFailure(error, GIVE_PRESENCE_CODE_FAILED);
   return {
     reason,
     message: (reason && PRESENCE_REFUSALS.get(reason)) ?? message,
@@ -45,7 +44,7 @@ export function presenceFailure(error: unknown): {
 }
 
 /** The input's own check: the server's `invalid_presence_code`, in its words. */
-export const CODE_SHAPE = /^\d{6}$/;
+export const PRESENCE_CODE_SHAPE = /^\d{6}$/;
 
-export const CODE_SHAPE_MESSAGE =
+export const PRESENCE_CODE_SHAPE_MESSAGE =
   reasonCopy('invalid_presence_code') ?? 'Codul de prezență are 6 cifre.';

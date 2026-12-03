@@ -14,8 +14,8 @@ import { PresenceCodeForm } from './PresenceCodeForm';
 import { presenceFormPath } from './presence-paths';
 import { PresenceStatus } from './PresenceStatus';
 import {
-  CODE_SHAPE,
-  CODE_SHAPE_MESSAGE,
+  PRESENCE_CODE_SHAPE,
+  PRESENCE_CODE_SHAPE_MESSAGE,
   presenceFailure,
 } from './presence-text';
 
@@ -32,7 +32,9 @@ function useCodeFromAddress(eventId: number | null) {
   const navigate = useNavigate();
   // A number that is not six digits is never sent: the form says so.
   const [failure, setFailure] = useState<string | null>(() =>
-    code !== null && !CODE_SHAPE.test(code) ? CODE_SHAPE_MESSAGE : null,
+    code !== null && !PRESENCE_CODE_SHAPE.test(code)
+      ? PRESENCE_CODE_SHAPE_MESSAGE
+      : null,
   );
   const tried = useRef(false);
   const { mutate } = give;
@@ -48,7 +50,7 @@ function useCodeFromAddress(eventId: number | null) {
       },
       { replace: true },
     );
-    if (!CODE_SHAPE.test(code)) return;
+    if (!PRESENCE_CODE_SHAPE.test(code)) return;
     mutate(
       { eventId, code },
       {
