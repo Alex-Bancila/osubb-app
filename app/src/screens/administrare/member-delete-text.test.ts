@@ -103,3 +103,18 @@ it('names Forms once, whichever Form column holds the account', () => {
     }),
   ).toBe('Contul are istoric în anunțuri și formulare.');
 });
+
+/* R67 (#1239): a Presence and the Presence points someone set hold the
+   account under Events; the wrong codes of the last hour go with it. */
+it('names Presence under Events, and the wrong codes as going', () => {
+  expect(
+    memberHeldSentence({
+      'event_presence_entries.member_id': 1,
+      'event_presence.points_set_by': 1,
+    }),
+  ).toBe('Contul are istoric în evenimente.');
+  expect(memberGoesItems({ presence_code_misses: 3 })).toEqual([
+    'profilul și contul de conectare',
+    '3 coduri de prezență greșite din ultima oră',
+  ]);
+});

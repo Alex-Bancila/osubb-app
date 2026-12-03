@@ -476,6 +476,20 @@ it.each([
   'form_answers_stopped',
   'form_answers_not_stopped',
   'form_instance_not_closed',
+  // #1239: Presence on an Event. presence_code_invalid is returned with HTTP
+  // 409 rather than raised, so the live-reason gate below cannot see it.
+  'single_form_not_allowed_for_event',
+  'presence_points_incomplete',
+  'presence_form_required',
+  'presence_points_forbidden',
+  'event_presence_not_found',
+  'event_presence_started',
+  'event_not_approved',
+  'presence_stopped',
+  'presence_not_open',
+  'invalid_presence_code',
+  'presence_code_invalid',
+  'presence_required',
 ])('has Romanian copy for the Form reason %s', (reason) => {
   const copy = reasonCopy(reason);
   expect(copy).toBeDefined();

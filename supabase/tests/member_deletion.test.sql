@@ -28,7 +28,7 @@ set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
 
-select plan(53);
+select plan(55);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('10870000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -257,6 +257,16 @@ select id, pg_temp.g('Grup #1087'), 'Închis #1087', now(), pg_temp.u(37)
 -- R67 (#1233): a Response the Member sent, on that closed instance.
 insert into public.form_responses (instance_id, member_id, role_at)
 select id, pg_temp.u(38), 'voluntar' from public.form_instances where label = 'Închis #1087';
+-- R67 (#1239): a Presence the Member gave at an Event, and the Presence points
+-- another Member set on it.
+insert into public.form_instances (form_id, group_id, label)
+select id, pg_temp.g('Grup #1087'), 'Prezență #1087' from public.forms where title = 'Formular #1087';
+insert into public.event_presence (event_id, form_instance_id, difficulty, rating, points_set_by, form_open_until)
+select event.id, instance.id, 3, 3, pg_temp.u(40), now() + interval '6 days'
+  from public.events as event, public.form_instances as instance
+ where event.title = 'Eveniment #1087' and instance.label = 'Prezență #1087';
+insert into public.event_presence_entries (event_id, member_id)
+select id, pg_temp.u(39) from public.events where title = 'Eveniment #1087';
 -- A table created after the R59 migration, naming Members with a cascade:
 -- nobody has decided it goes with an account, so it holds one.
 create table public.test_1087_future (member_id uuid not null references public.profiles (id) on delete cascade);
@@ -456,6 +466,10 @@ select is(pg_temp.held(pg_temp.u(37), 'form_instances.closed_by'), pg_temp.expec
   'closing a Form''s instance holds the account');
 select is(pg_temp.held(pg_temp.u(38), 'form_responses.member_id'), pg_temp.expect_held(),
   'a Form Response the Member sent holds the account (R67, #1233)');
+select is(pg_temp.held(pg_temp.u(39), 'event_presence_entries.member_id'), pg_temp.expect_held(),
+  'a Presence the Member gave holds the account (R67, #1239)');
+select is(pg_temp.held(pg_temp.u(40), 'event_presence.points_set_by'), pg_temp.expect_held(),
+  'Presence points the Member set hold the account (R67, #1239)');
 select is(pg_temp.held(pg_temp.u(33), 'test_1087_future.member_id'), pg_temp.expect_held(),
   'a table added later holds the account until someone decides its rows go with it');
 select is(pg_temp.held(pg_temp.u(34), 'profiles.test_1087_mentor'), pg_temp.expect_held(),

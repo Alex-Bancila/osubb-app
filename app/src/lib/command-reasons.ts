@@ -880,6 +880,49 @@ const REASON_COPY = new Map<string, string>([
     'form_instance_not_closed',
     'Răspunsurile se șterg doar după ce locul s-a închis: formularul a fost scos de acolo sau anunțul a fost șters.',
   ],
+  /* ---- Presence (R67, #1239): adding it, the Presence Code, giving it ---- */
+  [
+    'single_form_not_allowed_for_event',
+    'Un eveniment primește doar un formular cu răspunsuri separate pe fiecare loc.',
+  ],
+  [
+    'presence_points_incomplete',
+    'Alege și Dificultatea, și Nota, sau niciuna.',
+  ],
+  ['presence_form_required', 'Alege întâi formularul prezenței.'],
+  [
+    'presence_points_forbidden',
+    'Nu poți stabili punctele prezenței în grupul acestui eveniment.',
+  ],
+  [
+    'event_presence_not_found',
+    'Evenimentul nu mai are prezență. Reîncarcă pagina.',
+  ],
+  [
+    'event_presence_started',
+    'Cineva a dat deja codul de prezență, așa că formularul, grupul și campania evenimentului nu se mai schimbă, iar evenimentul nu mai poate fi anulat, doar șters.',
+  ],
+  [
+    'event_not_approved',
+    'Evenimentul așteaptă aprobarea BC. Codul de prezență apare după aprobare.',
+  ],
+  [
+    'presence_stopped',
+    'Prezența a fost oprită: codul nu mai este afișat și nu mai poate fi dat.',
+  ],
+  [
+    'presence_not_open',
+    'Codul de prezență se dă de cu o oră înainte de începutul evenimentului până la două ore după sfârșitul lui.',
+  ],
+  ['invalid_presence_code', 'Codul de prezență are 6 cifre.'],
+  [
+    'presence_code_invalid',
+    'Codul nu este corect sau a expirat. Încearcă din nou cu cel afișat acum.',
+  ],
+  [
+    'presence_required',
+    'Formularul evenimentului se trimite după ce dai codul de prezență.',
+  ],
   /*
    * ---- #1143 (audit M27, L83): the refusals that had no copy ----
    * The audit's 22 (event_not_visible is now event_not_found, above), then

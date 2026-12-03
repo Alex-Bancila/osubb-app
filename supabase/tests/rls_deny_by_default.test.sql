@@ -261,6 +261,21 @@ insert into form_answers (response_id, question_id, option_id)
     join form_questions as question on question.form_id = instance.form_id
     join form_question_options as option on option.question_id = question.id and option.position = 1
    where instance.label = 'rls-instance';
+-- R67 (#1239): Presence on rls-event, its own instance of rls-form, and an
+-- entry for each fixture Member -- the claimless uid's is the one an own-row
+-- limb would expose.
+insert into form_instances (form_id, group_id, label)
+  select id, pg_temp.dept_group('org'), 'rls-presence-instance' from forms where title = 'rls-form';
+insert into event_presence (event_id, form_instance_id, form_open_until)
+  select event.id, instance.id, now() + interval '1 day'
+    from events as event, form_instances as instance
+   where event.title = 'rls-event' and instance.label = 'rls-presence-instance';
+insert into event_presence_entries (event_id, member_id)
+  select event.id, member.id
+    from events as event,
+         (values ('ffffffff-0000-0000-0000-000000000006'::uuid),
+                 ('eeeeeeee-0000-0000-0000-000000000156'::uuid)) as member (id)
+   where event.title = 'rls-event';
 
 -- ==================== The claimless sweep (AC) ====================
 -- `set role authenticated` with no JWT has no caller identity at all:
