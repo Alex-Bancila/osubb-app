@@ -119,12 +119,12 @@ export default function PresenceCodeScreen() {
     <main
       data-slot="presence-code-screen"
       aria-labelledby="presence-code-title"
-      className="flex min-h-dvh flex-col gap-6 bg-[#14110f] px-4 py-4 text-[#faf7f2] md:px-8 md:py-6"
+      className="flex min-h-dvh flex-col gap-6 bg-background px-4 py-4 text-foreground md:px-8 md:py-6"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to={eventId === null ? '/calendar' : presenceListPath(eventId)}
-          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[#d9d2c7] underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           Lista celor prezenți
@@ -137,7 +137,7 @@ export default function PresenceCodeScreen() {
             {data?.title ?? 'Codul de prezență'}
           </h1>
           {data && (
-            <p className="m-0 text-sm text-[#d9d2c7]">
+            <p className="m-0 text-sm text-muted-foreground">
               {formatBucharestShort(data.startsAt)}
             </p>
           )}
@@ -156,7 +156,7 @@ export default function PresenceCodeScreen() {
           {count === null ? '' : presentLabel(count)}
         </p>
         {codeWindow && presence && presence.stoppedAt === null && (
-          <p className="m-0 text-sm text-[#d9d2c7]">
+          <p className="m-0 text-sm text-muted-foreground">
             Se poate arăta până la {formatBucharestTime(codeWindow.closesAt)}
           </p>
         )}
@@ -213,7 +213,7 @@ function CodeOnShow({
       >
         {spacedCode(code)}
       </p>
-      <p className="m-0 text-lg text-[#d9d2c7] tabular-nums md:text-2xl">
+      <p className="m-0 text-lg text-muted-foreground tabular-nums md:text-2xl">
         Se schimbă în {secondsLeft} s
       </p>
     </div>
