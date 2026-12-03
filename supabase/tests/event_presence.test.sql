@@ -14,7 +14,8 @@
 --      cancelling; stopping;
 --   8. who reads;
 --   9. Member Deletion (R59);
---  10. deleting the Event.
+--  10. deleting the Event; its instance closed never before it was made
+--      (#1255).
 --
 -- Fixture prefix 12390000-0000-0000-0000-0000000000NN.
 begin;
@@ -23,7 +24,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(90);
+select plan(92);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12390000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -538,6 +539,14 @@ select ok(private.member_deletion_holds(pg_temp.u(3)) ? 'event_presence.points_s
 
 create temp table kept_instance as
 select (pg_temp.presence(pg_temp.ev('Ev nou #1239'))).form_instance_id as id, pg_temp.ev('Ev nou #1239') as event_id;
+-- #1255: the instance as if another transaction made it after the deleting
+-- one began. created_at moves to the wall clock: later than this
+-- transaction's now() (a closed_at of now() would break
+-- form_instances_closed_at_ck), never later than the closing update's
+-- updated_at (clock_timestamp()).
+update public.form_instances set created_at = clock_timestamp() where id = (select id from kept_instance);
+select ok((pg_temp.instance((select id from kept_instance))).created_at > now(),
+  'its instance, with Responses, made after this transaction began');
 select pg_temp.as_member(3);
 select lives_ok($$ select public.delete_event(pg_temp.ev('Ev nou #1239')) $$,
   'an Event with Presence given is deleted');
@@ -547,6 +556,9 @@ select is(array[(select count(*)::integer from public.event_presence where event
                 (select count(*)::integer from public.form_responses where instance_id = (select id from kept_instance))],
   array[0, 0, 2], 'its Presence and the entries go; the Responses stay');
 select isnt((pg_temp.instance((select id from kept_instance))).closed_at, null, 'on its instance, closed');
+select is((pg_temp.instance((select id from kept_instance))).closed_at,
+          (pg_temp.instance((select id from kept_instance))).created_at,
+  'when it was made, never before');
 
 select * from finish();
 rollback;
