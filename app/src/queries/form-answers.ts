@@ -30,15 +30,17 @@ import { readAllRows } from './read-all';
  */
 
 /**
- * The kinds of item a Form sits on that this page knows: an Announcement
- * (#1235) and a Resource (#1238). #1241 adds `event`, with its own address
- * parameter in `screens/forms/form-paths.ts`.
+ * The kinds of item a Form sits on that this page knows, each with its own
+ * address parameter in `screens/forms/form-paths.ts`: an Announcement
+ * (#1235), a Resource (#1238), and an Event, which carries its Form through
+ * Presence (#1239, #1242).
  */
-export type FormItemKind = 'announcement' | 'resource';
+export type FormItemKind = 'announcement' | 'resource' | 'event';
 
 export const FORM_ITEM_KINDS: readonly FormItemKind[] = [
   'announcement',
   'resource',
+  'event',
 ];
 
 /** The item a Member opened the Form from (`p_via_kind`, `p_via_id`). */
@@ -185,6 +187,12 @@ export type InstanceItem = FormVia & {
    * for a Resource, which is never one.
    */
   approvalStatus: string | null;
+  /**
+   * An Event only (#1239): until when a Member present sends its Form, and
+   * whether the viewer is present (taken off the list counts as not).
+   */
+  formOpenUntil?: string | null;
+  present?: boolean;
 };
 
 /** One loc as the answer page and Răspunsuri need it (`form_instance_view`). */
@@ -331,14 +339,21 @@ export function readFormInstanceView(data: Json): FormInstanceView {
       const kind = itemKind(item.kind);
       const id = asNumber(item.id);
       if (!kind || id === null) return [];
+      const base = {
+        kind,
+        id,
+        title: asString(item.title) ?? '',
+        groupId: asNumber(item.group_id) ?? 0,
+        approvalStatus: asString(item.approval_status),
+      };
       return [
-        {
-          kind,
-          id,
-          title: asString(item.title) ?? '',
-          groupId: asNumber(item.group_id) ?? 0,
-          approvalStatus: asString(item.approval_status),
-        },
+        kind === 'event'
+          ? {
+              ...base,
+              formOpenUntil: asString(item.form_open_until),
+              present: item.present === true,
+            }
+          : base,
       ];
     }),
     canAnswer: root.can_answer === true,
@@ -740,11 +755,15 @@ export async function sendFormResponse({
   answers: readonly AnswerPayload[];
   via: FormVia;
 }): Promise<void> {
+  // An Event's loc is answered through Presence and takes no item (#1239):
+  // the command refuses `p_via_*` on it. The generated types mark both as
+  // required; the function takes them as nullable.
+  const event = via.kind === 'event';
   const { error } = await supabase.rpc('send_form_response', {
     p_instance_id: instanceId,
     p_answers: answers as unknown as Json,
-    p_via_kind: via.kind,
-    p_via_id: via.id,
+    p_via_kind: (event ? null : via.kind) as string,
+    p_via_id: (event ? null : via.id) as number,
   });
   if (error) throw new FormAnswerError(error, SEND_FAILED);
 }
@@ -754,11 +773,19 @@ export function useSendFormResponse() {
   return useMutation({
     mutationFn: sendFormResponse,
     // The loc's view (now with the Response), its counts and the Form's lock;
-    // on Resurse, the row the Member answered through.
-    onSettled: () =>
+    // on Resurse, the row the Member answered through. An Event's Form also
+    // settles the Presence: the Task and its points, or the reason there are
+    // none (#1240).
+    onSettled: (_data, _error, { via }) =>
       Promise.all([
         client.invalidateQueries({ queryKey: keys.forms.all }),
         client.invalidateQueries({ queryKey: keys.resources.all }),
+        ...(via.kind === 'event'
+          ? [
+              client.invalidateQueries({ queryKey: keys.events.presenceAll }),
+              client.invalidateQueries({ queryKey: keys.points.all }),
+            ]
+          : []),
       ]),
   });
 }

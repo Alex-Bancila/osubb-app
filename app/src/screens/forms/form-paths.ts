@@ -26,6 +26,8 @@ export const RESOURCE_PARAM = 'resursa';
 export const VIA_PARAM: Record<FormItemKind, string> = {
   announcement: 'anunt',
   resource: 'resursa',
+  // An Event's Form: the page names the Event, the command takes no item.
+  event: 'eveniment',
 };
 
 export function formAnswerPath(instanceId: number, via?: FormVia): string {
@@ -94,6 +96,11 @@ export const ITEM_PAGE: Record<
     label: 'Resurse',
     noun: 'Resursă',
     to: (id) => `${RESOURCES_PATH}?${RESOURCE_PARAM}=${id}`,
+  },
+  event: {
+    label: 'Calendar',
+    noun: 'Eveniment',
+    to: (id) => `/calendar?event=${id}`,
   },
 };
 

@@ -160,6 +160,10 @@ vi.mock('./EventAttendance', () => ({
     <span data-testid={`attendance-${shown.id}`} />
   ),
 }));
+// And the Member's Presence (#1242): EventPresenceMember's suite.
+vi.mock('../presence/EventPresenceMember', () => ({
+  EventPresenceMember: () => null,
+}));
 
 import { filterButton, openFilters } from '../../test/filters';
 import CalendarScreen from './CalendarScreen';

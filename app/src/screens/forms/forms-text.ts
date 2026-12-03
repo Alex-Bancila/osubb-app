@@ -14,8 +14,8 @@ export function percent(count: number, answered: number): number {
 
 /**
  * How the copy names an item of each kind, in the cases Romanian needs: an
- * Announcement is masculine (*acestui anunț*, *îl*), a Resource feminine
- * (*acestei resurse*, *o*).
+ * Announcement and an Event decline as masculine in the singular (*acestui
+ * anunț*, *îl*), a Resource as feminine (*acestei resurse*, *o*).
  */
 export const ITEM_WORDS: Record<
   FormItemKind,
@@ -41,6 +41,13 @@ export const ITEM_WORDS: Record<
     it: 'o',
     onIt: 'pe resursă',
     readers: 'cei care văd resursa pe care e pus',
+  },
+  // An Event's Form is answered by those present (#1239, #1242).
+  event: {
+    ofThis: 'acestui eveniment',
+    it: 'îl',
+    onIt: 'pe eveniment',
+    readers: 'cei prezenți la evenimentul pe care e pus',
   },
 };
 
