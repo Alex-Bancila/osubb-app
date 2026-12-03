@@ -1,9 +1,6 @@
 import { useId } from 'react';
 import type { EventPresentation } from '../../queries/events';
-import {
-  useEventPresence,
-  useMyPresenceEntry,
-} from '../../queries/my-presence';
+import { useMyPresenceEntry } from '../../queries/my-presence';
 import { PresenceCodeForm } from './PresenceCodeForm';
 import { presenceClockNeeded, presenceCodeOpen } from './presence-model';
 import { PresenceStatus } from './PresenceStatus';
@@ -16,22 +13,26 @@ import { usePresenceClock } from './use-presence-clock';
  * sent with the points or the reason there are none. Nothing on an Event
  * that records no Presence, or outside its window for someone who never
  * gave the code.
+ *
+ * The Event's Presence comes with the Event (`event.presence`, #1256): every
+ * Event read embeds it and a change of `event_presence` refreshes every
+ * Event read, so stopping Presence hides the code on an open card.
  */
 export function EventPresenceMember({ event }: { event: EventPresentation }) {
   const headingId = useId();
   const entry = useMyPresenceEntry(event.id);
   const own = entry.data;
   const now = usePresenceClock((at) => presenceClockNeeded(event, own, at));
-  // An Event that is published and not cancelled takes a code only inside
-  // its window (decision 17); the server says so again if the page is wrong.
-  const takesCode =
+  // An Event that records Presence not stopped, published and not cancelled,
+  // takes a code only inside its window (decision 17); the server says so
+  // again if the page is wrong.
+  const showCode =
     own === null &&
+    event.presence != null &&
+    event.presence.stoppedAt === null &&
     event.approvalStatus === 'approved' &&
     event.cancelledAt === null &&
     presenceCodeOpen(event, now);
-  const presence = useEventPresence(event.id, takesCode);
-  const showCode =
-    takesCode && presence.data != null && presence.data.stoppedAt === null;
 
   if (!own && !showCode) return null;
 
