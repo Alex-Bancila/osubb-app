@@ -105,3 +105,7 @@ export function wordingChangeText(change: WordingChange): string {
     change.previousText === null ? 'fără etichetă' : `„${change.previousText}”`;
   return `${FIELD_LABEL[change.field]}: ${before}, până la ${formatBucharestShortDay(change.changedAt)}`;
 }
+
+/** The receipt a duplicate opens with: it names what to do next. */
+export const COPY_RECEIPT =
+  'Copia a fost creată. Schimb-o cum vrei, apoi salveaz-o.';

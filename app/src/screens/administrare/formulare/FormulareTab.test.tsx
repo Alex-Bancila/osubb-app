@@ -160,6 +160,18 @@ function show({
 const activeList = () => screen.getByRole('list', { name: 'Formulare active' });
 const card = (title: string) => screen.getByRole('article', { name: title });
 
+async function openPost(
+  user: ReturnType<typeof userEvent.setup>,
+  title: string,
+) {
+  await user.click(
+    within(card(title)).getByRole('button', {
+      name: `Postează formularul ${title}`,
+    }),
+  );
+  return screen.findByRole('menu');
+}
+
 async function openMenu(
   user: ReturnType<typeof userEvent.setup>,
   title: string,
@@ -255,10 +267,7 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     expect(within(archived).getByRole('article')).toHaveTextContent('Arhivat');
     expect(within(activeList()).queryByText('Sondaj vechi')).toBeNull();
 
-    // Editează: the title and the button both open the editor.
-    expect(
-      within(feedback).getByRole('link', { name: 'Feedback după eveniment' }),
-    ).toHaveAttribute('href', '/administrare/formulare/1');
+    // Editează: the card itself opens the editor.
     expect(
       within(feedback).getByRole('link', {
         name: 'Editează formularul Feedback după eveniment',
@@ -307,7 +316,6 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     expect(
       screen.queryByRole('list', { name: 'Formulare arhivate' }),
     ).toBeNull();
-    expect(screen.getByText(/pe care le poți pune/)).toBeVisible();
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 
@@ -497,15 +505,20 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
   it('offers everyone who may place a Form Postează în Anunțuri, opening the create form with it chosen', async () => {
     const user = userEvent.setup();
     show({ canWrite: false, mayPlace: true, forms: [FEEDBACK, INSCRIERE] });
-    const post = within(card('Feedback după eveniment')).getByRole('link', {
-      name: 'Postează în Anunțuri formularul Feedback după eveniment',
-    });
     expect(
-      within(card('Înscriere la training')).getByRole('link', {
-        name: /^Postează în Anunțuri/,
+      within(card('Înscriere la training')).getByRole('button', {
+        name: /^Postează/,
       }),
     ).toBeVisible();
-    await user.click(post);
+    const menu = await openPost(user, 'Feedback după eveniment');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['În Anunțuri', 'În Resurse']);
+    await user.click(
+      within(menu).getByRole('menuitem', { name: 'În Anunțuri' }),
+    );
     expect(screen.getByTestId('where')).toHaveTextContent(
       '/anunturi?formular=1',
     );
@@ -515,14 +528,15 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
     const user = userEvent.setup();
     show({ canWrite: false, mayPlace: true, forms: [FEEDBACK, INSCRIERE] });
     expect(
-      within(card('Înscriere la training')).getByRole('link', {
-        name: /^Postează în Resurse/,
+      within(card('Înscriere la training')).getByRole('button', {
+        name: /^Postează/,
       }),
     ).toBeVisible();
     await user.click(
-      within(card('Feedback după eveniment')).getByRole('link', {
-        name: 'Postează în Resurse formularul Feedback după eveniment',
-      }),
+      within(await openPost(user, 'Feedback după eveniment')).getByRole(
+        'menuitem',
+        { name: 'În Resurse' },
+      ),
     );
     expect(screen.getByTestId('where')).toHaveTextContent(
       '/resurse?formular=1',
@@ -531,19 +545,19 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
 
   it('offers no Postează to a viewer who may place nothing', () => {
     show({ canWrite: false, mayPlace: false, forms: [FEEDBACK] });
-    expect(screen.queryByRole('link', { name: /^Postează în/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Postează/ })).toBeNull();
   });
 
   it('offers BC no Postează on an archived Form', () => {
     show({ canWrite: true, mayPlace: true });
-    for (const name of [/^Postează în Anunțuri/, /^Postează în Resurse/]) {
-      expect(
-        within(card('Feedback după eveniment')).getByRole('link', { name }),
-      ).toBeVisible();
-      expect(
-        within(card('Sondaj vechi')).queryByRole('link', { name }),
-      ).toBeNull();
-    }
+    expect(
+      within(card('Feedback după eveniment')).getByRole('button', {
+        name: /^Postează/,
+      }),
+    ).toBeVisible();
+    expect(
+      within(card('Sondaj vechi')).queryByRole('button', { name: /^Postează/ }),
+    ).toBeNull();
   });
 
   it('links Răspunsuri for the locuri the viewer reads, the newest first, and the page header to all of them', async () => {
@@ -559,15 +573,19 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
       '/administrare/formulare/raspunsuri',
     );
     // No loc of this Form is the viewer's to read: nothing to open.
+    expect(card('Înscriere la training')).not.toHaveTextContent('locuri');
+    expect(card('Feedback după eveniment')).toHaveTextContent(
+      '3 întrebări · de la Recrut · 2 locuri',
+    );
+    const menu = await openMenu(user, 'Feedback după eveniment');
+    // A placer without write access has Răspunsuri alone behind ⋯.
     expect(
-      within(card('Înscriere la training')).queryByRole('link', {
-        name: /^Răspunsuri/,
-      }),
-    ).toBeNull();
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Răspunsuri']);
     await user.click(
-      within(card('Feedback după eveniment')).getByRole('link', {
-        name: 'Răspunsuri · 2 locuri pentru Feedback după eveniment',
-      }),
+      within(menu).getByRole('menuitem', { name: 'Răspunsuri' }),
     );
     const where = screen.getByTestId('where');
     expect(where).toHaveTextContent('/administrare/formulare/raspunsuri/41');
@@ -580,10 +598,10 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
     // The server's list leaves out the other Group's locuri: there is no
     // entry to open and no number to show.
     show({ canWrite: false, mayPlace: true, forms: [FEEDBACK], locs: [] });
-    expect(screen.queryByRole('link', { name: /^Răspunsuri/ })).toBeNull();
-    expect(card('Feedback după eveniment')).not.toHaveTextContent(
-      'Răspunsuri ·',
-    );
+    expect(
+      screen.queryByRole('button', { name: /^Mai multe pentru/ }),
+    ).toBeNull();
+    expect(card('Feedback după eveniment')).not.toHaveTextContent('locuri');
   });
 
   it('narrows to the Forms placed on something in the chosen Group, asking the server for that Group', () => {

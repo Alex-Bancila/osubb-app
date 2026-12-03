@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from 'cn';
-import { panelBoxClass } from '../../../components/layout';
+import { panelBoxClass, SubHeading } from '../../../components/layout';
 import { Button } from '../../../components/ui/button';
 import { FieldError } from '../../../components/ui/field';
 import { Input, Textarea } from '../../../components/ui/input';
@@ -167,7 +167,7 @@ export function QuestionCard({
         drag.target && 'ring-2 ring-primary',
       )}
     >
-      <div className="flex min-h-6 items-center gap-2 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">
+      <div className="flex min-h-6 items-center gap-2">
         {drag.enabled && !locked && (
           <span
             draggable
@@ -181,7 +181,9 @@ export function QuestionCard({
             <GripVertical className="size-4" />
           </span>
         )}
-        <span>{name}</span>
+        <SubHeading as="p" variant="label">
+          {name}
+        </SubHeading>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
