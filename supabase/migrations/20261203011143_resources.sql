@@ -225,10 +225,12 @@ set search_path = ''
 as $$
 begin
   -- Answers outlive the item (decision 11): the separate instance closes and
-  -- keeps its Group, label and Responses for BC.
+  -- keeps its Group, label and Responses for BC. Never before it was created:
+  -- now() is this transaction's start, and an instance a concurrent edit
+  -- placed after it may be the one closed (form_instances_closed_at_ck).
   if old.form_instance_id is not null then
     update public.form_instances
-       set closed_at = now(),
+       set closed_at = greatest(now(), created_at),
            closed_by = (select auth.uid())
      where id = old.form_instance_id
        and group_id is not null
@@ -239,7 +241,7 @@ end;
 $$;
 
 comment on function private.close_resource_form() is
-  'R67 (#1237): resources_close_form (after delete) -- deleting a Resource closes the separate Form Instance it carried (closed_at, closed_by = auth.uid(), null for a job); a single instance is untouched. Every delete path goes through it: delete_resource and delete_group. Granted to nobody.';
+  'R67 (#1237): resources_close_form (after delete) -- deleting a Resource closes the separate Form Instance it carried (closed_at, never before its created_at; closed_by = auth.uid(), null for a job); a single instance is untouched. Every delete path goes through it: delete_resource and delete_group. Granted to nobody.';
 revoke execute on function private.close_resource_form() from public, anon, authenticated, service_role;
 
 create trigger resources_close_form
@@ -564,7 +566,7 @@ begin
   else
     if v_resource.form_instance_id is not null then
       update public.form_instances
-         set closed_at = now(),
+         set closed_at = greatest(now(), created_at),
              closed_by = v_actor
        where id = v_resource.form_instance_id
          and group_id is not null
@@ -1299,11 +1301,17 @@ begin
                 'label', per_item.via_label,
                 'count', per_item.answers)
               order by per_item.answers desc, per_item.via_label)
-         from (select response.via_announcement_id, response.via_resource_id, response.via_label,
+         -- An item that still exists is one entry, under the title its
+         -- latest Response recorded, however often it was renamed; a deleted
+         -- one (both ids null) is kept apart by the title it had.
+         from (select response.via_announcement_id, response.via_resource_id,
+                      (array_agg(response.via_label order by response.sent_at desc, response.id desc))[1] as via_label,
                       count(*) as answers
                  from public.form_responses as response
                 where response.instance_id = p_instance_id
-                group by response.via_announcement_id, response.via_resource_id, response.via_label) as per_item),
+                group by response.via_announcement_id, response.via_resource_id,
+                         case when response.via_announcement_id is null and response.via_resource_id is null
+                              then response.via_label end) as per_item),
        '[]'::jsonb) end,
     'groups', case when v_instance.group_id is null then coalesce((
        select jsonb_agg(jsonb_build_object(
@@ -1324,7 +1332,7 @@ comment on function private.form_instance_results_impl(bigint) is
   'R67 (#1233, #1237): body of public.form_instance_results. PT404 form_instance_not_found unless the caller reads its Responses (private.can_read_form_responses), decided once for the instance.';
 
 comment on function public.form_instance_results(bigint) is
-  'R67 (#1233, #1237): one Form Instance''s counts, computed in the database, for whoever reads its Responses -- {response_count, questions: [{question_id, type, answered, options: [{option_id, count}] for a choice question, scale: {counts: [1..5], average} for a scale}], items, groups}. For a single instance items counts the answers per item they came through ({kind announcement or resource, id, label, count}; kind and id null once the item is deleted, its title kept) and groups per Group in groups_at ({group_id, name, count}; a Member in several Groups counts in each, so they may add up to more than response_count); both null for a separate instance. Nothing across instances. The open answers and the Responses by person are read from form_answers and form_responses, whose policies decide once per statement. PT404 form_instance_not_found.';
+  'R67 (#1233, #1237): one Form Instance''s counts, computed in the database, for whoever reads its Responses -- {response_count, questions: [{question_id, type, answered, options: [{option_id, count}] for a choice question, scale: {counts: [1..5], average} for a scale}], items, groups}. For a single instance items counts the answers per item they came through ({kind announcement or resource, id, label, count}; one entry per existing item, under the title its latest Response recorded; kind and id null once the item is deleted, kept apart by the title it had) and groups per Group in groups_at ({group_id, name, count}; a Member in several Groups counts in each, so they may add up to more than response_count); both null for a separate instance. Nothing across instances. The open answers and the Responses by person are read from form_answers and form_responses, whose policies decide once per statement. PT404 form_instance_not_found.';
 
 comment on table public.form_instances is
   'R67 decision 4: a Form Instance (loc) -- one use of a Form, with Responses kept apart from every other instance. A single Form has exactly one, made with it (group_id and label null, form_instances_single_uidx); a separate Form gets one per item it is placed on (announcements.form_instance_id since #1233; resources.form_instance_id since #1237; Event Presence #1239). Read (form_instances_read) by level >= 6, by the managers of an open separate instance''s item, and by a Member who answered it.';

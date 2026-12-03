@@ -23,7 +23,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(146);
+select plan(149);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12370000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -550,6 +550,16 @@ select pg_temp.as_member(4);
 select ok((pg_temp.res('Înalt de la BC #1237')).form_instance_id = any (pg_temp.resource_readers()),
   'a manager reads the Responses of a Form above their level placed on their Resource');
 reset role;
+-- A Resource above the manager's own level is not theirs to read, nor its
+-- Responses.
+select pg_temp.as_member(1);
+select public.create_resource(pg_temp.g('Echipa #1237'), 'Nivel 2 de la BC #1237', null, null,
+                              pg_temp.f('Separat #1237'), 2);
+reset role;
+select pg_temp.as_member(4);
+select ok((pg_temp.res('Nivel 2 de la BC #1237')).form_instance_id <> all (pg_temp.resource_readers()),
+  'a manager does not read the Responses on a Resource above their own level');
+reset role;
 
 -- Moving a Resource takes its open instance along; deleting it closes it.
 select pg_temp.as_member(4);
@@ -598,6 +608,18 @@ select pg_temp.as_member(5);
 select lives_ok($$ select public.send_form_response(pg_temp.single('Unic #1237'), pg_temp.answers('Unic #1237'), 'resource',
                                                     pg_temp.r('Unic Resursă #1237')) $$,
   'a Member answers the single Form through the Resource');
+reset role;
+-- Renamed between two answers: still one item in the results.
+select pg_temp.as_member(1);
+select public.update_resource(pg_temp.r('Unic Resursă #1237'), pg_temp.org(), 'Unic Resursă nouă #1237', null, null,
+                              pg_temp.f('Unic #1237'), 0);
+reset role;
+select pg_temp.as_member(13);
+select lives_ok($$ select public.send_form_response(pg_temp.single('Unic #1237'), pg_temp.answers('Unic #1237'), 'resource',
+                                                    pg_temp.r('Unic Resursă nouă #1237')) $$,
+  'a Member answers it through the renamed Resource');
+reset role;
+select pg_temp.as_member(5);
 select throws_ok($$ select public.send_form_response(pg_temp.single('Unic #1237'), pg_temp.answers('Unic #1237'), 'announcement',
                                                      pg_temp.ann('Unic Anunț #1237')) $$,
   'PT409', 'form_already_answered', 'one set of answers: the same Member cannot answer it again through the Announcement');
@@ -620,19 +642,22 @@ reset role;
 
 select pg_temp.as_member(1);
 select is((select array_agg(coalesce(via_resource_id::text, '-') || '/' || coalesce(via_announcement_id::text, '-') || '/' || via_label
-                            order by via_label)
+                            order by member_id)
              from public.form_responses where instance_id = pg_temp.single('Unic #1237')),
-  array['-/' || pg_temp.ann('Unic Anunț #1237')::text || '/Unic Anunț #1237',
-        pg_temp.r('Unic Resursă #1237')::text || '/-/Unic Resursă #1237'],
+  array[pg_temp.r('Unic Resursă nouă #1237')::text || '/-/Unic Resursă #1237',
+        '-/' || pg_temp.ann('Unic Anunț #1237')::text || '/Unic Anunț #1237',
+        pg_temp.r('Unic Resursă nouă #1237')::text || '/-/Unic Resursă nouă #1237'],
   'each Response of the one set names the Resource or the Announcement it came through');
 select is((select jsonb_agg(item - 'id' order by item ->> 'label')
              from jsonb_array_elements(public.form_instance_results(pg_temp.single('Unic #1237')) -> 'items') as item),
   '[{"kind": "announcement", "label": "Unic Anunț #1237", "count": 1},
-    {"kind": "resource", "label": "Unic Resursă #1237", "count": 1}]'::jsonb,
-  'the results count the answers per item, a Resource beside an Announcement');
+    {"kind": "resource", "label": "Unic Resursă nouă #1237", "count": 2}]'::jsonb,
+  'the results count the answers per item, a Resource beside an Announcement, one entry however often it was renamed');
+select is((select count(*) from public.form_instance_list(pg_temp.org()) where instance_id = pg_temp.single('Unic #1237')),
+  1::bigint, 'the Group filter finds a single instance under a Group where only a Resource carries it');
 select is((select count(*) from public.form_instance_list(pg_temp.g('Echipa #1237')) where instance_id = pg_temp.single('Unic #1237')),
   1::bigint, 'the Group filter finds a single instance under a Group whose Resource carries it');
-select lives_ok($$ select public.delete_resource(pg_temp.r('Unic Resursă #1237')) $$, 'BC deletes the single Form''s Resource');
+select lives_ok($$ select public.delete_resource(pg_temp.r('Unic Resursă nouă #1237')) $$, 'BC deletes the single Form''s Resource');
 select is((pg_temp.instance(pg_temp.single('Unic #1237'))).closed_at, null::timestamptz,
   'deleting a Resource leaves a single instance open');
 select is((select array[(via_resource_id is null)::text, via_label] from public.form_responses
