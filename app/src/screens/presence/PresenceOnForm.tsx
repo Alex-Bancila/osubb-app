@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { ErrorState } from '../../components/states';
+import { panelBoxClass } from '../../components/layout';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { useMyPresenceEntry } from '../../queries/my-presence';
 import { presenceClockNeeded } from './presence-model';
@@ -46,7 +47,7 @@ export function PresenceOnForm({ eventId }: { eventId: number }) {
       </Alert>
     );
   return (
-    <div className="rounded-md border border-border bg-card p-4">
+    <div className={panelBoxClass}>
       <PresenceStatus entry={entry.data} now={now} onFormPage />
     </div>
   );

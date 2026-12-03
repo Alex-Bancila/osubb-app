@@ -323,7 +323,7 @@ function GroupHeading({
         style={{
           backgroundColor: group?.is_organization
             ? 'var(--brand-red)'
-            : (group?.color ?? '#5C5C61'),
+            : (group?.color ?? 'var(--ink-500)'),
         }}
       />
       <span className="truncate">

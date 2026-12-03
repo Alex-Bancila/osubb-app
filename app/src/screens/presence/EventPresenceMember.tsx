@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { SubHeading } from '../../components/layout';
 import type { EventPresentation } from '../../queries/events';
 import { useMyPresenceEntry } from '../../queries/my-presence';
 import { PresenceCodeForm } from './PresenceCodeForm';
@@ -42,9 +43,9 @@ export function EventPresenceMember({ event }: { event: EventPresentation }) {
       aria-labelledby={headingId}
       className="mt-4 grid gap-2 border-t border-(--border-soft) pt-3"
     >
-      <h4 id={headingId} className="m-0 text-sm font-extrabold">
+      <SubHeading as="h4" variant="label" id={headingId}>
         Prezența ta
-      </h4>
+      </SubHeading>
       {own ? (
         <PresenceStatus entry={own} now={now} />
       ) : (

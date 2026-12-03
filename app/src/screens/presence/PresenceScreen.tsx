@@ -101,7 +101,7 @@ export default function PresenceScreen() {
     return (
       <Page width="reading">
         {back}
-        <PageHeader eyebrow="Calendar" title="Prezență" />
+        <PageHeader title="Prezență" />
         <p role="alert" className="m-0">
           Evenimentul nu există sau nu îl poți vedea, așa că nu îi poți da
           codul.
@@ -120,7 +120,7 @@ export default function PresenceScreen() {
     return (
       <Page width="reading">
         {back}
-        <PageHeader eyebrow="Calendar" title="Prezență" />
+        <PageHeader title="Prezență" />
         <ErrorState
           error={event.error}
           text="Nu am putut încărca evenimentul."
@@ -134,7 +134,7 @@ export default function PresenceScreen() {
     return (
       <Page width="reading">
         {back}
-        <PageHeader eyebrow="Calendar" title="Prezență" />
+        <PageHeader title="Prezență" />
         <ErrorState
           error={entry.error}
           text="Nu am putut încărca prezența ta la eveniment."
@@ -156,7 +156,6 @@ export default function PresenceScreen() {
     <Page width="reading" data-presence-state={own ? 'present' : 'code'}>
       {back}
       <PageHeader
-        eyebrow="Calendar"
         title={event.data.title}
         description={
           <time dateTime={event.data.startsAt}>
