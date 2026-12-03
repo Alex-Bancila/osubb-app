@@ -135,12 +135,15 @@ it('reads a Group’s preview and sends delete_group with its mode', async () =>
     campaigns: 0,
     applications: 0,
     requests: 0,
+    form_instances: 2,
     protected: false,
   };
   rpc.mockResolvedValue({ data: summary, error: null });
   const preview = await fetchGroupDeletePreview(2);
   expect(rpc).toHaveBeenCalledWith('group_delete_preview', { p_group_id: 2 });
   expect(preview.members).toBe(3);
+  // #1232: the Form Instances the subtree's items carry.
+  expect(preview.formInstances).toBe(2);
   // Roster Members do not count: the Group is empty.
   expect(groupIsEmpty(preview)).toBe(true);
   expect(groupIsEmpty({ ...preview, announcements: 1 })).toBe(false);

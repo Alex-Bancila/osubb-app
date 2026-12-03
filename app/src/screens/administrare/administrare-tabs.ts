@@ -1,5 +1,6 @@
 import {
   ClipboardCheck,
+  ClipboardList,
   Lock,
   Network,
   Settings,
@@ -34,7 +35,10 @@ export const APPLICATIONS_TAB_PATH = '/administrare/cereri';
 /** OSUBB Deals' page in Administrare (R44); notifications link here. */
 export const DEALS_TAB_PATH = '/administrare/deals';
 
-/** The tabs, in the order Alex listed them (R27), then R44's OSUBB Deals. */
+/**
+ * The tabs, in the order Alex listed them (R27), R67's Formulare after the
+ * Group tabs it serves, then R44's OSUBB Deals.
+ */
 export const ADMINISTRARE_TABS = [
   {
     path: '/administrare/membri',
@@ -62,6 +66,14 @@ export const ADMINISTRARE_TABS = [
     icon: UserPlus,
     label: 'Cereri de aderare',
     capabilities: ['managesAnyGroup'],
+  },
+  {
+    // R67: BC and the Moderator write Forms; whoever holds a Group Role sees
+    // the ones they may place.
+    path: '/administrare/formulare',
+    icon: ClipboardList,
+    label: 'Formulare',
+    capabilities: ['managesAnyGroup', 'manageRoles'],
   },
   {
     // Ruling R58: Evaluări de rol (R28, before it Perioade) became Portofoliu
