@@ -85,6 +85,7 @@ const FormEditorScreen = lazy(
   () => import('./screens/administrare/formulare/FormEditorScreen'),
 );
 const FormAnswerScreen = lazy(() => import('./screens/forms/FormAnswerScreen'));
+const PresenceScreen = lazy(() => import('./screens/presence/PresenceScreen'));
 const FormResponsesScreen = lazy(
   () => import('./screens/forms/FormResponsesScreen'),
 );
@@ -562,6 +563,16 @@ export default function App() {
             element={
               <DeferredRoute>
                 <FormAnswerScreen />
+              </DeferredRoute>
+            }
+          />
+          {/* R67 (#1242): the address the Presence Code's QR carries,
+                `?cod=<number>`; sign-in drops the stale number. */}
+          <Route
+            path="/prezenta/:eventId"
+            element={
+              <DeferredRoute>
+                <PresenceScreen />
               </DeferredRoute>
             }
           />

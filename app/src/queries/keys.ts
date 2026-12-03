@@ -65,6 +65,10 @@ export const keys = {
       ['points', 'promotion-progress', { memberId, kind }] as const,
     /* Every viewer's bar: a threshold change moves them all (#827). */
     promotionProgressAll: ['points', 'promotion-progress'] as const,
+    /* #1242 (R67): the points each of my Presence Tasks gave me, from my own
+       ledger rows. Under `points`, so a change of the points moves it. */
+    presence: (memberId: string | undefined, taskIds: readonly number[]) =>
+      ['points', 'presence', { memberId, taskIds }] as const,
   },
   profile: {
     all: ['profile'] as const,
@@ -465,6 +469,18 @@ export const keys = {
         questionId,
         { search, viewerId },
       ] as const,
+  },
+  /* Presence at Events (R67 §C). One `['presence']` prefix, refreshed by
+     `event_presence` and `event_presence_entries` (live-changes.ts). */
+  presence: {
+    all: ['presence'] as const,
+    /* #1242: every entry of the Member's own, taken off the list included. */
+    mine: (memberId: string | undefined) =>
+      ['presence', 'mine', { memberId }] as const,
+    /* #1242: one Event's Presence (`event_presence`), read by the card while
+       its code may be given. */
+    event: (eventId: number, memberId: string | undefined) =>
+      ['presence', 'event', { eventId, memberId }] as const,
   },
   /* The organization settings (#681): every row, read by every Member. */
   orgSettings: {

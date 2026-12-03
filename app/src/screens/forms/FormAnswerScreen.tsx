@@ -39,6 +39,7 @@ import {
 } from './answer-draft';
 import { ITEM_PAGE, pickVia, routeId, viaFromSearch } from './form-paths';
 import { FilledForm, QuestionField } from './QuestionField';
+import { PresenceOnForm } from '../presence/PresenceOnForm';
 
 /** Where the back link goes when the page was opened without one. */
 function defaultBack(via: FormVia | null) {
@@ -402,7 +403,9 @@ export default function FormAnswerScreen() {
   const via = pickVia(data, wanted);
   const own = data.ownResponse;
   const state = own ? 'sent' : data.canAnswer && via ? 'open' : 'closed';
-  const why = state === 'closed' ? closedText(data) : null;
+  // #1242: an Event's Form answers to Presence, which says why itself.
+  const event = data.items.find((item) => item.kind === 'event');
+  const why = state === 'closed' && !event ? closedText(data) : null;
 
   return (
     <Page width="reading" data-form-state={state}>
@@ -414,6 +417,7 @@ export default function FormAnswerScreen() {
         roleId={own?.roleAt ?? null}
         answering={state === 'open'}
       />
+      {event && <PresenceOnForm eventId={event.id} />}
       {own && <SentResponse view={data} response={own} />}
       {state === 'open' && via && (
         <AnswerForm
