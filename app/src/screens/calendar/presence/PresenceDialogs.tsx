@@ -1,5 +1,10 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 
+import { MemberName } from '../../../components/member/MemberName';
+import {
+  memberDisplayName,
+  type MemberIdentity,
+} from '../../../components/member/member-identity';
 import { DifficultyPicker } from '../../../components/tasks/DifficultyPicker';
 import { RatingPicker } from '../../../components/tasks/RatingPicker';
 import { Button } from '../../../components/ui/button';
@@ -15,10 +20,15 @@ import {
 import { FieldError } from '../../../components/ui/field';
 import { Textarea } from '../../../components/ui/input';
 import { ChoiceRow } from '../../../components/ui/radio-group';
-import { describeFailure, reasonCopy } from '../../../lib/command-reasons';
+import { describeFailure } from '../../../lib/command-reasons';
 import { previewPoints } from '../../../lib/difficulty-levels';
 import { formatMemberCount, formatPointCount } from '../../../lib/format';
 import { PRESENCE_SETTER_NOTICE } from '../../../lib/presence-reasons';
+import {
+  fieldForPresencePointsReason,
+  presencePointsSchema,
+} from '../../../lib/schemas/presence-points';
+import { useFormValidation } from '../../../lib/use-form-validation';
 import {
   usePresencePointsPreview,
   useRemoveEventPresence,
@@ -37,7 +47,6 @@ import {
 import { difficultyHint, ratingHint } from '../../tracker/rating-guide/general';
 
 const NO_UNDO = 'Nu se poate anula.';
-const REASON_MAX = 2000;
 
 /** What the page says once an action went through. */
 type OnDone = (receipt: string) => void;
@@ -142,40 +151,43 @@ function ConfirmDialog({
  */
 export function RemovePresenceDialog({
   eventId,
-  memberId,
-  name,
+  member,
   points,
   onDone,
 }: {
   eventId: number;
-  memberId: string;
-  name: string;
+  /** Named through MemberName; the plain name only labels the trigger. */
+  member: MemberIdentity;
   /** The points their Presence Task carries; null when they have none. */
   points: number | null;
   onDone: OnDone;
 }) {
   const remove = useRemoveEventPresence();
+  const name = memberDisplayName(member.nickname, member.fullName);
   return (
     <ConfirmDialog
       trigger="Scoate din prezență"
       triggerLabel={`Scoate din prezență: ${name}`}
-      title={`Scoți din prezență pe ${name}?`}
+      title="Scoți membrul din prezență?"
       destructive
       confirmLabel="Scoate din prezență"
       failure="Nu am putut scoate membrul din prezență. Încearcă din nou."
       pending={remove.isPending}
       body={
-        <DialogDescription>
-          {points === null
-            ? `${name} nu are puncte pentru această prezență.`
-            : `${name} pierde taskul de prezență și cele ${formatPointCount(points)}.`}{' '}
-          Nu mai poate da codul la acest eveniment; răspunsul trimis rămâne.{' '}
-          {NO_UNDO}
-        </DialogDescription>
+        <div className="grid justify-items-start gap-2">
+          <MemberName {...member} size="sm" />
+          <DialogDescription>
+            {points === null
+              ? 'Nu are puncte pentru această prezență.'
+              : `Pierde taskul de prezență și cele ${formatPointCount(points)}.`}{' '}
+            Nu mai poate da codul la acest eveniment; răspunsul trimis rămâne.{' '}
+            {NO_UNDO}
+          </DialogDescription>
+        </div>
       }
       onConfirm={async () => {
-        await remove.mutateAsync({ eventId, memberId });
-        onDone(`${name} a fost scos din prezență.`);
+        await remove.mutateAsync({ eventId, memberId: member.memberId });
+        onDone('Membrul a fost scos din prezență.');
       }}
     />
   );
@@ -240,8 +252,9 @@ export function ReopenFormDialog({
       pending={reopen.isPending}
       body={
         <DialogDescription>
-          {formatMemberCount(owed)} prezenți care nu au trimis formularul îl pot
-          trimite până la sfârșitul zilei de mâine și primesc o notificare.
+          {owed === 1
+            ? 'Membrul prezent care nu a trimis formularul îl poate trimite până la sfârșitul zilei de mâine și primește o notificare.'
+            : `Cei ${formatMemberCount(owed)} prezenți care nu au trimis formularul îl pot trimite până la sfârșitul zilei de mâine și primesc o notificare.`}{' '}
           Codul nu se mai dă.
         </DialogDescription>
       }
@@ -263,10 +276,6 @@ function pointsLabel(
   const total = previewPoints(scale, points.difficulty, points.rating);
   return `Dificultate ${points.difficulty}, Nota ${points.rating}${total === null ? '' : ` · ${formatPointCount(total)}`}`;
 }
-
-type PointsErrors = Partial<
-  Record<'difficulty' | 'rating' | 'reason' | 'points', string>
->;
 
 /**
  * **Schimbă punctele** (decision 18): new points for everyone, or none, with
@@ -297,8 +306,20 @@ export function ChangePointsDialog({
   const [rating, setRating] = useState(hadPoints ? String(current.rating) : '');
   const [reason, setReason] = useState('');
   const [reopen, setReopen] = useState(false);
-  const [errors, setErrors] = useState<PointsErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
+  const schema = useMemo(
+    () =>
+      presencePointsSchema({
+        difficulty: current.difficulty,
+        rating: current.rating,
+      }),
+    [current.difficulty, current.rating],
+  );
+  const form = useFormValidation(
+    schema,
+    { withPoints, difficulty, rating, reason },
+    fieldForPresencePointsReason,
+  );
 
   const points: PresencePoints =
     withPoints && difficulty !== '' && rating !== ''
@@ -318,34 +339,16 @@ export function ChangePointsDialog({
     setRating(hadPoints ? String(current.rating) : '');
     setReason('');
     setReopen(false);
-    setErrors({});
+    form.reset();
     setFailure(null);
     setOpen(true);
   }
 
   function next() {
-    const found: PointsErrors = {};
-    if (withPoints && difficulty === '')
-      found.difficulty = reasonCopy('invalid_difficulty');
-    if (withPoints && rating === '')
-      found.rating = reasonCopy('invalid_rating');
-    const trimmed = reason.trim();
-    if (!trimmed) found.reason = reasonCopy('reason_required');
-    else if (trimmed.length > REASON_MAX)
-      found.reason = reasonCopy('reason_too_long');
-    const same =
-      (points === null && !hadPoints) ||
-      (points !== null &&
-        points.difficulty === current.difficulty &&
-        points.rating === current.rating);
-    if (!found.difficulty && !found.rating && same)
-      found.points = 'Alege alte puncte decât cele de acum.';
-    setErrors(found);
-    if (Object.keys(found).length === 0) {
-      setFailure(null);
-      setReopen(false);
-      setStep('confirm');
-    }
+    if (!form.validate()) return;
+    setFailure(null);
+    setReopen(false);
+    setStep('confirm');
   }
 
   async function confirm() {
@@ -405,13 +408,21 @@ export function ChangePointsDialog({
               Aceleași pentru toți cei prezenți. Taskurile date deja se
               corectează.
             </DialogDescription>
-            <ChoiceRow className="font-medium">
-              <Checkbox
-                checked={withPoints}
-                onCheckedChange={(value) => setWithPoints(value === true)}
-              />
-              Puncte pentru prezență
-            </ChoiceRow>
+            <div className="grid gap-1" {...form.slot('withPoints')}>
+              <ChoiceRow className="font-medium">
+                <Checkbox
+                  checked={withPoints}
+                  aria-describedby={
+                    form.error('withPoints') === undefined
+                      ? undefined
+                      : form.errorId('withPoints')
+                  }
+                  onCheckedChange={(value) => setWithPoints(value === true)}
+                />
+                Puncte pentru prezență
+              </ChoiceRow>
+              <FieldError {...form.errorProps('withPoints')} />
+            </div>
             {withPoints && (
               <>
                 <DifficultyPicker
@@ -420,24 +431,22 @@ export function ChangePointsDialog({
                   value={difficulty === '' ? null : Number(difficulty)}
                   onChange={(value) => setDifficulty(String(value))}
                   hint={difficultyHint}
-                  invalid={errors.difficulty !== undefined}
-                  errorId={`${id}-difficulty-error`}
+                  invalid={form.error('difficulty') !== undefined}
+                  errorId={form.errorId('difficulty')}
+                  groupRef={form.slot('difficulty').ref}
                 />
-                <FieldError id={`${id}-difficulty-error`}>
-                  {errors.difficulty}
-                </FieldError>
+                <FieldError {...form.errorProps('difficulty')} />
                 <RatingPicker
                   label="Nota"
                   prompt="Alege o notă între 1 și 5."
                   value={rating === '' ? null : Number(rating)}
                   onChange={(value) => setRating(String(value))}
                   hint={ratingHint}
-                  invalid={errors.rating !== undefined}
-                  errorId={`${id}-rating-error`}
+                  invalid={form.error('rating') !== undefined}
+                  errorId={form.errorId('rating')}
+                  groupRef={form.slot('rating').ref}
                 />
-                <FieldError id={`${id}-rating-error`}>
-                  {errors.rating}
-                </FieldError>
+                <FieldError {...form.errorProps('rating')} />
                 {each !== null && (
                   <p
                     role="status"
@@ -451,7 +460,6 @@ export function ChangePointsDialog({
                 </p>
               </>
             )}
-            <FieldError>{errors.points}</FieldError>
             <label htmlFor={`${id}-reason`} className="text-sm font-medium">
               Motivul
             </label>
@@ -459,11 +467,9 @@ export function ChangePointsDialog({
               id={`${id}-reason`}
               value={reason}
               rows={3}
-              maxLength={REASON_MAX}
               aria-required="true"
-              aria-invalid={errors.reason !== undefined || undefined}
-              aria-describedby={`${id}-reason-hint ${errors.reason ? `${id}-reason-error` : ''}`.trim()}
               onChange={(event) => setReason(event.target.value)}
+              {...form.field('reason', `${id}-reason-hint`)}
             />
             <p
               id={`${id}-reason-hint`}
@@ -471,7 +477,8 @@ export function ChangePointsDialog({
             >
               Îl primesc în notificare membrii ale căror puncte se schimbă.
             </p>
-            <FieldError id={`${id}-reason-error`}>{errors.reason}</FieldError>
+            <FieldError {...form.errorProps('reason')} />
+            <FieldError>{form.formError}</FieldError>
             <DialogFooter>
               <Button
                 type="button"
@@ -506,7 +513,10 @@ export function ChangePointsDialog({
               </p>
             ) : (
               <>
-                <PointsChangeSummary preview={preview.data} />
+                <PointsChangeSummary
+                  preview={preview.data}
+                  withPoints={points !== null}
+                />
                 {preview.data.formClosed && preview.data.owed > 0 && (
                   <div className="grid gap-1">
                     <ChoiceRow className="font-medium">
@@ -545,7 +555,8 @@ export function ChangePointsDialog({
               </Button>
               <Button
                 type="button"
-                disabled={busy || preview.data === undefined}
+                // A refresh that failed leaves numbers that may no longer hold.
+                disabled={busy || preview.data === undefined || preview.isError}
                 onClick={() => void confirm()}
               >
                 {busy ? 'Se trimite…' : 'Schimbă punctele'}
@@ -558,8 +569,14 @@ export function ChangePointsDialog({
   );
 }
 
-function PointsChangeSummary({ preview }: { preview: PresencePointsPreview }) {
-  const [head, ...rest] = pointsChangeLines(preview);
+function PointsChangeSummary({
+  preview,
+  withPoints,
+}: {
+  preview: PresencePointsPreview;
+  withPoints: boolean;
+}) {
+  const [head, ...rest] = pointsChangeLines(preview, withPoints);
   return (
     <div className="grid gap-1 text-sm" data-slot="presence-points-summary">
       <p className="m-0">{head}</p>

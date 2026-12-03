@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { MonitorUp } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 
@@ -53,6 +53,7 @@ import { formLastMinute } from './presence-text';
 import { usePresenceViewer, type PresenceViewer } from './use-presence-viewer';
 
 const UNKNOWN_MEMBER = 'Membru OSUBB';
+const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * **Prezență** (R67 §D page 7, #1241): who came to an Event, in the three
@@ -103,6 +104,17 @@ export default function PresenceListScreen() {
           text="Nu am putut încărca evenimentul."
           onRetry={() => void event.refetch()}
           retrying={event.isFetching}
+        />
+      </Page>
+    );
+  if (data !== null && viewer.failed)
+    return (
+      <Page width="reading">
+        {back}
+        {header('Prezență')}
+        <ErrorState
+          text="Nu am putut verifica ce poți face la acest eveniment."
+          onRetry={viewer.retry}
         />
       </Page>
     );
@@ -161,7 +173,7 @@ function PresenceList({
       ? previewPoints(scale, presence.difficulty, presence.rating)
       : null;
   const cancelled = event.cancelledAt !== null;
-  const closed = formClosed(presence);
+  const closed = useFormClosed(presence.formOpenUntil);
   const owed = owingForm(rows);
   const runs = viewer.manages && !cancelled;
   const showsCode =
@@ -173,7 +185,11 @@ function PresenceList({
       <PageHeader
         eyebrow="Calendar"
         title={event.title}
-        description={`Prezență · ${formatBucharestShort(event.startsAt)}`}
+        description={`Prezență · ${
+          event.allDay
+            ? formatBucharestShortDay(event.startsAt)
+            : formatBucharestShort(event.startsAt)
+        }`}
         actions={
           showsCode && (
             <Link
@@ -417,8 +433,7 @@ function StateSection({
                 {canRemove && (
                   <RemovePresenceDialog
                     eventId={event.id}
-                    memberId={entry.memberId}
-                    name={member.nickname || member.fullName || UNKNOWN_MEMBER}
+                    member={member}
                     points={entry.taskId === null ? null : points}
                     onDone={onDone}
                   />
@@ -575,4 +590,31 @@ function FormCard({
       )}
     </SideCard>
   );
+}
+
+/**
+ * Whether the Form's window has passed, kept true to the clock: a page left
+ * open across `formOpenUntil` turns to "closed" (and offers the reopening)
+ * then, not at the next unrelated render.
+ */
+function useFormClosed(formOpenUntil: string): boolean {
+  const [now, setNow] = useState(() => Date.now());
+  const closed = formClosed({ formOpenUntil }, now);
+  useEffect(() => {
+    if (closed) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      const left = Date.parse(formOpenUntil) - Date.now();
+      if (left < 0) {
+        setNow(Date.now());
+        return;
+      }
+      // A timer longer than about 24 days fires at once; a day at a time
+      // is plenty for a deadline days away.
+      timer = setTimeout(check, Math.min(left + 1000, DAY));
+    };
+    check();
+    return () => clearTimeout(timer);
+  }, [closed, formOpenUntil]);
+  return closed;
 }

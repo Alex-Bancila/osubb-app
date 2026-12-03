@@ -264,6 +264,12 @@ export function refusalOf(error: unknown): string | null {
   return typeof failure.message === 'string' ? failure.message : null;
 }
 
+/**
+ * One code's life (`private.presence_code_at`). The server also takes the
+ * one before the number on show, so a code read at most one step ago is
+ * still given successfully, whatever the device clock says.
+ */
+export const CODE_PERIOD_MS = 30_000;
 /** Asked again this long after the code it shows has expired. */
 export const CODE_GRACE_MS = 300;
 /** Never sooner than this: a device clock ahead of the server's settles. */
@@ -280,7 +286,8 @@ export const CODE_RETRY_MS = 15_000;
  * When to ask for the number again: just after it expires; or, while the
  * code's window has not opened, when it opens; or, after a lost connection,
  * every `CODE_RETRY_MS`. Never for any other refusal (stopped, cancelled,
- * closed): the screen says so and waits.
+ * closed): the screen says so and waits. A number on show is asked again
+ * within one code's life however far behind the device clock runs.
  */
 export function nextCodeRead(
   query: Pick<Query<PresenceCode>, 'state'>,
@@ -288,8 +295,8 @@ export function nextCodeRead(
   now: number = Date.now(),
 ): number | false {
   const { data, error, status } = query.state;
-  const until = (instant: number) =>
-    Math.min(CODE_MAX_MS, Math.max(CODE_MIN_MS, instant - now + CODE_GRACE_MS));
+  const until = (instant: number, longest = CODE_MAX_MS) =>
+    Math.min(longest, Math.max(CODE_MIN_MS, instant - now + CODE_GRACE_MS));
   if (status === 'error') {
     if (
       refusalOf(error) === 'presence_not_open' &&
@@ -299,7 +306,26 @@ export function nextCodeRead(
       return until(opensAt.getTime());
     return refusalOf(error) === null ? CODE_RETRY_MS : false;
   }
-  return data ? until(Date.parse(data.expiresAt)) : false;
+  return data
+    ? until(Date.parse(data.expiresAt), CODE_PERIOD_MS + CODE_GRACE_MS)
+    : false;
+}
+
+/** How long a replacement may take before the number it replaces hides. */
+export const CODE_SLOW_READ_MS = 5000;
+
+/**
+ * Whether a number read at `readAt` (the device's time) may still be shown.
+ * The server takes it for at least one code's life after the read (the
+ * current number or the one before), so it shows that long, plus a slow
+ * replacement's few seconds; only the device's own clock is compared, so a
+ * clock ahead of or behind the server's changes nothing.
+ */
+export function codeStillGiven(
+  readAt: number,
+  now: number = Date.now(),
+): boolean {
+  return now - readAt < CODE_PERIOD_MS + CODE_SLOW_READ_MS;
 }
 
 /**

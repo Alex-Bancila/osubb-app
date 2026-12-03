@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import {
+  Component,
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 
@@ -6,11 +13,14 @@ import { Button } from '../../../components/ui/button';
 import { useAuth } from '../../../lib/auth';
 import {
   formatBucharestShort,
+  formatBucharestShortDay,
   formatBucharestTime,
 } from '../../../lib/calendar-time';
-import { describeFailure } from '../../../lib/command-reasons';
+import { describeFailure, reasonCopy } from '../../../lib/command-reasons';
 import { useWakeLock } from '../../../lib/use-wake-lock';
 import {
+  CODE_PERIOD_MS,
+  codeStillGiven,
   presenceCodeWindow,
   presentCount,
   refusalOf,
@@ -67,38 +77,66 @@ export default function PresenceCodeScreen() {
   const presence = data?.presence ?? null;
   const codeWindow = data ? presenceCodeWindow(data) : null;
   const runs = presence !== null && viewer.manages;
+  // What the Event read already says: no code for a stopped Presence, a
+  // cancelled Event or one awaiting approval, whatever is still cached.
+  const unavailable =
+    data === null || presence === null
+      ? null
+      : data.cancelledAt !== null
+        ? 'Evenimentul a fost anulat: codul nu se mai arată.'
+        : data.approvalStatus !== 'approved'
+          ? (reasonCopy('event_not_approved') ?? '')
+          : presence.stoppedAt !== null
+            ? (reasonCopy('presence_stopped') ?? '')
+            : null;
   const code = usePresenceCode(eventId, {
-    enabled: runs,
+    enabled: runs && unavailable === null,
     opensAt: codeWindow?.opensAt ?? null,
   });
   const entries = usePresenceEntries(eventId, {
     enabled: runs,
     refetchInterval: COUNT_FALLBACK_MS,
   });
-  // A refused read keeps the last number in `data`: only a success shows it.
-  const shown = code.status === 'success' ? code.data : undefined;
+  // A refused read keeps the last number in `data`: only a success shows
+  // it, and only while the server still takes it — a replacement that hangs
+  // never leaves a number nobody can give on the wall.
+  const read = code.status === 'success' && unavailable === null;
+  const now = useNow(read);
+  const shown =
+    read && codeStillGiven(code.dataUpdatedAt, now) ? code.data : undefined;
   useWakeLock(shown !== undefined);
-  const now = useNow(shown !== undefined);
 
   let body;
   if (eventId === null || (event.data !== undefined && data === null))
     body = <Message>Evenimentul nu există sau nu îl poți vedea.</Message>;
   else if (event.isError && event.data === undefined)
     body = <Message>Nu am putut încărca evenimentul.</Message>;
+  else if (viewer.failed)
+    body = (
+      <div className="grid justify-items-center gap-4">
+        <Message>Nu am putut verifica ce poți face la acest eveniment.</Message>
+        <Button type="button" variant="outline" onClick={viewer.retry}>
+          Reîncearcă
+        </Button>
+      </div>
+    );
   else if (data === null || viewer.pending)
     body = <Message status>Se încarcă…</Message>;
   else if (presence === null)
     body = <Message>Evenimentul nu are prezență cu cod.</Message>;
   else if (!viewer.manages)
     body = <Message>Codul îl arată cei care gestionează evenimentul.</Message>;
+  else if (unavailable !== null) body = <Message>{unavailable}</Message>;
   else if (shown)
     body = (
       <CodeOnShow
         eventId={data.id}
         code={shown.code}
-        secondsLeft={Math.max(
-          0,
-          Math.ceil((Date.parse(shown.expiresAt) - now) / 1000),
+        // Never more than one code's life, should the device clock run
+        // behind the server's.
+        secondsLeft={Math.min(
+          CODE_PERIOD_MS / 1000,
+          Math.max(0, Math.ceil((Date.parse(shown.expiresAt) - now) / 1000)),
         )}
       />
     );
@@ -138,7 +176,9 @@ export default function PresenceCodeScreen() {
           </h1>
           {data && (
             <p className="m-0 text-sm text-muted-foreground">
-              {formatBucharestShort(data.startsAt)}
+              {data.allDay
+                ? formatBucharestShortDay(data.startsAt)
+                : formatBucharestShort(data.startsAt)}
             </p>
           )}
         </div>
@@ -155,7 +195,7 @@ export default function PresenceCodeScreen() {
         >
           {count === null ? '' : presentLabel(count)}
         </p>
-        {codeWindow && presence && presence.stoppedAt === null && (
+        {codeWindow && presence && unavailable === null && (
           <p className="m-0 text-sm text-muted-foreground">
             Se poate arăta până la {formatBucharestTime(codeWindow.closesAt)}
           </p>
@@ -193,19 +233,21 @@ function CodeOnShow({
 }) {
   return (
     <div className="grid justify-items-center gap-4">
-      <Suspense
-        fallback={
-          <div
-            aria-hidden="true"
-            className="aspect-square w-[min(48vh,80vw)] rounded-lg bg-white"
+      <QrUnavailable>
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="aspect-square w-[min(48vh,80vw)] rounded-lg bg-white"
+            />
+          }
+        >
+          <PresenceQr
+            value={presenceQrUrl(globalThis.location.origin, eventId, code)}
+            className="aspect-square w-[min(48vh,80vw)] rounded-lg"
           />
-        }
-      >
-        <PresenceQr
-          value={presenceQrUrl(globalThis.location.origin, eventId, code)}
-          className="aspect-square w-[min(48vh,80vw)] rounded-lg"
-        />
-      </Suspense>
+        </Suspense>
+      </QrUnavailable>
       <p
         data-slot="presence-code-digits"
         aria-label={`Codul ${code.split('').join(' ')}`}
@@ -257,4 +299,32 @@ function Refused({
       </Button>
     </div>
   );
+}
+
+/**
+ * The QR's chunk could not load (offline, or a Release removed it): the six
+ * digits below it still work, so only the QR's place says so.
+ */
+class QrUnavailable extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <p
+        role="status"
+        data-slot="presence-qr-unavailable"
+        className="m-0 max-w-md text-center text-lg text-muted-foreground"
+      >
+        Codul QR nu s-a putut încărca. Cei prezenți introduc cele șase cifre.
+      </p>
+    );
+  }
 }

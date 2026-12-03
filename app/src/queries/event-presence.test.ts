@@ -6,6 +6,7 @@ import {
   awardsPresencePoints,
   CODE_GRACE_MS,
   CODE_RETRY_MS,
+  codeStillGiven,
   formClosed,
   nextCodeRead,
   owingForm,
@@ -175,6 +176,12 @@ describe('Presence for an Event’s managers (R67, #1241)', () => {
     });
   });
 
+  it('shows a number while the server still takes it, by the device clock alone', () => {
+    const readAt = Date.parse('2031-06-10T15:10:00Z');
+    expect(codeStillGiven(readAt, readAt + 34_000)).toBe(true);
+    expect(codeStillGiven(readAt, readAt + 35_000)).toBe(false);
+  });
+
   describe('when the code is asked again', () => {
     const NOW = Date.parse('2031-06-10T15:10:00Z');
     const shown = (expiresAt: string) => ({
@@ -196,6 +203,8 @@ describe('Presence for an Event’s managers (R67, #1241)', () => {
 
     it('just after the number on show expires', () => {
       expect(ask(shown('2031-06-10T15:10:30Z'))).toBe(30_000 + CODE_GRACE_MS);
+      // A device clock behind the server's waits no longer than a code's life.
+      expect(ask(shown('2031-06-10T15:13:00Z'))).toBe(30_000 + CODE_GRACE_MS);
       // Never sooner than a second, whatever the device clock says.
       expect(ask(shown('2031-06-10T15:09:00Z'))).toBe(1000);
     });

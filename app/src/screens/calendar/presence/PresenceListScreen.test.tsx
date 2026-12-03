@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,12 +9,21 @@ import type { EventPresentation } from '../../../queries/events';
 const mock = vi.hoisted(() => ({
   event: null as unknown,
   entries: [] as unknown[],
-  viewer: { pending: false, reads: true, manages: true, awards: true },
+  viewer: {
+    pending: false,
+    failed: false,
+    retry: () => undefined,
+    reads: true,
+    manages: true,
+    awards: true,
+  },
   remove: vi.fn(),
   stop: vi.fn(),
   reopen: vi.fn(),
   setPoints: vi.fn(),
   preview: null as unknown,
+  /** A refresh of the confirmation's numbers failed, its last ones kept. */
+  previewFailed: false,
 }));
 
 vi.mock('../../../lib/supabase', () => ({ supabase: {} }));
@@ -41,7 +50,12 @@ vi.mock('../../../queries/event-presence', async (importActual) => {
     useSetEventPresencePoints: mutation((v) => mock.setPoints(v)),
     usePresencePointsPreview: (_id: number, _p: unknown, enabled: boolean) =>
       enabled
-        ? { data: mock.preview, isPending: false, isError: false }
+        ? {
+            data: mock.preview,
+            isPending: false,
+            isError: mock.previewFailed,
+            error: { code: '08006', message: 'connection' },
+          }
         : { data: undefined, isPending: true, isError: false },
   };
 });
@@ -179,7 +193,15 @@ const row = (name: string) =>
 beforeEach(() => {
   mock.event = event();
   mock.entries = ENTRIES;
-  mock.viewer = { pending: false, reads: true, manages: true, awards: true };
+  mock.viewer = {
+    pending: false,
+    failed: false,
+    retry: () => undefined,
+    reads: true,
+    manages: true,
+    awards: true,
+  };
+  mock.previewFailed = false;
   for (const fn of [mock.remove, mock.stop, mock.reopen, mock.setPoints])
     fn.mockReset().mockResolvedValue(undefined);
   mock.setPoints.mockResolvedValue({
@@ -245,17 +267,23 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
       }),
     );
     const dialog = screen.getByRole('dialog', {
-      name: 'Scoți din prezență pe Ana Pop?',
+      name: 'Scoți membrul din prezență?',
     });
+    // The Member is named through MemberName, which opens their card.
+    expect(
+      within(dialog).getByRole('button', {
+        name: 'Profilul membrului Ana Pop',
+      }),
+    ).toBeVisible();
     expect(dialog).toHaveTextContent(
-      'Ana Pop pierde taskul de prezență și cele 6 puncte.',
+      'Pierde taskul de prezență și cele 6 puncte.',
     );
     await user.click(
       within(dialog).getByRole('button', { name: 'Scoate din prezență' }),
     );
     expect(mock.remove).toHaveBeenCalledWith({ eventId: 31, memberId: 'm-1' });
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Ana Pop a fost scos din prezență.',
+      'Membrul a fost scos din prezență.',
     );
   });
 
@@ -272,9 +300,7 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
       }),
     );
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent(
-      'Ioana Mureșan nu are puncte pentru această prezență.',
-    );
+    expect(dialog).toHaveTextContent('Nu are puncte pentru această prezență.');
     await user.click(
       within(dialog).getByRole('button', { name: 'Scoate din prezență' }),
     );
@@ -319,6 +345,38 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
     expect(mock.reopen).toHaveBeenCalledWith(31);
   });
 
+  it('turns to closed when the Form’s window passes, the page still open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-06-11T20:59:58Z'));
+      mock.event = event({ formOpenUntil: '2026-06-11T21:00:00Z' });
+      show();
+      expect(
+        document.querySelector('[data-slot="presence-form-closed"]'),
+      ).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      expect(
+        document.querySelector('[data-slot="presence-form-closed"]'),
+      ).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('names only the day of an all-day Event', () => {
+    mock.event = { ...event(), allDay: true };
+    show();
+    const line = screen.getByText(/^Prezență · /).textContent ?? '';
+    expect(line).toMatch(/iun\./);
+    expect(line).not.toMatch(/\d\d:\d\d/);
+    // A timed Event keeps its time.
+    mock.event = event();
+    show();
+    expect(screen.getAllByText(/^Prezență · /).at(-1)?.textContent).toMatch(
+      /\d\d:\d\d/,
+    );
+  });
+
   it('offers no reopening while the Form is open', () => {
     show();
     expect(
@@ -352,8 +410,10 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
       'Acum: Dificultate 3, Nota 4 · 6 puncte. După: Dificultate 3, Nota 5 · 9 puncte.',
     );
     expect(dialog).toHaveTextContent('2 membri au trimis formularul:');
-    expect(dialog).toHaveTextContent('1 trec de la punctele vechi la cele noi');
-    expect(dialog).toHaveTextContent('1 rămân fără puncte');
+    expect(dialog).toHaveTextContent(
+      '1 trece de la punctele vechi la cele noi',
+    );
+    expect(dialog).toHaveTextContent('1 rămâne fără puncte');
     const reopen = within(dialog).getByRole('checkbox', {
       name: 'Redeschide formularul pentru 1 membru',
     });
@@ -371,6 +431,37 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Punctele au fost schimbate, iar formularul a fost redeschis pentru 1 membru.',
     );
+  });
+
+  it('refuses a change that changes nothing, before any confirmation', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole('button', { name: 'Schimbă punctele' }));
+    await user.type(screen.getByLabelText('Motivul'), 'Nimic nou.');
+    await user.click(screen.getByRole('button', { name: 'Continuă' }));
+    expect(
+      screen.getByText('Alege alte puncte decât cele de acum.'),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('dialog', { name: 'Schimbi punctele prezenței?' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('never confirms on numbers whose refresh failed', async () => {
+    const user = userEvent.setup();
+    mock.previewFailed = true;
+    show();
+    await user.click(screen.getByRole('button', { name: 'Schimbă punctele' }));
+    screen.getByRole('spinbutton', { name: 'Nota' }).focus();
+    await user.keyboard('5');
+    await user.type(screen.getByLabelText('Motivul'), 'Mai mult.');
+    await user.click(screen.getByRole('button', { name: 'Continuă' }));
+    const dialog = screen.getByRole('dialog', {
+      name: 'Schimbi punctele prezenței?',
+    });
+    expect(
+      within(dialog).getByRole('button', { name: 'Schimbă punctele' }),
+    ).toBeDisabled();
   });
 
   it('offers no reopening in the confirmation while the Form is open', async () => {
@@ -399,6 +490,8 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
   it('shows a BCE member who does not manage the Event the list and none of the actions', () => {
     mock.viewer = {
       pending: false,
+      failed: false,
+      retry: () => undefined,
       reads: true,
       manages: false,
       awards: false,
@@ -424,6 +517,8 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
   it('turns away a Member who does not read the list', () => {
     mock.viewer = {
       pending: false,
+      failed: false,
+      retry: () => undefined,
       reads: false,
       manages: false,
       awards: false,

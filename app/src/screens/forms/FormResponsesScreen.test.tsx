@@ -31,6 +31,9 @@ const api = vi.hoisted(() => ({
 const presenceEntries = vi.hoisted(() => ({
   current: undefined as
     { memberId: string; removedAt: string | null }[] | undefined,
+  /** The list could not be read. */
+  failed: false,
+  refetch: vi.fn(),
 }));
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
@@ -108,7 +111,13 @@ vi.mock('../../queries/form-answers', async (importOriginal) => {
   };
 });
 vi.mock('../../queries/event-presence', () => ({
-  usePresenceEntries: () => ({ data: presenceEntries.current }),
+  usePresenceEntries: () => ({
+    data: presenceEntries.failed ? undefined : presenceEntries.current,
+    isError: presenceEntries.failed,
+    error: presenceEntries.failed ? new TypeError('Failed to fetch') : null,
+    isFetching: false,
+    refetch: presenceEntries.refetch,
+  }),
 }));
 vi.mock('../../queries/member-identities', () => ({
   useMemberIdentities: () => ({
@@ -707,6 +716,43 @@ describe('Răspunsuri by person (R67 §D page 3)', () => {
       expect(header()).toHaveTextContent('scos din prezență');
     } finally {
       presenceEntries.current = undefined;
+    }
+  });
+
+  // #1241: a failed read of the list is said, never taken for an empty one.
+  it('keeps the Responses readable and offers to read the list again', async () => {
+    const user = userEvent.setup();
+    api.views.set(
+      41,
+      view(41, {
+        items: [
+          {
+            kind: 'event',
+            id: 90,
+            title: 'Atelier de vară',
+            groupId: 5,
+            approvalStatus: 'approved',
+          },
+        ],
+      }),
+    );
+    presenceEntries.failed = true;
+    try {
+      show('/administrare/formulare/raspunsuri/41?vedere=persoana');
+      expect(
+        await screen.findByText(
+          'Nu am putut verifica cine a fost scos din prezență.',
+        ),
+      ).toBeVisible();
+      expect(
+        document.querySelector('[data-slot="response-header"]'),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole('button', { name: 'Încearcă din nou' }),
+      );
+      expect(presenceEntries.refetch).toHaveBeenCalled();
+    } finally {
+      presenceEntries.failed = false;
     }
   });
 });

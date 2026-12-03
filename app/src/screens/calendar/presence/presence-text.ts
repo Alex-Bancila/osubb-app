@@ -17,20 +17,42 @@ export function reopenLabel(owed: number): string {
     : `Redeschide formularul pentru cei ${owed}`;
 }
 
-/** The confirmation's lines: how many move, from what, to what. */
-export function pointsChangeLines(preview: PresencePointsPreview): string[] {
+/** A count with its verb, one or many: "1 primește", "3 primesc". */
+function counted(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
+ * The confirmation's lines: how many move, from what, to what. `withPoints`
+ * is what the change leaves: points for everyone, or none.
+ */
+export function pointsChangeLines(
+  preview: PresencePointsPreview,
+  withPoints: boolean,
+): string[] {
   if (preview.members === 0)
     return [
-      'Nimeni nu a trimis încă formularul: cine îl trimite de acum primește noile puncte.',
+      withPoints
+        ? 'Nimeni nu a trimis încă formularul: cine îl trimite de acum primește noile puncte.'
+        : 'Nimeni nu a trimis încă formularul: cine îl trimite de acum nu primește puncte.',
     ];
-  const lines = [`${formatMemberCount(preview.members)} au trimis formularul:`];
+  const lines = [
+    `${formatMemberCount(preview.members)} ${preview.members === 1 ? 'a trimis' : 'au trimis'} formularul:`,
+  ];
   if (preview.changed > 0)
-    lines.push(`${preview.changed} trec de la punctele vechi la cele noi`);
-  if (preview.added > 0) lines.push(`${preview.added} primesc puncte`);
+    lines.push(
+      `${counted(preview.changed, 'trece', 'trec')} de la punctele vechi la cele noi`,
+    );
+  if (preview.added > 0)
+    lines.push(`${counted(preview.added, 'primește', 'primesc')} puncte`);
   if (preview.taken > 0)
-    lines.push(`${preview.taken} pierd taskul de prezență și punctele`);
+    lines.push(
+      `${counted(preview.taken, 'pierde', 'pierd')} taskul de prezență și punctele`,
+    );
   if (preview.withoutPoints > 0)
-    lines.push(`${preview.withoutPoints} rămân fără puncte`);
+    lines.push(
+      `${counted(preview.withoutPoints, 'rămâne', 'rămân')} fără puncte`,
+    );
   return lines;
 }
 

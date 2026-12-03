@@ -369,8 +369,18 @@ function EditEventFormWithPresence({
       pointsSetBy: presence.pointsSetBy,
       started: presence.startedAt !== null,
     });
+  // The lock follows the Event live: a first code given while the sheet is
+  // open fixes the setup there and then.
   if (stored !== undefined)
-    return <EditEventFields {...props} storedPresence={stored} />;
+    return (
+      <EditEventFields
+        {...props}
+        storedPresence={{
+          ...stored,
+          started: stored.started || presence.startedAt !== null,
+        }}
+      />
+    );
   if (loc.isError || loc.data === null)
     return (
       <ErrorState

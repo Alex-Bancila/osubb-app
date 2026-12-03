@@ -9,8 +9,17 @@ const mock = vi.hoisted(() => ({
   rpc: vi.fn(),
   event: null as unknown,
   entries: [] as unknown[],
-  viewer: { pending: false, reads: true, manages: true, awards: true },
+  viewer: {
+    pending: false,
+    failed: false,
+    retry: () => undefined,
+    reads: true,
+    manages: true,
+    awards: true,
+  } as Record<string, unknown>,
   request: vi.fn(),
+  /** The QR's chunk failed to load. */
+  qrFails: false,
 }));
 
 vi.mock('../../../lib/supabase', () => ({ supabase: { rpc: mock.rpc } }));
@@ -32,9 +41,11 @@ vi.mock('../../../queries/event-presence', async (importActual) => ({
 }));
 // The QR's own chunk: what it is asked to draw is what matters here.
 vi.mock('./PresenceQr', () => ({
-  default: ({ value }: { value: string }) => (
-    <div data-testid="qr" data-value={value} />
-  ),
+  default: ({ value }: { value: string }) => {
+    if (mock.qrFails)
+      throw new Error('Failed to fetch dynamically imported module');
+    return <div data-testid="qr" data-value={value} />;
+  },
 }));
 
 import PresenceCodeScreen from './PresenceCodeScreen';
@@ -130,7 +141,15 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2031-06-10T15:10:00Z'));
   mock.event = event();
   mock.entries = [present('m-1'), present('m-2'), present('m-3', STARTS)];
-  mock.viewer = { pending: false, reads: true, manages: true, awards: true };
+  mock.viewer = {
+    pending: false,
+    failed: false,
+    retry: () => undefined,
+    reads: true,
+    manages: true,
+    awards: true,
+  };
+  mock.qrFails = false;
   mock.rpc.mockReset();
   mock.request.mockReset().mockImplementation(async () => sentinel());
   Object.defineProperty(navigator, 'wakeLock', {
@@ -232,6 +251,74 @@ describe('the Presence Code screen (R67, #1241)', () => {
     );
     await act(() => vi.advanceTimersByTimeAsync(120_000));
     expect(mock.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no cached code once the Event read says Presence stopped, and asks for none', async () => {
+    mock.event = event({
+      presence: {
+        ...(event().presence as NonNullable<EventPresentation['presence']>),
+        stoppedAt: '2031-06-10T15:05:00Z',
+      },
+    });
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Prezența a fost oprită: codul nu mai este afișat și nu mai poate fi dat.',
+    );
+    expect(mock.rpc).not.toHaveBeenCalled();
+  });
+
+  it('says a cancelled Event shows no code', async () => {
+    mock.event = event({ cancelledAt: '2031-06-10T15:05:00Z' });
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Evenimentul a fost anulat: codul nu se mai arată.',
+    );
+    expect(mock.rpc).not.toHaveBeenCalled();
+  });
+
+  it('takes a number down once its replacement hangs past what the server takes', async () => {
+    mock.rpc
+      .mockResolvedValueOnce(code('482913', '2031-06-10T15:10:30Z'))
+      .mockImplementation(() => new Promise(() => undefined));
+    show();
+    expect(await screen.findByText('482 913')).toBeVisible();
+    // The replacement is asked for at 30 s and never answers.
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    expect(screen.getByText('482 913')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByText('482 913')).not.toBeInTheDocument();
+    expect(screen.getByText('Se încarcă codul…')).toBeVisible();
+  });
+
+  it('keeps the six digits when the QR cannot load', async () => {
+    mock.qrFails = true;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mock.rpc.mockResolvedValue(code('482913', '2031-06-10T15:10:30Z'));
+    show();
+    expect(await screen.findByText('482 913')).toBeVisible();
+    expect(
+      await screen.findByText(
+        'Codul QR nu s-a putut încărca. Cei prezenți introduc cele șase cifre.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('offers a retry when who the viewer is cannot be read', async () => {
+    const retry = vi.fn();
+    // As the hook reports it: nothing known, so nothing managed.
+    mock.viewer = {
+      ...mock.viewer,
+      failed: true,
+      retry,
+      reads: false,
+      manages: false,
+      awards: false,
+    };
+    show();
+    const button = await screen.findByRole('button', { name: 'Reîncearcă' });
+    act(() => button.click());
+    expect(retry).toHaveBeenCalled();
+    expect(mock.rpc).not.toHaveBeenCalled();
   });
 
   it('shows no code to a Member who does not manage the Event', async () => {

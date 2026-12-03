@@ -161,6 +161,15 @@ export function ResponsesByPerson({ view }: { view: FormInstanceView }) {
 
   return (
     <div className="grid gap-3">
+      {/* The Responses stay readable; only who was taken off is unknown. */}
+      {presence.isError && presence.data === undefined && (
+        <ErrorState
+          error={presence.error}
+          text="Nu am putut verifica cine a fost scos din prezență."
+          onRetry={() => void presence.refetch()}
+          retrying={presence.isFetching}
+        />
+      )}
       <Stepper
         items={list}
         index={index}

@@ -10,18 +10,24 @@ import { useEffect } from 'react';
 export function useWakeLock(active: boolean): void {
   useEffect(() => {
     if (!active || !('wakeLock' in navigator)) return;
-    let sentinel: WakeLockSentinel | null = null;
+    // Every lock the browser grants, so cleanup releases them all.
+    const held = new Set<WakeLockSentinel>();
+    let requesting = false;
     let stopped = false;
 
     async function acquire() {
+      if (stopped || requesting) return;
       if (document.visibilityState !== 'visible') return;
-      if (sentinel !== null && !sentinel.released) return;
+      if ([...held].some((sentinel) => !sentinel.released)) return;
+      requesting = true;
       try {
         const next = await navigator.wakeLock.request('screen');
         if (stopped) void next.release().catch(() => undefined);
-        else sentinel = next;
+        else held.add(next);
       } catch {
         // Quietly: the screen may dim, and nothing else changes.
+      } finally {
+        requesting = false;
       }
     }
 
@@ -31,8 +37,9 @@ export function useWakeLock(active: boolean): void {
     return () => {
       stopped = true;
       document.removeEventListener('visibilitychange', onVisibility);
-      void sentinel?.release().catch(() => undefined);
-      sentinel = null;
+      for (const sentinel of held)
+        void sentinel.release().catch(() => undefined);
+      held.clear();
     };
   }, [active]);
 }
