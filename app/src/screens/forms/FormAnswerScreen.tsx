@@ -37,7 +37,14 @@ import {
   type AnswerDraft,
   type AnswerValue,
 } from './answer-draft';
-import { ITEM_PAGE, pickVia, routeId, viaFromSearch } from './form-paths';
+import {
+  ITEM_PAGE,
+  itemTakesAnswers,
+  pickVia,
+  routeId,
+  viaFromSearch,
+} from './form-paths';
+import { ITEM_WORDS } from './forms-text';
 import { FilledForm, QuestionField } from './QuestionField';
 
 /** Where the back link goes when the page was opened without one. */
@@ -295,22 +302,20 @@ function closedText(view: FormInstanceView): { title: string; text: string } {
     };
   // Waiting for BC only while no item carrying it is approved yet: on an
   // approved one, `canAnswer` false means this Member does not answer here.
-  if (
-    view.items.length > 0 &&
-    view.items.every((item) => item.approvalStatus !== 'approved')
-  )
+  const first = view.items[0];
+  if (first && view.items.every((item) => !itemTakesAnswers(item)))
     return {
       title: 'Formularul se completează după aprobare',
       text: 'Anunțul așteaptă aprobarea BC. Ce ai completat rămâne pe acest dispozitiv.',
     };
-  if (view.items.length > 0)
+  if (first)
     return {
       title: 'Nu răspunzi la acest formular',
-      text: 'Îl completează cei cărora le e adresat anunțul pe care e pus.',
+      text: `Îl completează ${ITEM_WORDS[first.kind].readers}.`,
     };
   return {
     title: 'Formularul nu se poate completa de aici',
-    text: 'Deschide-l din anunțul pe care e pus.',
+    text: 'Deschide-l din anunțul sau resursa pe care e pus.',
   };
 }
 

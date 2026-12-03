@@ -902,6 +902,10 @@ const REASON_COPY = new Map<string, string>([
     'resource_min_level_above_actor',
     'Nu poți alege un nivel minim peste nivelul tău.',
   ],
+  // The Resource form's own checks (#1238): the server says only
+  // invalid_resource_target for either half left empty.
+  ['resource_url_required', 'Scrie adresa pe care o deschide resursa.'],
+  ['resource_form_required', 'Alege formularul pe care îl deschide resursa.'],
   /* ---- Presence (R67, #1239): adding it, the Presence Code, giving it ---- */
   [
     'single_form_not_allowed_for_event',

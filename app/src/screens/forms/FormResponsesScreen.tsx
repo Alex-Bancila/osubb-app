@@ -441,7 +441,7 @@ export default function FormResponsesScreen() {
       <Page width="reading">
         {back}
         {header('Răspunsuri')}
-        <Empty text="Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul pe care e pus un formular, BC și Moderatorul." />
+        <Empty text="Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul sau resursa pe care e pus un formular, BC și Moderatorul." />
       </Page>
     );
 
