@@ -27,7 +27,7 @@ import { addressHost } from './resource-groups';
 const stretchedLinkClass =
   'min-w-0 font-semibold wrap-anywhere text-foreground underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-sm hover:underline focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-solid focus-visible:after:outline-ring';
 
-/** The Form's state for the viewer, beside its title. */
+/** The Form's state for the viewer, under its title. */
 function FormBadge({ form }: { form: NonNullable<Resource['form']> }) {
   if (form.answered) return <Badge variant="secondary">Trimis</Badge>;
   if (form.answersStoppedAt) return <Badge>Oprit</Badge>;
@@ -126,7 +126,6 @@ export function ResourceRow({
           <Icon className="size-5" />
         </span>
       }
-      value={form && <FormBadge form={form} />}
       action={
         resource.canManage ? (
           <span
@@ -218,8 +217,14 @@ export function ResourceRow({
           <span className="font-semibold wrap-anywhere">{resource.title}</span>
         )}
       </p>
-      {(sub || restricted) && (
+      {(form || sub || restricted) && (
         <p className="m-0 line-clamp-2 text-sm wrap-anywhere text-muted-foreground">
+          {/* Under the title, so a phone's row keeps its width for it. */}
+          {form && (
+            <span className="mr-1.5 inline-flex align-text-bottom">
+              <FormBadge form={form} />
+            </span>
+          )}
           {sub}
           {sub && restricted && ' · '}
           {restricted && `Doar de la ${minimumLevelText(resource.minLevel)}`}
