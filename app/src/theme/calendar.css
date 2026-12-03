@@ -969,6 +969,14 @@
   gap: var(--s-2);
 }
 
+/* R67 (#1241): Prezență and Răspunsuri, the pages an Event with Presence
+   opens for its managers, spaced like the RSVP buttons. */
+.event-presence-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
 .event-rsvp-button {
   font-weight: var(--fw-bold);
 }

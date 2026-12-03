@@ -129,7 +129,7 @@ export default function PresenceCodeScreen() {
           <ArrowLeft aria-hidden="true" className="size-4" />
           Lista celor prezenți
         </Link>
-        <div className="min-w-0 text-end">
+        <div className="min-w-0 md:text-end">
           <h1
             id="presence-code-title"
             className="m-0 text-lg font-extrabold wrap-anywhere md:text-2xl"
@@ -197,19 +197,19 @@ function CodeOnShow({
         fallback={
           <div
             aria-hidden="true"
-            className="aspect-square w-[min(60vh,80vw)] rounded-lg bg-white"
+            className="aspect-square w-[min(48vh,80vw)] rounded-lg bg-white"
           />
         }
       >
         <PresenceQr
           value={presenceQrUrl(globalThis.location.origin, eventId, code)}
-          className="aspect-square w-[min(60vh,80vw)] rounded-lg"
+          className="aspect-square w-[min(48vh,80vw)] rounded-lg"
         />
       </Suspense>
       <p
         data-slot="presence-code-digits"
         aria-label={`Codul ${code.split('').join(' ')}`}
-        className="m-0 font-mono text-[clamp(3rem,12vw,8rem)] leading-none font-extrabold tracking-[0.08em] tabular-nums"
+        className="m-0 font-mono text-[clamp(3rem,min(12vw,12vh),8rem)] leading-none font-extrabold tracking-[0.08em] tabular-nums"
       >
         {spacedCode(code)}
       </p>

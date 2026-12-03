@@ -386,28 +386,31 @@ function StateSection({
           {entries.map((entry) => {
             const member = identity(entry.memberId);
             const said = detail(entry);
+            // The points sit beside the name; a sentence goes under the
+            // times, so a name never gives way to it.
+            const awarded = said?.startsWith('+') === true;
             return (
               <li
                 key={entry.memberId}
                 className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2"
               >
-                <div className="grid min-w-0 flex-1 gap-0.5">
+                {/* At least 12rem for the name: on a phone the points and
+                    the action wrap under it rather than squeeze it. */}
+                <div className="grid min-w-0 flex-1 basis-48 gap-0.5">
                   <MemberName {...member} size="sm" />
                   <span className="text-xs text-muted-foreground">
                     cod {when(entry.codeGivenAt, event)}
                     {entry.formSentAt &&
                       ` · formular ${when(entry.formSentAt, event)}`}
                   </span>
+                  {said && !awarded && (
+                    <span className="text-sm text-muted-foreground">
+                      {said}
+                    </span>
+                  )}
                 </div>
-                {said && (
-                  <span
-                    className={cn(
-                      'text-sm',
-                      said.startsWith('+')
-                        ? 'font-bold text-(--success)'
-                        : 'text-muted-foreground',
-                    )}
-                  >
+                {said && awarded && (
+                  <span className="text-sm font-bold text-(--success)">
                     {said}
                   </span>
                 )}
