@@ -440,9 +440,15 @@ select is((select count(*) from public.completed_work_requests
   'every refused approval left its Request pending, with no Task');
 
 -- ==================== 8. Points are written in one place ====================
+-- #1240: through private.create_completed_task_effect, the core a Presence
+-- Task shares, which writes no points itself either.
 select ok((select pg_get_functiondef('private.create_completed_task_impl(uuid, bigint, text, text, text, text, bigint, integer, integer, text, jsonb)'::regprocedure))
             !~ 'points_ledger|task_evaluations'
       and (select pg_get_functiondef('private.create_completed_task_impl(uuid, bigint, text, text, text, text, bigint, integer, integer, text, jsonb)'::regprocedure))
+            ~ 'private\.create_completed_task_effect\('
+      and (select pg_get_functiondef('private.create_completed_task_effect(uuid, uuid, bigint, text, text, bigint, jsonb, integer, integer, text, jsonb)'::regprocedure))
+            !~ 'points_ledger|task_evaluations'
+      and (select pg_get_functiondef('private.create_completed_task_effect(uuid, uuid, bigint, text, text, bigint, jsonb, integer, integer, text, jsonb)'::regprocedure))
             ~ 'private\.evaluate_task\(',
   'create_completed_task writes no points itself: private.evaluate_task does');
 select ok((select pg_get_functiondef('private.approve_completed_work_request_impl(bigint, integer, integer, text, text, text, bigint, text, text, bigint, jsonb)'::regprocedure))
