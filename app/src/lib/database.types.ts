@@ -706,6 +706,136 @@ export type Database = {
           },
         ]
       }
+      event_presence: {
+        Row: {
+          created_at: string
+          difficulty: number | null
+          event_id: number
+          form_instance_id: number
+          form_open_until: string
+          points_set_by: string | null
+          rating: number | null
+          started_at: string | null
+          stopped_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          difficulty?: number | null
+          event_id: number
+          form_instance_id: number
+          form_open_until: string
+          points_set_by?: string | null
+          rating?: number | null
+          started_at?: string | null
+          stopped_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          difficulty?: number | null
+          event_id?: number
+          form_instance_id?: number
+          form_open_until?: string
+          points_set_by?: string | null
+          rating?: number | null
+          started_at?: string | null
+          stopped_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_presence_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_presence_form_instance_id_fkey"
+            columns: ["form_instance_id"]
+            isOneToOne: true
+            referencedRelation: "form_instances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_presence_points_set_by_fkey"
+            columns: ["points_set_by"]
+            isOneToOne: false
+            referencedRelation: "my_points"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "event_presence_points_set_by_fkey"
+            columns: ["points_set_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_presence_points_set_by_fkey"
+            columns: ["points_set_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_presence_entries: {
+        Row: {
+          code_given_at: string
+          created_at: string
+          event_id: number
+          form_sent_at: string | null
+          member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_given_at?: string
+          created_at?: string
+          event_id: number
+          form_sent_at?: string | null
+          member_id: string
+        }
+        Update: {
+          code_given_at?: string
+          created_at?: string
+          event_id?: number
+          form_sent_at?: string | null
+          member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_presence_entries_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "event_presence"
+            referencedColumns: ["event_id"]
+          },
+          {
+            foreignKeyName: "event_presence_entries_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "my_points"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "event_presence_entries_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_presence_entries_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           all_day: boolean
@@ -722,7 +852,6 @@ export type Database = {
           description: string | null
           ends_at: string | null
           group_id: number
-          has_qr: boolean | null
           id: number
           location: string | null
           min_level: number
@@ -748,7 +877,6 @@ export type Database = {
           description?: string | null
           ends_at?: string | null
           group_id: number
-          has_qr?: boolean | null
           id?: never
           location?: string | null
           min_level?: number
@@ -773,7 +901,6 @@ export type Database = {
           description?: string | null
           ends_at?: string | null
           group_id?: number
-          has_qr?: boolean | null
           id?: never
           location?: string | null
           min_level?: number
@@ -3696,7 +3823,11 @@ export type Database = {
         }
       }
       approve_event: {
-        Args: { p_id: number }
+        Args: {
+          p_id: number
+          p_presence_difficulty?: number
+          p_presence_rating?: number
+        }
         Returns: {
           all_day: boolean
           announce_on_approval: boolean
@@ -3712,7 +3843,6 @@ export type Database = {
           description: string | null
           ends_at: string | null
           group_id: number
-          has_qr: boolean | null
           id: number
           location: string | null
           min_level: number
@@ -3873,7 +4003,6 @@ export type Database = {
           description: string | null
           ends_at: string | null
           group_id: number
-          has_qr: boolean | null
           id: number
           location: string | null
           min_level: number
@@ -4224,6 +4353,9 @@ export type Database = {
           p_group_id: number
           p_location?: string
           p_min_level?: number
+          p_presence_difficulty?: number
+          p_presence_form_id?: number
+          p_presence_rating?: number
           p_starts_at: string
           p_title: string
           p_type: string
@@ -4243,7 +4375,6 @@ export type Database = {
           description: string | null
           ends_at: string | null
           group_id: number
-          has_qr: boolean | null
           id: number
           location: string | null
           min_level: number
@@ -4716,6 +4847,10 @@ export type Database = {
           locked: boolean
         }[]
       }
+      give_presence_code: {
+        Args: { p_code: string; p_event_id: number }
+        Returns: Json
+      }
       give_up_task: {
         Args: { p_reason: string; p_task_id: number }
         Returns: {
@@ -5065,6 +5200,7 @@ export type Database = {
           requester_nickname: string
         }[]
       }
+      presence_code: { Args: { p_event_id: number }; Returns: Json }
       preview_task_update: {
         Args: {
           p_assignment_mode: string
@@ -5196,7 +5332,6 @@ export type Database = {
           description: string | null
           ends_at: string | null
           group_id: number
-          has_qr: boolean | null
           id: number
           location: string | null
           min_level: number
@@ -5600,6 +5735,32 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_event_presence: {
+        Args: {
+          p_difficulty?: number
+          p_event_id: number
+          p_form_id: number
+          p_rating?: number
+        }
+        Returns: {
+          created_at: string
+          difficulty: number | null
+          event_id: number
+          form_instance_id: number
+          form_open_until: string
+          points_set_by: string | null
+          rating: number | null
+          started_at: string | null
+          stopped_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "event_presence"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_event_rsvp: {
         Args: { p_event_id: number; p_status: string }
         Returns: {
@@ -5896,6 +6057,27 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      stop_event_presence: {
+        Args: { p_event_id: number }
+        Returns: {
+          created_at: string
+          difficulty: number | null
+          event_id: number
+          form_instance_id: number
+          form_open_until: string
+          points_set_by: string | null
+          rating: number | null
+          started_at: string | null
+          stopped_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "event_presence"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       stop_form_answers: {
         Args: { p_instance_id: number }
         Returns: {
@@ -6138,7 +6320,6 @@ export type Database = {
           description: string | null
           ends_at: string | null
           group_id: number
-          has_qr: boolean | null
           id: number
           location: string | null
           min_level: number
