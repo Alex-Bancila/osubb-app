@@ -23,7 +23,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(145);
+select plan(146);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12370000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -232,6 +232,9 @@ reset role;
 select pg_temp.as_member(2);
 select lives_ok($$ select public.create_resource(pg_temp.org(), 'RI Moderator #1237', null, 'https://example.org/mod') $$,
   'the Moderator writes on the Organization Group');
+select lives_ok($$ select public.create_resource(pg_temp.g('Echipa #1237'), 'Moderator nivel 6 #1237', null,
+                                                 'https://example.org/mod6', null, 6) $$,
+  'the Moderator sets any Minimum Level: no level of theirs to stay under');
 reset role;
 
 select is(array[(pg_temp.res('RA Ghid Echipa #1237')).created_by::text, (pg_temp.res('RA Ghid Echipa #1237')).description,
