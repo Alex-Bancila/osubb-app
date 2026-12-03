@@ -341,12 +341,23 @@ type EditEventFormProps = {
  */
 function EditEventForm(props: EditEventFormProps) {
   const presence = props.event.presence ?? null;
-  const loc = useFormInstanceView(presence?.formInstanceId ?? null);
-  // Read once: a later refresh of it never takes the Member's edits away.
-  const [stored, setStored] = useState<StoredPresence | null | undefined>(
-    presence === null ? null : undefined,
+  return presence === null ? (
+    <EditEventFields {...props} storedPresence={null} />
+  ) : (
+    <EditEventFormWithPresence {...props} presence={presence} />
   );
-  if (stored === undefined && presence !== null && loc.data)
+}
+
+function EditEventFormWithPresence({
+  presence,
+  ...props
+}: EditEventFormProps & {
+  presence: NonNullable<EventPresentation['presence']>;
+}) {
+  const loc = useFormInstanceView(presence.formInstanceId);
+  // Read once: a later refresh of it never takes the Member's edits away.
+  const [stored, setStored] = useState<StoredPresence | undefined>(undefined);
+  if (stored === undefined && loc.data)
     setStored({
       placed: {
         formId: loc.data.form.id,

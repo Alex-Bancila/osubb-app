@@ -254,6 +254,44 @@ describe('managesEvent (who reads the RSVPs, #934)', () => {
 });
 
 describe('the edit form', () => {
+  // R67 (#1241): the Presence it carries, with the Form its loc holds.
+  it('starts from the Event’s Presence, its Form read by the sheet', () => {
+    const presence = {
+      formInstanceId: 88,
+      difficulty: 3,
+      rating: 4,
+      pointsSetBy: 'd0000000-0000-0000-0000-000000000006',
+      startedAt: null,
+      stoppedAt: null,
+      formOpenUntil: '2030-10-02T21:00:00Z',
+      formReopenedAt: null,
+    };
+    expect(eventFormValuesFor(event({ presence }), 12)).toMatchObject({
+      presence: true,
+      presenceFormId: 12,
+      presencePoints: true,
+      presenceDifficulty: '3',
+      presenceRating: '4',
+    });
+    expect(
+      eventFormValuesFor(
+        event({ presence: { ...presence, difficulty: null, rating: null } }),
+        12,
+      ),
+    ).toMatchObject({
+      presence: true,
+      presenceFormId: 12,
+      presencePoints: false,
+      presenceDifficulty: '',
+      presenceRating: '',
+    });
+    // No Presence: no Form, whatever the sheet passes.
+    expect(eventFormValuesFor(event({ presence: null }), 12)).toMatchObject({
+      presence: false,
+      presenceFormId: null,
+    });
+  });
+
   it('starts from the Event, in Romanian wall time', () => {
     expect(eventFormValuesFor(event({ campaignId: 3 }))).toEqual({
       title: 'Ședință Educațional',
@@ -269,6 +307,11 @@ describe('the edit form', () => {
       allDay: false,
       allDayTouched: false,
       announce: false,
+      presence: false,
+      presenceFormId: null,
+      presencePoints: false,
+      presenceDifficulty: '',
+      presenceRating: '',
     });
     expect(
       eventFormValuesFor(

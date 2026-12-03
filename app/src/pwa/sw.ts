@@ -48,7 +48,8 @@ if (supabaseRequests) registerRoute(supabaseRequests, new NetworkOnly());
    it fetches it, and from then on it comes from its own cache. A file's name
    carries its hash, so a cached one never goes stale; the two newest are
    kept, the one in use and the one a new release brings. Only a script is
-   kept: the page Pages sends for a chunk a Release removed is not. */
+   kept: the page Pages sends for a chunk a Release removed is not. The
+   Presence Code's QR (R67, #1241) shares the rule and the cache. */
 registerRoute(
   ({ url }) => isEditorChunk(url, self.location.origin),
   new CacheFirst({
@@ -58,7 +59,8 @@ registerRoute(
         cacheWillUpdate: async ({ response }) =>
           isCacheableEditorChunk(response) ? response : null,
       },
-      new ExpirationPlugin({ maxEntries: 2 }),
+      // Two for each chunk: the editor's and the Presence QR's.
+      new ExpirationPlugin({ maxEntries: 4 }),
     ],
   }),
 );

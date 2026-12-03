@@ -26,8 +26,9 @@ function createInjectManifestOptions() {
     ],
     /* The Formatted Text editor (R60, §C) is fetched by the first form that
        needs it and cached then (`sw.ts`): publishing needs the network
-       anyway, and no member pays for it on install. */
-    globIgnores: ['assets/FormattedTextEditor-*.js'],
+       anyway, and no member pays for it on install. The Presence Code's QR
+       (R67, #1241) is the same: only an Event's managers ever load it. */
+    globIgnores: ['assets/FormattedTextEditor-*.js', 'assets/PresenceQr-*.js'],
   } satisfies VitePWAOptions['injectManifest'];
 }
 

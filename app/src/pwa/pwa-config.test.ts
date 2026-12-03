@@ -26,9 +26,10 @@ describe('PWA build options', () => {
     ]);
   });
 
-  it('leaves the Formatted Text editor out of the precache (R60)', () => {
+  it('leaves the Formatted Text editor and the Presence QR out of the precache (R60, R67)', () => {
     expect(createPwaOptions().injectManifest.globIgnores).toEqual([
       'assets/FormattedTextEditor-*.js',
+      'assets/PresenceQr-*.js',
     ]);
   });
 
@@ -99,6 +100,12 @@ describe('service worker cache boundary', () => {
     expect(chunk(`${origin}/assets/FormattedTextEditor-a1.css`)).toBe(false);
     expect(chunk(`${origin}/assets/index-a1.js`)).toBe(false);
     expect(chunk(`${origin}/x/assets/FormattedTextEditor-a1.js`)).toBe(false);
+    // R67 (#1241): the Presence Code's QR, by the same rule.
+    expect(chunk(`${origin}/assets/PresenceQr-Dk3_a1.js`)).toBe(true);
+    expect(chunk(`${origin}/assets/PresenceQr-Dk3_a1.css`)).toBe(false);
+    expect(chunk('https://cdn.example.com/assets/PresenceQr-a1.js')).toBe(
+      false,
+    );
   });
 
   it('keeps an answer for the editor’s chunk only when it is a script (R60)', () => {

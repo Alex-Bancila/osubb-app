@@ -40,7 +40,6 @@ import { useEvaluationScale } from '../../../queries/reference';
 import { responsesPath, routeId } from '../../forms/form-paths';
 import {
   ChangePointsDialog,
-  formLastMinute,
   RemovePresenceDialog,
   ReopenFormDialog,
   StopPresenceDialog,
@@ -50,6 +49,7 @@ import {
   presenceCodePath,
   presenceListPath,
 } from './presence-paths';
+import { formLastMinute } from './presence-text';
 import { usePresenceViewer, type PresenceViewer } from './use-presence-viewer';
 
 const UNKNOWN_MEMBER = 'Membru OSUBB';
@@ -114,8 +114,7 @@ export default function PresenceListScreen() {
     );
   if (data === null)
     return notice('Evenimentul nu există sau nu îl poți vedea.');
-  if (presence === null)
-    return notice('Evenimentul nu are prezență cu cod.');
+  if (presence === null) return notice('Evenimentul nu are prezență cu cod.');
   if (!viewer.reads)
     return notice(
       'Lista celor prezenți o văd cei care gestionează evenimentul, BCE, BC și Moderatorul.',
@@ -430,13 +429,7 @@ function StateSection({
   );
 }
 
-function SideCard({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
+function SideCard({ title, children }: { title: string; children: ReactNode }) {
   const headingId = useId();
   return (
     <section
@@ -561,7 +554,9 @@ function FormCard({
   const until = formLastMinute(presence.formOpenUntil);
   return (
     <SideCard title="Formularul">
-      {view.data && <p className="m-0 text-sm font-medium">{view.data.form.title}</p>}
+      {view.data && (
+        <p className="m-0 text-sm font-medium">{view.data.form.title}</p>
+      )}
       <p className="m-0 text-sm" data-slot="presence-form-window">
         {closed
           ? `S-a închis la ${until}.`

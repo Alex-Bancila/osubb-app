@@ -301,7 +301,8 @@ export const keys = {
       eventId: number,
       memberId: string | undefined,
       points: { difficulty: number | null; rating: number | null },
-    ) => ['events', 'presence', 'preview', { eventId, memberId }, points] as const,
+    ) =>
+      ['events', 'presence', 'preview', { eventId, memberId }, points] as const,
     /* The number on show: outside `presenceAll`, so a code given elsewhere
        does not ask for it again; the screen asks at its `expires_at`. */
     presenceCode: (eventId: number, memberId: string | undefined) =>

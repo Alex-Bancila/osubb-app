@@ -38,6 +38,12 @@ vi.mock('../../queries/event-edit', async (importActual) => ({
   useUpdateEvent: state.update,
   useCancelEvent: state.cancel,
 }));
+// Presence has its own suites (presence/*.test.tsx).
+vi.mock('./presence/PresenceFields', () => ({ PresenceFields: () => null }));
+vi.mock('../../queries/event-presence', async (importActual) => ({
+  ...(await importActual<typeof import('../../queries/event-presence')>()),
+  useSetEventPresence: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock('../../queries/approvals', () => ({
   useApproveEvent: () => ({
     mutateAsync: state.approveAsync,
@@ -252,6 +258,7 @@ describe('EventManageControls', () => {
         campaignId: 3,
         // #909: an edit never publishes an Announcement.
         announce: false,
+        presence: null,
       },
     });
     expect(await screen.findByRole('status')).toHaveTextContent(

@@ -312,7 +312,7 @@ export function usePresenceCode(
       memberId && eventId !== null && enabled
         ? () => fetchPresenceCode(eventId)
         : skipToken,
-    retry: (count, error) => refusalOf(error) === null && count < 3,
+    retry: (failures, error) => refusalOf(error) === null && failures < 3,
     refetchInterval: (query) => nextCodeRead(query, opensAt),
     refetchIntervalInBackground: true,
     // A screen left open must not show a number from before it slept.
@@ -334,7 +334,11 @@ export type PresenceDraft = {
 /** Whether the form's Presence differs from what the Event carries now. */
 export function presenceSetupChanged(
   draft: PresenceDraft | null,
-  stored: { formId: number | null; difficulty: number | null; rating: number | null },
+  stored: {
+    formId: number | null;
+    difficulty: number | null;
+    rating: number | null;
+  },
 ): boolean {
   if (draft === null) return stored.formId !== null;
   return (

@@ -27,6 +27,11 @@ const api = vi.hoisted(() => ({
   nextFails: false,
   remove: vi.fn(),
 }));
+/** The Event's list of those present, when the loc sits on an Event. */
+const presenceEntries = vi.hoisted(() => ({
+  current: undefined as
+    { memberId: string; removedAt: string | null }[] | undefined,
+}));
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 vi.mock('../../lib/auth', () => ({
@@ -102,6 +107,9 @@ vi.mock('../../queries/form-answers', async (importOriginal) => {
     }),
   };
 });
+vi.mock('../../queries/event-presence', () => ({
+  usePresenceEntries: () => ({ data: presenceEntries.current }),
+}));
 vi.mock('../../queries/member-identities', () => ({
   useMemberIdentities: () => ({
     data: new Map([
@@ -665,6 +673,41 @@ describe('Răspunsuri by person (R67 §D page 3)', () => {
     show('/administrare/formulare/raspunsuri/41?vedere=persoana');
     await user.click(screen.getByRole('button', { name: /Ana Pop/ }));
     expect(await screen.findByRole('dialog')).toBeVisible();
+  });
+
+  // R67 (#1241, decision 21): the Response stays, marked.
+  it('marks the Response of a Member taken off the Event’s list of those present', async () => {
+    const user = userEvent.setup();
+    api.views.set(
+      41,
+      view(41, {
+        items: [
+          {
+            kind: 'event',
+            id: 90,
+            title: 'Atelier de vară',
+            groupId: 5,
+            approvalStatus: 'approved',
+          },
+        ],
+      }),
+    );
+    presenceEntries.current = [
+      { memberId: 'm-1', removedAt: null },
+      { memberId: 'm-2', removedAt: '2026-12-02T18:00:00Z' },
+    ];
+    try {
+      show('/administrare/formulare/raspunsuri/41?vedere=persoana');
+      const header = () =>
+        document.querySelector('[data-slot="response-header"]') as HTMLElement;
+      expect(header()).not.toHaveTextContent('scos din prezență');
+      await user.click(
+        screen.getByRole('button', { name: 'Răspunsul următor' }),
+      );
+      expect(header()).toHaveTextContent('scos din prezență');
+    } finally {
+      presenceEntries.current = undefined;
+    }
   });
 });
 

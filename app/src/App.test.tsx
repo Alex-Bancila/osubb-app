@@ -132,6 +132,12 @@ vi.mock('./screens/forms/FormAnswerScreen', () => ({
 vi.mock('./screens/forms/FormResponsesScreen', () => ({
   default: () => <h1>Form responses screen</h1>,
 }));
+vi.mock('./screens/calendar/presence/PresenceListScreen', () => ({
+  default: () => <h1>Presence list screen</h1>,
+}));
+vi.mock('./screens/calendar/presence/PresenceCodeScreen', () => ({
+  default: () => <h1>Presence code screen</h1>,
+}));
 vi.mock('./screens/dashboard/DashboardScreen', () => ({
   default: () => <h1>Dashboard</h1>,
 }));
@@ -245,6 +251,34 @@ describe('route guards', () => {
       await screen.findByRole('heading', { name: 'Confirmă contul' }),
     ).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Profil screen' })).toBeNull();
+  });
+
+  it('opens an Event’s list of those present and its Presence Code on no capability: the server decides (R67, #1241)', async () => {
+    auth.useAuth.mockReturnValue(ordinaryMember);
+    grant();
+    for (const [path, page] of [
+      ['/calendar/prezenta/31', 'Presence list screen'],
+      ['/calendar/prezenta/31/cod', 'Presence code screen'],
+    ] as const) {
+      window.history.pushState({}, '', path);
+      const view = render(<App />);
+      expect(await screen.findByRole('heading', { name: page })).toBeVisible();
+      expect(window.location.pathname).toBe(path);
+      view.unmount();
+    }
+  });
+
+  it('keeps the Presence Code behind the member guard and the Privacy step (R67, #1241)', async () => {
+    auth.useAuth.mockReturnValue(member);
+    privacy.blocked = true;
+    window.history.pushState({}, '', '/calendar/prezenta/31/cod');
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: 'Privacy step' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'Presence code screen' }),
+    ).toBeNull();
   });
 
   it('puts the Privacy Acknowledgement step in front of every member screen', async () => {

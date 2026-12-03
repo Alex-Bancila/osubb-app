@@ -15,7 +15,6 @@ import {
 import { FieldError } from '../../../components/ui/field';
 import { Textarea } from '../../../components/ui/input';
 import { ChoiceRow } from '../../../components/ui/radio-group';
-import { formatBucharestShort } from '../../../lib/calendar-time';
 import { describeFailure, reasonCopy } from '../../../lib/command-reasons';
 import { previewPoints } from '../../../lib/difficulty-levels';
 import { formatMemberCount, formatPointCount } from '../../../lib/format';
@@ -30,18 +29,15 @@ import {
   type PresencePointsPreview,
 } from '../../../queries/event-presence';
 import { useEvaluationScale } from '../../../queries/reference';
+import {
+  formLastMinute,
+  pointsChangeLines,
+  reopenLabel,
+} from './presence-text';
 import { difficultyHint, ratingHint } from '../../tracker/rating-guide/general';
 
 const NO_UNDO = 'Nu se poate anula.';
 const REASON_MAX = 2000;
-
-/**
- * The Form's last minute: its window ends at a midnight, which reads as the
- * day after (`mie., 14 oct. · 23:59`).
- */
-export function formLastMinute(formOpenUntil: string): string {
-  return formatBucharestShort(new Date(Date.parse(formOpenUntil) - 60_000));
-}
 
 /** What the page says once an action went through. */
 type OnDone = (receipt: string) => void;
@@ -206,8 +202,8 @@ export function StopPresenceDialog({
       pending={stop.isPending}
       body={
         <DialogDescription>
-          Codul nu se mai arată și nimeni nu îl mai poate da. Cei prezenți
-          rămân pe listă și pot trimite formularul până la{' '}
+          Codul nu se mai arată și nimeni nu îl mai poate da. Cei prezenți rămân
+          pe listă și pot trimite formularul până la{' '}
           {formLastMinute(formOpenUntil)}. {NO_UNDO}
         </DialogDescription>
       }
@@ -217,13 +213,6 @@ export function StopPresenceDialog({
       }}
     />
   );
-}
-
-/** Who a reopening serves, in words: "pentru cei 3", "pentru 1 membru". */
-export function reopenLabel(owed: number): string {
-  return owed === 1
-    ? 'Redeschide formularul pentru 1 membru'
-    : `Redeschide formularul pentru cei ${owed}`;
 }
 
 /**
@@ -251,8 +240,8 @@ export function ReopenFormDialog({
       pending={reopen.isPending}
       body={
         <DialogDescription>
-          {formatMemberCount(owed)} prezenți care nu au trimis formularul îl
-          pot trimite până la sfârșitul zilei de mâine și primesc o notificare.
+          {formatMemberCount(owed)} prezenți care nu au trimis formularul îl pot
+          trimite până la sfârșitul zilei de mâine și primesc o notificare.
           Codul nu se mai dă.
         </DialogDescription>
       }
@@ -273,25 +262,6 @@ function pointsLabel(
     return 'fără puncte';
   const total = previewPoints(scale, points.difficulty, points.rating);
   return `Dificultate ${points.difficulty}, Nota ${points.rating}${total === null ? '' : ` · ${formatPointCount(total)}`}`;
-}
-
-/** The confirmation's lines: how many move, from what, to what. */
-export function pointsChangeLines(preview: PresencePointsPreview): string[] {
-  if (preview.members === 0)
-    return [
-      'Nimeni nu a trimis încă formularul: cine îl trimite de acum primește noile puncte.',
-    ];
-  const lines = [
-    `${formatMemberCount(preview.members)} au trimis formularul:`,
-  ];
-  if (preview.changed > 0)
-    lines.push(`${preview.changed} trec de la punctele vechi la cele noi`);
-  if (preview.added > 0) lines.push(`${preview.added} primesc puncte`);
-  if (preview.taken > 0)
-    lines.push(`${preview.taken} pierd taskul de prezență și punctele`);
-  if (preview.withoutPoints > 0)
-    lines.push(`${preview.withoutPoints} rămân fără puncte`);
-  return lines;
 }
 
 type PointsErrors = Partial<
@@ -357,7 +327,8 @@ export function ChangePointsDialog({
     const found: PointsErrors = {};
     if (withPoints && difficulty === '')
       found.difficulty = reasonCopy('invalid_difficulty');
-    if (withPoints && rating === '') found.rating = reasonCopy('invalid_rating');
+    if (withPoints && rating === '')
+      found.rating = reasonCopy('invalid_rating');
     const trimmed = reason.trim();
     if (!trimmed) found.reason = reasonCopy('reason_required');
     else if (trimmed.length > REASON_MAX)
@@ -468,7 +439,10 @@ export function ChangePointsDialog({
                   {errors.rating}
                 </FieldError>
                 {each !== null && (
-                  <p role="status" className="m-0 rounded-md bg-muted p-3 text-sm">
+                  <p
+                    role="status"
+                    className="m-0 rounded-md bg-muted p-3 text-sm"
+                  >
                     Fiecare primește {formatPointCount(each)}.
                   </p>
                 )}

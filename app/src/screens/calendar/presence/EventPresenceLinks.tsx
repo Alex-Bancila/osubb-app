@@ -17,12 +17,28 @@ import { usePresenceViewer } from './use-presence-viewer';
  * Moderator among them).
  */
 export function EventPresenceLinks({ event }: { event: EventPresentation }) {
+  // Most Events record none: their cards ask nothing.
+  const presence = event.presence ?? null;
+  return presence === null ? null : (
+    <PresenceLinks event={event} formInstanceId={presence.formInstanceId} />
+  );
+}
+
+function PresenceLinks({
+  event,
+  formInstanceId,
+}: {
+  event: EventPresentation;
+  formInstanceId: number;
+}) {
   const location = useLocation();
   const viewer = usePresenceViewer(event);
-  const presence = event.presence ?? null;
-  if (presence === null || !viewer.reads) return null;
+  if (!viewer.reads) return null;
   const state = backLinkState(location, 'Calendar');
-  const link = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11');
+  const link = cn(
+    buttonVariants({ variant: 'outline', size: 'sm' }),
+    'min-h-11',
+  );
   return (
     <nav className="event-presence-links" aria-label="Prezența evenimentului">
       <Link to={presenceListPath(event.id)} state={state} className={link}>
@@ -30,11 +46,7 @@ export function EventPresenceLinks({ event }: { event: EventPresentation }) {
         Prezență
       </Link>
       {viewer.manages && (
-        <Link
-          to={responsesPath(presence.formInstanceId)}
-          state={state}
-          className={link}
-        >
+        <Link to={responsesPath(formInstanceId)} state={state} className={link}>
           <MessageSquareText aria-hidden="true" />
           Răspunsuri
         </Link>

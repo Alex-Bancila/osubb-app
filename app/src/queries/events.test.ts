@@ -26,6 +26,10 @@ type EventRow = EventTableRow & {
     GroupTableRow,
     'name' | 'short' | 'color' | 'category' | 'path' | 'is_organization'
   > | null;
+  presence?: Omit<
+    Database['public']['Tables']['event_presence']['Row'],
+    'event_id' | 'created_at' | 'updated_at'
+  > | null;
 };
 
 const eduGroup = {
@@ -93,7 +97,39 @@ describe('event presentation', () => {
       cancelReason: null,
       approvalStatus: 'approved',
       rejectionReason: null,
+      presence: null,
     });
+  });
+
+  // R67 (#1241): the Presence row read with the Event, in the page's names.
+  it('carries its Presence, or null when it records none', () => {
+    const event = toEventPresentation(
+      eventRow({
+        presence: {
+          form_instance_id: 88,
+          difficulty: 3,
+          rating: 4,
+          points_set_by: 'd0000000-0000-0000-0000-000000000006',
+          started_at: '2026-08-29T21:00:00Z',
+          stopped_at: null,
+          form_open_until: '2026-08-31T21:00:00Z',
+          form_reopened_at: null,
+        },
+      }),
+    );
+    expect(event?.presence).toEqual({
+      formInstanceId: 88,
+      difficulty: 3,
+      rating: 4,
+      pointsSetBy: 'd0000000-0000-0000-0000-000000000006',
+      startedAt: '2026-08-29T21:00:00Z',
+      stoppedAt: null,
+      formOpenUntil: '2026-08-31T21:00:00Z',
+      formReopenedAt: null,
+    });
+    expect(
+      toEventPresentation(eventRow({ presence: null }))?.presence,
+    ).toBeNull();
   });
 
   it('carries the cancellation and the creator the manage controls read (#849)', () => {
@@ -179,7 +215,7 @@ describe('events range query', () => {
 
     expect(supabaseMock.from).toHaveBeenCalledWith('events');
     expect(supabaseMock.select).toHaveBeenCalledWith(
-      'id, title, type, group_id, campaign_id, starts_at, ends_at, all_day, location, capacity, description, min_level, created_by, cancelled_at, cancel_reason, approval_status, rejection_reason, group:groups(name, short, color, category, path, is_organization)',
+      'id, title, type, group_id, campaign_id, starts_at, ends_at, all_day, location, capacity, description, min_level, created_by, cancelled_at, cancel_reason, approval_status, rejection_reason, group:groups(name, short, color, category, path, is_organization), presence:event_presence(form_instance_id, difficulty, rating, points_set_by, started_at, stopped_at, form_open_until, form_reopened_at)',
     );
     expect(supabaseMock.or).toHaveBeenCalledWith(
       `starts_at.gte."${range.from}",ends_at.gt."${range.from}"`,

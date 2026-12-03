@@ -20,14 +20,13 @@ export const NO_POINTS_REASONS = [
 export type NoPointsReason = (typeof NO_POINTS_REASONS)[number];
 
 /** What the Member reads about their own Presence. */
-export const NO_POINTS_REASON_TEXT: Readonly<Record<NoPointsReason, string>> =
-  {
-    no_points_set: 'Evenimentul nu acordă puncte.',
-    set_by_you: 'Nu primești puncte pentru că tu ai stabilit punctajul.',
-    bc_or_moderator: 'Membrii BC și Moderatorul nu primesc puncte de prezență.',
-    not_awardable:
-      'Cine a stabilit punctajul nu îți poate acorda puncte în acest grup.',
-  };
+export const NO_POINTS_REASON_TEXT: Readonly<Record<NoPointsReason, string>> = {
+  no_points_set: 'Evenimentul nu acordă puncte.',
+  set_by_you: 'Nu primești puncte pentru că tu ai stabilit punctajul.',
+  bc_or_moderator: 'Membrii BC și Moderatorul nu primesc puncte de prezență.',
+  not_awardable:
+    'Cine a stabilit punctajul nu îți poate acorda puncte în acest grup.',
+};
 
 /** The same reasons on a Member's row of the managers' list. */
 export const NO_POINTS_REASON_LIST_TEXT: Readonly<

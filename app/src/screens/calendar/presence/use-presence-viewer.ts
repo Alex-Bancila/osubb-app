@@ -1,7 +1,10 @@
 import { useAuth } from '../../../lib/auth';
 import { useCapabilities } from '../../../lib/capabilities';
 import { useEventFormOptions } from '../../../queries/event-creation';
-import { managesEvent, readsEventAttendance } from '../../../queries/event-edit';
+import {
+  managesEvent,
+  readsEventAttendance,
+} from '../../../queries/event-edit';
 import { awardsInEventGroup } from '../../../queries/event-presence';
 import type { EventPresentation } from '../../../queries/events';
 
@@ -52,8 +55,6 @@ export function usePresenceViewer(
   const manages =
     capabilities.data.createTopLevelGroups ||
     (viewer !== null && managesEvent(event, viewer));
-  const awards =
-    viewer !== null &&
-    awardsInEventGroup(event, viewer);
+  const awards = viewer !== null && awardsInEventGroup(event, viewer);
   return { pending, reads: reads || manages, manages, awards };
 }
