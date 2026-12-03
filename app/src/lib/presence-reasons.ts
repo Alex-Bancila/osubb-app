@@ -1,15 +1,18 @@
 /**
  * Why a Member present at an Event received no points (R67 decision 15,
- * #1240): `event_presence_entries.no_points_reason`, the first that applies,
- * judged by `private.presence_points_outcomes` in this order. The server
- * returns only the code; the app owns every sentence, here and nowhere else,
- * so the Member's page (#1242) and the managers' list (#1241) say the same
- * thing.
+ * spec §C): `event_presence_entries.no_points_reason`, set when they send the
+ * Event's Form and no completed Task is given, and written again by every
+ * change of the points. The server judges the four in this order and keeps
+ * the first that applies (#1240).
  *
- * DRAFT: the four sentences are #1242's issue body, word for word, and wait
- * for Alex's correction. The managers' list says the same in the third
- * person, since a manager reads it about someone else.
+ * The one place these sentences live: the Member reads one after "Prezența
+ * ta este înregistrată." (#1242), and the managers' list shows it on the
+ * Member's row (#1241). The wording is Alex's draft to approve; changing it
+ * is a change to this file alone.
  */
+/** Said to the Member once their code is taken, before the Form (spec §C). */
+export const PRESENCE_RECORDED = 'Prezența ta este înregistrată.';
+
 export const NO_POINTS_REASONS = [
   'no_points_set',
   'set_by_you',
@@ -19,16 +22,37 @@ export const NO_POINTS_REASONS = [
 
 export type NoPointsReason = (typeof NO_POINTS_REASONS)[number];
 
-/** What the Member reads about their own Presence. */
 export const NO_POINTS_REASON_TEXT: Readonly<Record<NoPointsReason, string>> = {
+  // The Event's Presence has no Dificultate and Nota.
   no_points_set: 'Evenimentul nu acordă puncte.',
+  // The Member set the points themselves (points_set_by).
   set_by_you: 'Nu primești puncte pentru că tu ai stabilit punctajul.',
+  // BC and the Moderator receive no Presence Task.
   bc_or_moderator: 'Membrii BC și Moderatorul nu primesc puncte de prezență.',
+  // Whoever set the points cannot give this Member a completed Task in the
+  // Event's Group (is_work_decider's rule, an archived Group, the Group's
+  // Minimum Level, a setter no longer active).
   not_awardable:
     'Cine a stabilit punctajul nu îți poate acorda puncte în acest grup.',
 };
 
-/** The same reasons on a Member's row of the managers' list. */
+/** A raw `no_points_reason` as one of the four; `null` for anything else. */
+export function noPointsReason(value: unknown): NoPointsReason | null {
+  return (NO_POINTS_REASONS as readonly unknown[]).includes(value)
+    ? (value as NoPointsReason)
+    : null;
+}
+
+/** The sentence for a raw `no_points_reason`; `null` when there is none. */
+export function noPointsReasonText(value: unknown): string | null {
+  const reason = noPointsReason(value);
+  return reason ? NO_POINTS_REASON_TEXT[reason] : null;
+}
+
+/**
+ * The same reasons on a Member's row of the managers' list (#1241), in the
+ * third person, since a manager reads them about someone else.
+ */
 export const NO_POINTS_REASON_LIST_TEXT: Readonly<
   Record<NoPointsReason, string>
 > = {
@@ -39,23 +63,10 @@ export const NO_POINTS_REASON_LIST_TEXT: Readonly<
     'Cine a stabilit punctajul nu îi poate acorda puncte în acest grup.',
 };
 
-/** A stored value the page knows, else null (an unknown code is not shown). */
-export function noPointsReason(value: unknown): NoPointsReason | null {
-  return (NO_POINTS_REASONS as readonly unknown[]).includes(value)
-    ? (value as NoPointsReason)
-    : null;
-}
-
-/** The Member's sentence for a raw column value; null when unknown. */
-export function noPointsReasonText(value: unknown): string | null {
-  const reason = noPointsReason(value);
-  return reason === null ? null : NO_POINTS_REASON_TEXT[reason];
-}
-
 /** The managers' list's sentence for a raw column value; null when unknown. */
 export function noPointsReasonListText(value: unknown): string | null {
   const reason = noPointsReason(value);
-  return reason === null ? null : NO_POINTS_REASON_LIST_TEXT[reason];
+  return reason ? NO_POINTS_REASON_LIST_TEXT[reason] : null;
 }
 
 /**

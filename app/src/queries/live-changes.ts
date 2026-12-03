@@ -192,9 +192,11 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
   ['resources', [keys.resources.all]],
   /* R67 Presence: an Event's setup rides on every Event read (`presence`);
      an entry moves only the lists of who came, so a code given at a full
-     Event refreshes the managers' count, not every open Calendar. */
-  ['event_presence', [keys.events.all]],
-  ['event_presence_entries', [keys.events.presenceAll]],
+     Event refreshes the managers' count, not every open Calendar. Both move
+     `form_instance_view`'s Event item (`present`, `can_answer`, the window),
+     so the Forms' reads too (#1242). */
+  ['event_presence', [keys.events.all, keys.forms.all]],
+  ['event_presence_entries', [keys.events.presenceAll, keys.forms.all]],
 ]);
 
 /**

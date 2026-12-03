@@ -232,7 +232,12 @@ describe('live change signals (#961)', () => {
         LIVE,
       ),
     );
-    expect(entries.invalidate).toHaveBeenCalledTimes(1);
+    // The Event loc's view (`present`, `can_answer`) follows both (#1242).
+    expect(entries.invalidate).toHaveBeenCalledWith(
+      { queryKey: keys.forms.all },
+      LIVE,
+    );
+    expect(entries.invalidate).toHaveBeenCalledTimes(2);
     entries.unmount();
 
     resetSupabaseMock();
@@ -249,7 +254,11 @@ describe('live change signals (#961)', () => {
         LIVE,
       ),
     );
-    expect(presence.invalidate).toHaveBeenCalledTimes(1);
+    expect(presence.invalidate).toHaveBeenCalledWith(
+      { queryKey: keys.forms.all },
+      LIVE,
+    );
+    expect(presence.invalidate).toHaveBeenCalledTimes(2);
     presence.unmount();
   });
 
