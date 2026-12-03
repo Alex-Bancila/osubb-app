@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from 'cn';
+import { panelBoxClass } from '../../../components/layout';
 import { Button } from '../../../components/ui/button';
 import { FieldError } from '../../../components/ui/field';
 import { Input, Textarea } from '../../../components/ui/input';
@@ -46,20 +47,17 @@ const TYPE_OPTIONS = QUESTION_TYPES.map((type) => {
   };
 });
 
-/** The card a Form is drawn on (Direction 1): Google Forms' sheet. */
-export function SheetCard({
-  accent = false,
-  className,
-  ...props
-}: ComponentProps<'div'> & { accent?: boolean }) {
+/**
+ * The box a Form's blocks are drawn in: the app's one panel box
+ * (`panelBoxClass`: 13 px radius, 16 px padding, 1 px border), so a Form
+ * reads as any other panel. No accent edge: red is not decoration
+ * (DESIGN.md, Colors).
+ */
+export function SheetCard({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="sheet-card"
-      className={cn(
-        'relative min-w-0 rounded-md border border-border bg-card p-4 text-card-foreground shadow-(--sh-sm) sm:p-6',
-        accent && 'border-t-8 border-t-primary',
-        className,
-      )}
+      className={cn('relative', panelBoxClass, className)}
       {...props}
     />
   );

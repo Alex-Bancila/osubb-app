@@ -390,7 +390,7 @@ function FormEditor({
         aria-label={form ? `Formularul ${form.title}` : 'Formular nou'}
         className="flex flex-col gap-3"
       >
-        <SheetCard accent className="grid gap-4">
+        <SheetCard className="grid gap-4">
           <div className="grid gap-1.5">
             <Input
               {...validation.field('title')}

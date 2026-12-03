@@ -101,7 +101,7 @@ function FormHeader({
     : 'Formular';
   const required = view.questions.some((question) => question.required);
   return (
-    <SheetCard accent className="grid gap-0 p-0 sm:p-0">
+    <SheetCard className="grid gap-0 p-0">
       <div className="grid gap-2 p-4 sm:p-6">
         <p className="m-0 text-sm font-semibold text-(--red-600)">{eyebrow}</p>
         <h1
