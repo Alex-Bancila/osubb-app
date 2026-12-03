@@ -171,6 +171,8 @@ export type Database = {
           created_by: string | null
           deadline: string | null
           event_id: number | null
+          form_id: number | null
+          form_instance_id: number | null
           form_label: string | null
           form_url: string | null
           from_event: boolean
@@ -197,6 +199,8 @@ export type Database = {
           created_by?: string | null
           deadline?: string | null
           event_id?: number | null
+          form_id?: number | null
+          form_instance_id?: number | null
           form_label?: string | null
           form_url?: string | null
           from_event?: boolean
@@ -222,6 +226,8 @@ export type Database = {
           created_by?: string | null
           deadline?: string | null
           event_id?: number | null
+          form_id?: number | null
+          form_instance_id?: number | null
           form_label?: string | null
           form_url?: string | null
           from_event?: boolean
@@ -285,6 +291,20 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcements_form_id_fkey"
+            columns: ["form_id"]
+            isOneToOne: false
+            referencedRelation: "forms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcements_form_instance_id_fkey"
+            columns: ["form_instance_id"]
+            isOneToOne: false
+            referencedRelation: "form_instances"
             referencedColumns: ["id"]
           },
           {
@@ -3532,6 +3552,8 @@ export type Database = {
           created_by: string | null
           deadline: string | null
           event_id: number | null
+          form_id: number | null
+          form_instance_id: number | null
           form_label: string | null
           form_url: string | null
           from_event: boolean
@@ -4388,6 +4410,26 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      delete_form_instance_responses: {
+        Args: { p_instance_id: number }
+        Returns: {
+          answers_stopped_at: string | null
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          form_id: number
+          group_id: number | null
+          id: number
+          label: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "form_instances"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       delete_group: {
         Args: { p_group_id: number; p_mode: string }
         Returns: Json
@@ -4512,6 +4554,25 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      form_instance_list: {
+        Args: { p_form_id?: number; p_group_id?: number }
+        Returns: {
+          answers_stopped_at: string
+          closed_at: string
+          created_at: string
+          form_id: number
+          form_title: string
+          group_id: number
+          instance_id: number
+          instance_mode: string
+          item_id: number
+          item_kind: string
+          label: string
+          response_count: number
+        }[]
+      }
+      form_instance_results: { Args: { p_instance_id: number }; Returns: Json }
+      form_instance_view: { Args: { p_instance_id: number }; Returns: Json }
       form_states: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4938,6 +4999,8 @@ export type Database = {
           created_by: string | null
           deadline: string | null
           event_id: number | null
+          form_id: number | null
+          form_instance_id: number | null
           form_label: string | null
           form_url: string | null
           from_event: boolean
@@ -5108,6 +5171,26 @@ export type Database = {
           path: number[]
         }[]
       }
+      resume_form_answers: {
+        Args: { p_instance_id: number }
+        Returns: {
+          answers_stopped_at: string | null
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          form_id: number
+          group_id: number | null
+          id: number
+          label: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "form_instances"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       return_task_to_progress: {
         Args: { p_note: string; p_task_id: number }
         Returns: {
@@ -5227,6 +5310,31 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "tasks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      send_form_response: {
+        Args: {
+          p_answers: Json
+          p_instance_id: number
+          p_via_id: number
+          p_via_kind: string
+        }
+        Returns: {
+          created_at: string
+          groups_at: number[] | null
+          id: number
+          instance_id: number
+          member_id: string
+          role_at: Database["public"]["Enums"]["member_role"]
+          sent_at: string
+          via_announcement_id: number | null
+          via_label: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "form_responses"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -5626,6 +5734,26 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "tasks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      stop_form_answers: {
+        Args: { p_instance_id: number }
+        Returns: {
+          answers_stopped_at: string | null
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          form_id: number
+          group_id: number | null
+          id: number
+          label: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "form_instances"
           isOneToOne: true
           isSetofReturn: false
         }
