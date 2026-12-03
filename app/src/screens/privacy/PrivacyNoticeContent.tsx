@@ -16,9 +16,9 @@ import type { ReactNode } from 'react';
  * app older than the server's version (a tab left open across a Release)
  * offers a reload instead — see `PrivacyGate`.
  */
-export const PRIVACY_NOTICE_VERSION = '1.5';
+export const PRIVACY_NOTICE_VERSION = '1.6';
 /** The effective date as the document writes it (dd.mm.yyyy). */
-export const PRIVACY_NOTICE_DATE = '12.11.2026';
+export const PRIVACY_NOTICE_DATE = '03.12.2026';
 export const PRIVACY_NOTICE_TITLE =
   'Politica de confidențialitate a aplicației OSUBB';
 
@@ -165,7 +165,7 @@ export function PrivacyNoticeContent() {
           Studenților din Universitatea Babeș-Bolyai (OSUBB). Este folosită doar
           de membrii organizației, pe bază de invitație, pentru a organiza
           activitatea de voluntariat: taskuri și puncte, calendarul
-          evenimentelor, anunțuri și notificări.
+          evenimentelor, anunțuri, formulare și notificări.
         </p>
         <p>
           Această politică îți spune ce date despre tine ajung în aplicație, de
@@ -218,6 +218,21 @@ export function PrivacyNoticeContent() {
             <li>
               Cererile de recunoaștere a muncii; participarea (RSVP) la
               evenimente;
+            </li>
+            <li>
+              Răspunsurile tale la formularele din aplicație, cu rolul pe care
+              îl aveai când ai răspuns; la un formular cu un singur set de
+              răspunsuri, și grupurile din care făceai parte sau pe care le
+              coordonai atunci, și resursa sau anunțul din care l-ai deschis;
+            </li>
+            <li>
+              Prezența la evenimente: momentul în care ai introdus codul de
+              prezență, dacă ai trimis formularul evenimentului, punctele
+              primite pentru prezență sau motivul pentru care nu le-ai primit
+              și, dacă ai fost scos din prezență, cine a făcut-o și când; dacă
+              introduci un cod greșit, păstrăm cel mult o oră doar evenimentul
+              și momentul încercării (nu și codul introdus), ca să limităm
+              încercările;
             </li>
             <li>Anunțurile pe care le-ai citit;</li>
             <li>Confirmarea mesajului pentru Voluntarii Activi;</li>
@@ -299,17 +314,25 @@ export function PrivacyNoticeContent() {
             cererile tale.
           </li>
           <li>
+            <Term>
+              Cei care gestionează un eveniment, un anunț sau o resursă
+            </Term>{' '}
+            văd răspunsurile date acolo la un formular cu răspunsuri separate,
+            cât timp formularul rămâne pe el; cei care gestionează un eveniment
+            văd și cine a fost prezent.
+          </li>
+          <li>
             <Term>BC, BCE și Moderatorul</Term> văd toate taskurile, evaluările
-            și punctele, participarea (RSVP) la evenimente și datele de contact
-            (email, telefon); <Term>BC și Moderatorul</Term> văd în plus
-            candidaturile și cererile din toate grupurile, istoricul rolurilor,
-            confirmările acestei politici și confirmările mesajului pentru
-            Voluntarii Activi.
+            și punctele, participarea (RSVP) și prezența la evenimente și datele
+            de contact (email, telefon); <Term>BC și Moderatorul</Term> văd în
+            plus toate răspunsurile la formulare, candidaturile și cererile din
+            toate grupurile, istoricul rolurilor, confirmările acestei politici
+            și confirmările mesajului pentru Voluntarii Activi.
           </li>
         </List>
         <p>
           Numai tu îți vezi notificările, preferințele și dispozitivele abonate
-          la notificări.
+          la notificări. Răspunsurile tale și prezența ta le vezi oricând.
         </p>
       </Section>
 
@@ -334,6 +357,13 @@ export function PrivacyNoticeContent() {
           <li>
             <Term>Notificările din aplicație:</Term> cele citite se șterg la 90
             de zile după ce le-ai primit; cele necitite rămân până le citești.
+          </li>
+          <li>
+            <Term>Răspunsurile la formulare:</Term> rămân și după ce formularul
+            nu mai este folosit (de exemplu după ștergerea anunțului pe care se
+            afla); de atunci, în afară de tine, le văd doar BC și Moderatorul,
+            care le pot șterge definitiv. Un răspuns trimis nu se mai poate
+            modifica.
           </li>
           <li>
             <Term>După încheierea calității de membru:</Term> contul devine
@@ -446,9 +476,16 @@ export function PrivacyNoticeContent() {
         <p>
           Versiunea {PRIVACY_NOTICE_VERSION} —{' '}
           <time dateTime={DATE_TIME}>{PRIVACY_NOTICE_DATE}</time>. Secțiunea „Ce
-          date prelucrăm” adaugă confirmarea mesajului pentru Voluntarii Activi,
-          iar secțiunea „Cine vede datele tale” spune că BC și Moderatorul văd
-          aceste confirmări.
+          date prelucrăm” adaugă răspunsurile la formulare și prezența la
+          evenimente; secțiunea „Cine vede datele tale” spune cine le vede, iar
+          secțiunea „Cât păstrăm datele” spune ce se întâmplă cu răspunsurile
+          după ce un formular nu mai este folosit.
+        </p>
+        <p>
+          Versiunea 1.5 — <time dateTime="2026-11-12">12.11.2026</time>.
+          Secțiunea „Ce date prelucrăm” adaugă confirmarea mesajului pentru
+          Voluntarii Activi, iar secțiunea „Cine vede datele tale” spune că BC
+          și Moderatorul văd aceste confirmări.
         </p>
         <p>
           Versiunea 1.4 — <time dateTime="2026-11-11">11.11.2026</time>.
