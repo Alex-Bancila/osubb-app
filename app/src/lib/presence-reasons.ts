@@ -19,20 +19,19 @@ export const NO_POINTS_REASONS = [
 
 export type NoPointsReason = (typeof NO_POINTS_REASONS)[number];
 
-export const NO_POINTS_REASON_TEXT: Readonly<Record<NoPointsReason, string>> =
-  {
-    // The Event's Presence has no Dificultate and Nota.
-    no_points_set: 'Evenimentul nu acordă puncte.',
-    // The Member set the points themselves (points_set_by).
-    set_by_you: 'Nu primești puncte pentru că tu ai stabilit punctajul.',
-    // BC and the Moderator receive no Presence Task.
-    bc_or_moderator: 'Membrii BC și Moderatorul nu primesc puncte de prezență.',
-    // Whoever set the points cannot give this Member a completed Task in the
-    // Event's Group (is_work_decider's rule, an archived Group, the Group's
-    // Minimum Level, a setter no longer active).
-    not_awardable:
-      'Cine a stabilit punctajul nu îți poate acorda puncte în acest grup.',
-  };
+export const NO_POINTS_REASON_TEXT: Readonly<Record<NoPointsReason, string>> = {
+  // The Event's Presence has no Dificultate and Nota.
+  no_points_set: 'Evenimentul nu acordă puncte.',
+  // The Member set the points themselves (points_set_by).
+  set_by_you: 'Nu primești puncte pentru că tu ai stabilit punctajul.',
+  // BC and the Moderator receive no Presence Task.
+  bc_or_moderator: 'Membrii BC și Moderatorul nu primesc puncte de prezență.',
+  // Whoever set the points cannot give this Member a completed Task in the
+  // Event's Group (is_work_decider's rule, an archived Group, the Group's
+  // Minimum Level, a setter no longer active).
+  not_awardable:
+    'Cine a stabilit punctajul nu îți poate acorda puncte în acest grup.',
+};
 
 /** A raw `no_points_reason` as one of the four; `null` for anything else. */
 export function noPointsReason(value: unknown): NoPointsReason | null {

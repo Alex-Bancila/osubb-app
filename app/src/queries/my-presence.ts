@@ -135,7 +135,8 @@ export function useEventPresence(eventId: number, enabled: boolean) {
   const memberId = useAuth().session?.user.id;
   return useQuery({
     queryKey: keys.presence.event(eventId, memberId),
-    queryFn: memberId && enabled ? () => fetchEventPresence(eventId) : skipToken,
+    queryFn:
+      memberId && enabled ? () => fetchEventPresence(eventId) : skipToken,
   });
 }
 

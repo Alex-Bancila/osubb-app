@@ -92,7 +92,10 @@ function show(event: EventPresentation = EVENT) {
   return render(
     <MemoryRouter initialEntries={['/calendar']}>
       <Routes>
-        <Route path="/calendar" element={<EventPresenceMember event={event} />} />
+        <Route
+          path="/calendar"
+          element={<EventPresenceMember event={event} />}
+        />
         <Route path="/formular/:instanceId" element={<Where />} />
       </Routes>
     </MemoryRouter>,
@@ -172,11 +175,20 @@ describe('typing the code on the Event (R67 §D page 8, #1242)', () => {
     ['records no Presence', () => (state.presence = null), EVENT],
     [
       'has stopped Presence',
-      () => (state.presence = { ...PRESENCE, stoppedAt: '2026-12-03T16:20:00Z' }),
+      () =>
+        (state.presence = { ...PRESENCE, stoppedAt: '2026-12-03T16:20:00Z' }),
       EVENT,
     ],
-    ['is cancelled', () => {}, { ...EVENT, cancelledAt: '2026-12-02T10:00:00Z' }],
-    ['awaits approval', () => {}, { ...EVENT, approvalStatus: 'pending' as const }],
+    [
+      'is cancelled',
+      () => {},
+      { ...EVENT, cancelledAt: '2026-12-02T10:00:00Z' },
+    ],
+    [
+      'awaits approval',
+      () => {},
+      { ...EVENT, approvalStatus: 'pending' as const },
+    ],
   ])('offers nothing on an Event that %s', (_case, arrange, event) => {
     arrange();
     show(event);

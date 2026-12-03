@@ -86,9 +86,7 @@ describe('safe authentication destinations', () => {
 
 describe('the Presence Code through sign-in (R67, #1242)', () => {
   it('lets the QR’s address survive sign-in without its stale number', () => {
-    expect(safeAuthDestination('/prezenta/12?cod=123456')).toBe(
-      '/prezenta/12',
-    );
+    expect(safeAuthDestination('/prezenta/12?cod=123456')).toBe('/prezenta/12');
     expect(loginDestination('/prezenta/12?cod=123456')).toBe(
       `/login?${new URLSearchParams({ next: '/prezenta/12' })}`,
     );

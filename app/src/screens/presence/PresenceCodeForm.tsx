@@ -4,7 +4,11 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useGivePresenceCode } from '../../queries/my-presence';
 import { presenceFormPath } from './presence-paths';
-import { CODE_SHAPE, CODE_SHAPE_MESSAGE, presenceFailure } from './presence-text';
+import {
+  CODE_SHAPE,
+  CODE_SHAPE_MESSAGE,
+  presenceFailure,
+} from './presence-text';
 
 /**
  * Typing the six digits shown under the QR (R67 decision 16, #1242): on the

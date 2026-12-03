@@ -53,7 +53,10 @@ export function presenceCodeOpen(
   event: { startsAt: string; endsAt: string | null },
   now: number,
 ): boolean {
-  const { opensAt, closesAt } = presenceCodeWindow(event.startsAt, event.endsAt);
+  const { opensAt, closesAt } = presenceCodeWindow(
+    event.startsAt,
+    event.endsAt,
+  );
   return now >= opensAt.getTime() && now <= closesAt.getTime() + GRACE;
 }
 
@@ -76,7 +79,10 @@ export type PresenceState =
   /** Present, the Form never sent, its window closed. */
   | 'closed';
 
-export function presenceState(entry: MyPresenceEntry, now: number): PresenceState {
+export function presenceState(
+  entry: MyPresenceEntry,
+  now: number,
+): PresenceState {
   if (entry.removedAt) return 'removed';
   if (entry.formSentAt) return 'done';
   return entry.formOpenUntil && now <= new Date(entry.formOpenUntil).getTime()

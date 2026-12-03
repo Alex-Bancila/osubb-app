@@ -24,9 +24,7 @@ function PresenceResult({ entry }: { entry: MyPresenceEntry }) {
       );
     return (
       <p className="m-0 text-muted-foreground">
-        {points.isError
-          ? 'Punctele nu s-au încărcat.'
-          : 'Se încarcă punctele…'}
+        {points.isError ? 'Punctele nu s-au încărcat.' : 'Se încarcă punctele…'}
       </p>
     );
   }
@@ -65,7 +63,11 @@ export function PresenceStatus({
 
   if (state === 'removed')
     return (
-      <div data-slot="presence-status" data-state={state} className="grid gap-1">
+      <div
+        data-slot="presence-status"
+        data-state={state}
+        className="grid gap-1"
+      >
         <p className="m-0 flex items-start gap-2 font-semibold">
           <CircleSlash
             aria-hidden="true"
@@ -115,7 +117,10 @@ export function PresenceStatus({
           {!onFormPage && form && (
             <Link
               to={form}
-              className={cn(buttonVariants({ size: 'sm' }), 'self-start no-underline')}
+              className={cn(
+                buttonVariants({ size: 'sm' }),
+                'self-start no-underline',
+              )}
             >
               Completează formularul
             </Link>
