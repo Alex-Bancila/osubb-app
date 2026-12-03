@@ -1,9 +1,11 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
+import { ErrorState } from '../../components/states';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { useMyPresenceEntry } from '../../queries/my-presence';
+import { presenceClockNeeded } from './presence-model';
 import { presencePath } from './presence-paths';
 import { PresenceStatus } from './PresenceStatus';
+import { usePresenceClock } from './use-presence-clock';
 
 /**
  * Presence above an Event's Form on the answer page (#1235's page, #1242):
@@ -14,7 +16,19 @@ import { PresenceStatus } from './PresenceStatus';
  */
 export function PresenceOnForm({ eventId }: { eventId: number }) {
   const entry = useMyPresenceEntry(eventId);
-  const [now] = useState(() => Date.now());
+  // The Form owed turns closed at midnight on a page left open.
+  const now = usePresenceClock((at) =>
+    presenceClockNeeded(null, entry.data, at),
+  );
+  if (entry.isError && entry.data === undefined)
+    return (
+      <ErrorState
+        error={entry.error}
+        text="Nu am putut încărca prezența ta la eveniment."
+        onRetry={() => void entry.refetch()}
+        retrying={entry.isFetching}
+      />
+    );
   if (entry.data === undefined) return null;
   if (entry.data === null)
     return (

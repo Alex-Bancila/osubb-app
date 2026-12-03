@@ -1,30 +1,13 @@
-import { useEffect, useId, useState } from 'react';
+import { useId } from 'react';
 import type { EventPresentation } from '../../queries/events';
 import {
   useEventPresence,
   useMyPresenceEntry,
 } from '../../queries/my-presence';
 import { PresenceCodeForm } from './PresenceCodeForm';
-import { presenceCodeOpen, presenceState } from './presence-model';
+import { presenceClockNeeded, presenceCodeOpen } from './presence-model';
 import { PresenceStatus } from './PresenceStatus';
-
-const DAY = 24 * 60 * 60 * 1000;
-const TICK = 30 * 1000;
-
-/**
- * The wall clock, kept only while it can change what the block shows: near
- * the Event (its code's window, the Form's) or while the Form is owed.
- */
-function useClock(watch: (now: number) => boolean): number {
-  const [now, setNow] = useState(() => Date.now());
-  const active = watch(now);
-  useEffect(() => {
-    if (!active) return;
-    const timer = window.setInterval(() => setNow(Date.now()), TICK);
-    return () => window.clearInterval(timer);
-  }, [active]);
-  return now;
-}
+import { usePresenceClock } from './use-presence-clock';
 
 /**
  * Presence on the Event's card, for the Member (R67 §D page 8, #1242):
@@ -38,12 +21,7 @@ export function EventPresenceMember({ event }: { event: EventPresentation }) {
   const headingId = useId();
   const entry = useMyPresenceEntry(event.id);
   const own = entry.data;
-  const start = new Date(event.startsAt).getTime();
-  const now = useClock(
-    (at) =>
-      Math.abs(at - start) < 3 * DAY ||
-      (own != null && presenceState(own, at) === 'owed'),
-  );
+  const now = usePresenceClock((at) => presenceClockNeeded(event, own, at));
   // An Event that is published and not cancelled takes a code only inside
   // its window (decision 17); the server says so again if the page is wrong.
   const takesCode =

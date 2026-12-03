@@ -11,8 +11,10 @@ import {
 } from '../../queries/my-presence';
 import { ITEM_PAGE, routeId } from '../forms/form-paths';
 import { PresenceCodeForm } from './PresenceCodeForm';
+import { presenceClockNeeded } from './presence-model';
 import { presenceFormPath } from './presence-paths';
 import { PresenceStatus } from './PresenceStatus';
+import { usePresenceClock } from './use-presence-clock';
 import {
   PRESENCE_CODE_SHAPE,
   PRESENCE_CODE_SHAPE_MESSAGE,
@@ -84,7 +86,10 @@ export default function PresenceScreen() {
   const { giving, failure } = useCodeFromAddress(eventId);
   const event = useEvent(eventId);
   const entry = useMyPresenceEntry(eventId);
-  const [now] = useState(() => Date.now());
+  // The Form owed turns closed at midnight on a page left open.
+  const now = usePresenceClock((at) =>
+    presenceClockNeeded(null, entry.data, at),
+  );
   const back = (
     <BackLink
       to={eventId === null ? '/calendar' : ITEM_PAGE.event.to(eventId)}
@@ -121,6 +126,20 @@ export default function PresenceScreen() {
           text="Nu am putut încărca evenimentul."
           onRetry={() => void event.refetch()}
           retrying={event.isFetching}
+        />
+      </Page>
+    );
+
+  if (entry.isError && entry.data === undefined)
+    return (
+      <Page width="reading">
+        {back}
+        <PageHeader eyebrow="Calendar" title="Prezență" />
+        <ErrorState
+          error={entry.error}
+          text="Nu am putut încărca prezența ta la eveniment."
+          onRetry={() => void entry.refetch()}
+          retrying={entry.isFetching}
         />
       </Page>
     );

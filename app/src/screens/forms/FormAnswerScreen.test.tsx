@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
   pending: false,
   // #1242: the Member's own Presence at the Event a loc sits on.
   presence: null as MyPresenceEntry | null,
+  presenceFailed: false,
+  refetchPresence: vi.fn(),
   points: undefined as number | undefined,
 }));
 
@@ -35,7 +37,16 @@ vi.mock('../../queries/form-answers', async (importOriginal) => ({
   useSendFormResponse: () => ({ mutate: state.send, isPending: state.pending }),
 }));
 vi.mock('../../queries/my-presence', () => ({
-  useMyPresenceEntry: () => ({ data: state.presence }),
+  useMyPresenceEntry: () =>
+    state.presenceFailed
+      ? {
+          data: undefined,
+          isError: true,
+          error: new Error('read'),
+          isFetching: false,
+          refetch: state.refetchPresence,
+        }
+      : { data: state.presence },
   usePresencePoints: (taskId: number | null) => ({
     data: taskId === null ? undefined : state.points,
     isError: false,
@@ -165,6 +176,7 @@ beforeEach(() => {
   state.send.mockReset();
   state.pending = false;
   state.presence = null;
+  state.presenceFailed = false;
   state.points = undefined;
 });
 
@@ -744,5 +756,32 @@ describe('an Event’s Form, after the code (R67 §D page 8, #1242)', () => {
       document.querySelector('[data-slot="form-closed"]'),
     ).toHaveTextContent('Răspunsurile sunt oprite deocamdată');
     expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
+  });
+});
+
+describe('the Member’s own Presence fails to load on the answer page', () => {
+  it('says so and reads it again on demand', async () => {
+    const user = userEvent.setup();
+    state.view = view({
+      items: [
+        {
+          kind: 'event',
+          id: 12,
+          title: 'Training IT',
+          groupId: 5,
+          approvalStatus: 'approved',
+          formOpenUntil: '2099-12-04T22:00:00Z',
+          present: true,
+        },
+      ],
+    });
+    state.presenceFailed = true;
+    show('/formular/31?eveniment=12');
+    const failed = document.querySelector('[data-slot="error-state"]');
+    expect(failed).toHaveTextContent(
+      'Nu am putut încărca prezența ta la eveniment.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Încearcă din nou' }));
+    expect(state.refetchPresence).toHaveBeenCalled();
   });
 });

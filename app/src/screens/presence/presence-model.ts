@@ -79,6 +79,28 @@ export type PresenceState =
   /** Present, the Form never sent, its window closed. */
   | 'closed';
 
+const DAY = 24 * HOUR;
+
+/**
+ * Whether the wall clock can change what a Presence block shows, so a page
+ * left open keeps it true: from a day before an Event's code window opens
+ * until a day after it closes, however long the Event lasts, and while the
+ * Form is owed (its last day ends).
+ */
+export function presenceClockNeeded(
+  event: { startsAt: string; endsAt: string | null } | null,
+  entry: MyPresenceEntry | null | undefined,
+  now: number,
+): boolean {
+  if (entry && presenceState(entry, now) === 'owed') return true;
+  if (!event) return false;
+  const { opensAt, closesAt } = presenceCodeWindow(
+    event.startsAt,
+    event.endsAt,
+  );
+  return now >= opensAt.getTime() - DAY && now <= closesAt.getTime() + DAY;
+}
+
 export function presenceState(
   entry: MyPresenceEntry,
   now: number,

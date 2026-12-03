@@ -12,6 +12,8 @@ import { Where } from '../../test/where';
 const state = vi.hoisted(() => ({
   event: undefined as EventPresentation | null | undefined,
   entries: [] as MyPresenceEntry[],
+  entriesFailed: false,
+  refetchEntries: vi.fn(),
 }));
 
 vi.mock('../../lib/supabase', async () => {
@@ -35,9 +37,19 @@ vi.mock('../../queries/events', () => ({
 // through the real command wrapper over a mocked `rpc`.
 vi.mock('../../queries/my-presence', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../queries/my-presence')>()),
-  useMyPresenceEntry: (eventId: number | null) => ({
-    data: state.entries.find((entry) => entry.eventId === eventId) ?? null,
-  }),
+  useMyPresenceEntry: (eventId: number | null) =>
+    state.entriesFailed
+      ? {
+          data: undefined,
+          isError: true,
+          error: new Error('read'),
+          isFetching: false,
+          refetch: state.refetchEntries,
+        }
+      : {
+          data:
+            state.entries.find((entry) => entry.eventId === eventId) ?? null,
+        },
   usePresencePoints: () => ({ data: 12, isError: false }),
 }));
 
@@ -124,6 +136,7 @@ beforeEach(() => {
   resetSupabaseMock();
   state.event = EVENT;
   state.entries = [];
+  state.entriesFailed = false;
 });
 
 describe('the QR’s address, signed in (R67 §C, #1242)', () => {
@@ -297,5 +310,18 @@ describe('refusals, in the app’s words', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Nu am putut trimite codul. Reîncearcă.',
     );
+  });
+});
+
+describe('the Member’s own Presence fails to load', () => {
+  it('says so, with a retry, instead of loading for ever', async () => {
+    const user = userEvent.setup();
+    state.entriesFailed = true;
+    show('/prezenta/12');
+    expect(
+      await screen.findByText('Nu am putut încărca prezența ta la eveniment.'),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Încearcă din nou' }));
+    expect(state.refetchEntries).toHaveBeenCalled();
   });
 });

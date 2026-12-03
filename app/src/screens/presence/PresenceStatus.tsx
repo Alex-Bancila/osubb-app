@@ -62,6 +62,15 @@ export function PresenceStatus({
           id: entry.eventId,
         })
       : null;
+  // The Response stays the Member's to reread, taken off the list or not.
+  const reread = !onFormPage && entry.formSentAt && form && (
+    <Link
+      to={form}
+      className="self-start font-medium text-foreground underline underline-offset-4"
+    >
+      Recitește răspunsul
+    </Link>
+  );
 
   if (state === 'removed')
     return (
@@ -80,6 +89,7 @@ export function PresenceStatus({
         <p className="m-0 text-sm text-muted-foreground">
           Nu primești puncte pentru prezența la el.
         </p>
+        {reread}
       </div>
     );
 
@@ -96,14 +106,7 @@ export function PresenceStatus({
       {state === 'done' && (
         <>
           <PresenceResult entry={entry} />
-          {!onFormPage && form && (
-            <Link
-              to={form}
-              className="self-start font-medium text-foreground underline underline-offset-4"
-            >
-              Recitește răspunsul
-            </Link>
-          )}
+          {reread}
         </>
       )}
       {state === 'owed' && entry.formOpenUntil && (

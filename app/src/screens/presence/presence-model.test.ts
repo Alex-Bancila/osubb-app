@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MyPresenceEntry } from '../../queries/my-presence';
 import {
   formClosingDay,
+  presenceClockNeeded,
   presenceCodeOpen,
   presenceCodeWindow,
   presenceEnd,
@@ -90,5 +91,50 @@ describe('where the Member stands', () => {
         at('2026-12-04T10:00:00Z'),
       ),
     ).toBe('removed');
+  });
+});
+
+describe('presenceClockNeeded: when a page left open must keep time', () => {
+  // A five-day Event: 1 December 10:00 to 6 December 10:00, Romania's time.
+  const LONG = {
+    startsAt: '2026-12-01T08:00:00Z',
+    endsAt: '2026-12-06T08:00:00Z',
+  };
+  const owed: MyPresenceEntry = {
+    eventId: 12,
+    codeGivenAt: '2026-12-01T08:10:00Z',
+    formSentAt: null,
+    taskId: null,
+    noPointsReason: null,
+    removedAt: null,
+    formInstanceId: 31,
+    formOpenUntil: '2026-12-07T22:00:00Z',
+  };
+
+  it('through the whole code window of an Event that lasts days', () => {
+    expect(presenceClockNeeded(LONG, null, at('2026-12-05T12:00:00Z'))).toBe(
+      true,
+    );
+    expect(presenceClockNeeded(LONG, null, at('2026-11-30T08:00:00Z'))).toBe(
+      true,
+    );
+  });
+
+  it('not long before or after it', () => {
+    expect(presenceClockNeeded(LONG, null, at('2026-11-25T08:00:00Z'))).toBe(
+      false,
+    );
+    expect(presenceClockNeeded(LONG, null, at('2026-12-09T08:00:00Z'))).toBe(
+      false,
+    );
+  });
+
+  it('while the Form is owed, so its last day ends on screen', () => {
+    expect(presenceClockNeeded(null, owed, at('2026-12-07T21:00:00Z'))).toBe(
+      true,
+    );
+    expect(presenceClockNeeded(null, owed, at('2026-12-07T22:00:01Z'))).toBe(
+      false,
+    );
   });
 });

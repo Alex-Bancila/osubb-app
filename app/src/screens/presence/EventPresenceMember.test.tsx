@@ -271,5 +271,9 @@ describe('the Member’s own Presence on the Event', () => {
     expect(
       within(block()).queryByText('Prezența ta este înregistrată.'),
     ).toBeNull();
+    // The Response sent stays theirs to reread.
+    expect(
+      within(block()).getByRole('link', { name: 'Recitește răspunsul' }),
+    ).toHaveAttribute('href', '/formular/31?eveniment=12');
   });
 });

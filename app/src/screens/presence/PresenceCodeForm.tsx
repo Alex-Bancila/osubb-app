@@ -87,6 +87,8 @@ export function PresenceCodeForm({
           autoComplete="one-time-code"
           pattern="[0-9]*"
           maxLength={6}
+          // Checked here, not by the browser (`noValidate`): said to readers.
+          required
           // Only on the QR's page, which exists to take this number.
           autoFocus={autoFocus}
           value={code}
