@@ -666,7 +666,7 @@ describe('an Event’s Form, after the code (R67 §D page 8, #1242)', () => {
     expect(
       document.querySelector('[data-slot="presence-status"]'),
     ).toHaveTextContent(
-      'Trimite formularul până la sfârșitul zilei de vineri, 4 decembrie 2099.',
+      'Trimite formularul până la vin., 4 dec. 2099 · 23:59.',
     );
     expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
       'href',
@@ -738,7 +738,7 @@ describe('an Event’s Form, after the code (R67 §D page 8, #1242)', () => {
     expect(
       document.querySelector('[data-slot="presence-status"]'),
     ).toHaveTextContent(
-      'Formularul s-a închis la sfârșitul zilei de vineri, 4 decembrie 2020, fără răspunsul tău.',
+      'Formularul s-a închis la vin., 4 dec. 2020 · 23:59, fără răspunsul tău.',
     );
     expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
   });

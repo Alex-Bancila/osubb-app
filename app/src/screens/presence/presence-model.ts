@@ -2,7 +2,7 @@ import { fromZonedTime } from 'date-fns-tz';
 import {
   BUCHAREST_TIME_ZONE,
   bucharestDayKey,
-  formatBucharestDay,
+  formatBucharestShort,
 } from '../../lib/calendar-time';
 import type { MyPresenceEntry } from '../../queries/my-presence';
 
@@ -61,11 +61,19 @@ export function presenceCodeOpen(
 }
 
 /**
- * The last day the Form is sent on: `form_open_until` is the midnight that
- * ends it, so the day is the one before that instant.
+ * The Form's last minute: `form_open_until` is the midnight that ends its
+ * last day, so the minute before it (`vin., 4 dec. · 23:59`), short as a card
+ * says it (DESIGN.md rule 7), the year only when not this one. The managers'
+ * list says it the same way (`formLastMinute`).
  */
-export function formClosingDay(formOpenUntil: string): string {
-  return formatBucharestDay(new Date(new Date(formOpenUntil).getTime() - 1));
+export function formClosingDay(
+  formOpenUntil: string,
+  now: Date | number = new Date(),
+): string {
+  return formatBucharestShort(
+    new Date(Date.parse(formOpenUntil) - 60_000),
+    new Date(now),
+  );
 }
 
 /** Where the Member stands at one Event. */

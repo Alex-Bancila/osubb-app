@@ -561,6 +561,7 @@ function KindField({
   onChange: (mode: InstanceMode) => void;
 }) {
   const legendId = useId();
+  const hintId = useId();
   if (!isNew && draft.instanceMode !== '')
     return (
       <div className="grid gap-2">
@@ -581,29 +582,19 @@ function KindField({
     );
   return (
     <div {...slot} className="grid gap-2">
-      <div className="flex items-center gap-1">
-        <p id={legendId} className="m-0 text-sm font-semibold">
-          Unde ajung răspunsurile{' '}
-          <span className="font-normal text-muted-foreground">
-            · se alege acum, o singură dată
-          </span>
-        </p>
-        <InfoHint label="Despre unde ajung răspunsurile">
-          <span className="grid gap-2">
-            {INSTANCE_MODES.map((mode) => (
-              <span key={mode}>
-                <span className="font-semibold">
-                  {INSTANCE_MODE_LABEL[mode]}.
-                </span>{' '}
-                {INSTANCE_MODE_HINT[mode]}
-              </span>
-            ))}
-          </span>
-        </InfoHint>
-      </div>
+      <p id={legendId} className="m-0 text-sm font-semibold">
+        Unde ajung răspunsurile{' '}
+        <span className="font-normal text-muted-foreground">
+          · se alege acum, o singură dată
+        </span>
+      </p>
       <SegmentedRadio<InstanceMode | ''>
         aria-labelledby={legendId}
-        aria-describedby={error.children ? error.id : undefined}
+        aria-describedby={
+          [draft.instanceMode !== '' && hintId, error.children && error.id]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         value={draft.instanceMode}
         onValueChange={(value) => onChange(value as InstanceMode)}
         options={INSTANCE_MODES.map((mode) => ({
@@ -611,6 +602,13 @@ function KindField({
           label: INSTANCE_MODE_LABEL[mode],
         }))}
       />
+      {/* Chosen once and for good: what the choice means stays on the page
+          (DESIGN.md rule 6), for the one picked. */}
+      {draft.instanceMode !== '' && (
+        <p id={hintId} className="m-0 text-sm text-muted-foreground">
+          {INSTANCE_MODE_HINT[draft.instanceMode]}
+        </p>
+      )}
       <FieldError {...error} />
     </div>
   );

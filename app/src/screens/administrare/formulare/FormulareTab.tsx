@@ -135,12 +135,8 @@ function FormCard({
       <div className="flex min-w-0 items-start gap-3">
         <span
           aria-hidden="true"
-          className={cn(
-            'grid size-10 shrink-0 place-items-center rounded-md',
-            archived
-              ? 'bg-muted text-muted-foreground'
-              : 'bg-primary/10 text-primary',
-          )}
+          // The same muted tile as a Resource's row: red is not decoration.
+          className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"
         >
           <ClipboardList className="size-5" />
         </span>

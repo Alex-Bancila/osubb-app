@@ -251,7 +251,7 @@ describe('the Member’s own Presence on the Event', () => {
     const status = within(block());
     expect(status.getByText('Prezența ta este înregistrată.')).toBeVisible();
     expect(block()).toHaveTextContent(
-      'Completează formularul până la sfârșitul zilei de vineri, 4 decembrie 2026.',
+      'Completează formularul până la vin., 4 dec. · 23:59.',
     );
     expect(
       status.getByRole('link', { name: 'Completează formularul' }),
@@ -264,7 +264,7 @@ describe('the Member’s own Presence on the Event', () => {
     at('2026-12-04T22:00:01Z');
     show();
     expect(block()).toHaveTextContent(
-      'Formularul s-a închis la sfârșitul zilei de vineri, 4 decembrie 2026, fără răspunsul tău.',
+      'Formularul s-a închis la vin., 4 dec. · 23:59, fără răspunsul tău.',
     );
     expect(
       within(block()).queryByRole('link', { name: 'Completează formularul' }),
