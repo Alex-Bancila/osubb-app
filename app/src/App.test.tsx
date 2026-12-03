@@ -126,6 +126,12 @@ vi.mock('./screens/administrare/formulare/FormulareTab', () => ({
 vi.mock('./screens/administrare/formulare/FormEditorScreen', () => ({
   default: () => <h1>Form editor screen</h1>,
 }));
+vi.mock('./screens/forms/FormAnswerScreen', () => ({
+  default: () => <h1>Form answer screen</h1>,
+}));
+vi.mock('./screens/forms/FormResponsesScreen', () => ({
+  default: () => <h1>Form responses screen</h1>,
+}));
 vi.mock('./screens/dashboard/DashboardScreen', () => ({
   default: () => <h1>Dashboard</h1>,
 }));
@@ -441,6 +447,23 @@ describe('route guards', () => {
       expect(window.location.pathname).not.toBe('/administrare/formulare'),
     );
     expect(screen.queryByRole('heading', { name: 'Formulare tab' })).toBeNull();
+  });
+
+  it('opens the answer page and Răspunsuri on no capability: the server decides who reads a loc (R67, #1235)', async () => {
+    auth.useAuth.mockReturnValue(ordinaryMember);
+    grant();
+    for (const [path, page] of [
+      ['/formular/31', 'Form answer screen'],
+      ['/administrare/formulare/raspunsuri', 'Form responses screen'],
+      // The static segment wins over the editor's `:formId`.
+      ['/administrare/formulare/raspunsuri/31', 'Form responses screen'],
+    ] as const) {
+      window.history.pushState({}, '', path);
+      const view = render(<App />);
+      expect(await screen.findByRole('heading', { name: page })).toBeVisible();
+      expect(window.location.pathname).toBe(path);
+      view.unmount();
+    }
   });
 
   describe('Atribuții BC and OSUBB Deals (R44)', () => {

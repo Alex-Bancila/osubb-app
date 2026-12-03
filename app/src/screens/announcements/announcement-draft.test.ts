@@ -41,7 +41,12 @@ describe('draftFromAnnouncement (#930)', () => {
         { label: 'Formular', url: 'https://forms.gle/x' },
         { label: 'Program', url: 'https://osubb.ro/program' },
       ],
+      formId: null,
     });
+  });
+
+  it('carries the Form the Announcement holds (R67, #1235)', () => {
+    expect(draftFromAnnouncement(stored, 7).formId).toBe(7);
   });
 });
 
@@ -115,5 +120,24 @@ describe('announcementChanges (#930)', () => {
       links: [first, second, { label: '', url: '' }],
     };
     expect(announcementChanges(initial, blank, parsed(blank))).toEqual({});
+  });
+
+  it('sends the Form only when it changed: placed, swapped or taken off (R67)', () => {
+    const withForm = draftFromAnnouncement(stored, 7);
+    expect(announcementChanges(withForm, withForm, parsed(withForm))).toEqual(
+      {},
+    );
+    const swapped = { ...withForm, formId: 9 };
+    expect(announcementChanges(withForm, swapped, parsed(swapped))).toEqual({
+      form_id: 9,
+    });
+    const off = { ...withForm, formId: null };
+    expect(announcementChanges(withForm, off, parsed(off))).toEqual({
+      form_id: null,
+    });
+    const placed = { ...initial, formId: 4 };
+    expect(announcementChanges(initial, placed, parsed(placed))).toEqual({
+      form_id: 4,
+    });
   });
 });

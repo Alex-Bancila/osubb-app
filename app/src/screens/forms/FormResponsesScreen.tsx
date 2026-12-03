@@ -1,0 +1,538 @@
+import { useId, useState } from 'react';
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
+import { BarChart3, FileText, Trash2, User } from 'lucide-react';
+import {
+  BackLink,
+  Page,
+  PageHeader,
+  SegmentedToggle,
+  type SegmentedOption,
+} from '../../components/layout';
+import {
+  DeleteForGoodDialog,
+  type DeleteDialogControls,
+} from '../../components/delete-for-good/DeleteForGoodDialog';
+import { NO_UNDO } from '../../components/delete-for-good/delete-text';
+import { Empty, ErrorState, Loading } from '../../components/states';
+import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
+import { Button } from '../../components/ui/button';
+import { DialogDescription, DialogFooter } from '../../components/ui/dialog';
+import { Select } from '../../components/ui/select';
+import { useCapability } from '../../lib/capabilities';
+import { describeFailure } from '../../lib/command-reasons';
+import {
+  useDeleteFormInstanceResponses,
+  useFormInstanceResults,
+  useFormInstances,
+  useFormInstanceView,
+  type FormInstanceResults,
+  type FormInstanceSummary,
+  type FormInstanceView,
+} from '../../queries/form-answers';
+import { SheetCard } from '../administrare/formulare/QuestionCard';
+import { FORMULARE_PATH } from '../administrare/formulare/form-text';
+import { ITEM_PAGE, responsesPath, routeId } from './form-paths';
+import { answersLabel } from './forms-text';
+import { QuestionResultCard } from './QuestionResults';
+import { ResponsesByPerson } from './ResponsesByPerson';
+import { Stepper } from './Stepper';
+
+type View = 'rezumat' | 'intrebare' | 'persoana';
+
+const VIEWS: readonly SegmentedOption<View>[] = [
+  { value: 'rezumat', label: 'Rezumat', icon: BarChart3 },
+  { value: 'intrebare', label: 'Întrebare', icon: FileText },
+  { value: 'persoana', label: 'Persoană', icon: User },
+];
+
+function readView(value: string | null): View {
+  return value === 'intrebare' || value === 'persoana' ? value : 'rezumat';
+}
+
+/** A loc's name in the picker: its item's, or the Form's for a single set. */
+function locName(loc: Pick<FormInstanceSummary, 'label' | 'formTitle'>) {
+  return loc.label ?? loc.formTitle;
+}
+
+/** What the picker says after a loc's name. */
+function locMeta(loc: FormInstanceSummary): string {
+  return [
+    loc.instanceMode === 'single' ? 'Un singur set' : loc.formTitle,
+    loc.closedAt ? 'Închis' : loc.answersStoppedAt ? 'Oprit' : null,
+    answersLabel(loc.responseCount),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function LocOption({ loc }: { loc: FormInstanceSummary }) {
+  return (
+    // Stacked in the list; one line in the closed picker, where the name
+    // wins the room and a phone leaves the rest to the heading above.
+    <span className="grid min-w-0 gap-0.5 in-data-[slot=select]:flex in-data-[slot=select]:items-baseline in-data-[slot=select]:gap-2">
+      <span className="[overflow-wrap:anywhere] in-data-[slot=select]:max-w-full in-data-[slot=select]:shrink-0 in-data-[slot=select]:truncate">
+        {locName(loc)}
+      </span>
+      <span className="text-xs text-muted-foreground in-data-[slot=select]:min-w-0 in-data-[slot=select]:truncate in-data-[slot=select]:max-sm:hidden">
+        {locMeta(loc)}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The loc being read and the picker among every loc the viewer reads
+ * (decision 4): this loc's count only, never a figure across locuri.
+ */
+function LocPicker({
+  view,
+  locs,
+  onPick,
+}: {
+  view: FormInstanceView;
+  locs: readonly FormInstanceSummary[];
+  onPick: (instanceId: number) => void;
+}) {
+  const pickerId = useId();
+  const listed = locs.some((loc) => loc.instanceId === view.instance.id);
+  const options = locs.map((loc) => ({
+    value: String(loc.instanceId),
+    label: <LocOption loc={loc} />,
+  }));
+  if (!listed)
+    options.unshift({
+      value: String(view.instance.id),
+      label: (
+        <span className="truncate">
+          {view.instance.label ?? view.form.title}
+        </span>
+      ),
+    });
+  const single = view.form.instanceMode === 'single';
+  return (
+    <SheetCard className="grid gap-3">
+      <h2 className="m-0 text-xl font-extrabold">
+        {answersLabel(view.responseCount ?? 0)}
+      </h2>
+      {single && (
+        <p className="m-0 text-sm text-muted-foreground">
+          Un singur set de răspunsuri: vin din toate locurile unde e pus
+          formularul. Le citesc doar BC și Moderatorul.
+        </p>
+      )}
+      <div className="grid gap-1.5">
+        <label htmlFor={pickerId} className="text-sm font-semibold">
+          Răspunsurile de la
+        </label>
+        <Select
+          id={pickerId}
+          value={String(view.instance.id)}
+          onValueChange={(value) => onPick(Number(value))}
+          options={options}
+        />
+      </div>
+    </SheetCard>
+  );
+}
+
+/** A single set's answers per item and per Group, above the answers. */
+function SingleSetCounts({ results }: { results: FormInstanceResults }) {
+  const items = results.items ?? [];
+  const groups = results.groups ?? [];
+  if (items.length === 0 && groups.length === 0) return null;
+  return (
+    <SheetCard data-slot="single-set-counts" className="grid gap-4">
+      {items.length > 0 && (
+        <section className="grid gap-2">
+          <h2 className="m-0 text-base font-semibold">Pe locuri</h2>
+          <ul className="m-0 grid list-none gap-1 p-0 text-sm">
+            {items.map((item, index) => (
+              <li
+                key={`${item.via?.kind ?? 'gone'}-${item.via?.id ?? index}`}
+                className="flex justify-between gap-3"
+              >
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {item.via ? `${ITEM_PAGE[item.via.kind].noun}: ` : ''}
+                  {item.label}
+                </span>
+                <span className="shrink-0 tabular-nums">{item.count}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {groups.length > 0 && (
+        <section className="grid gap-2">
+          <h2 className="m-0 text-base font-semibold">Pe grupuri</h2>
+          <ul className="m-0 grid list-none gap-1 p-0 text-sm">
+            {groups.map((group) => (
+              <li key={group.groupId} className="flex justify-between gap-3">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {group.name}
+                </span>
+                <span className="shrink-0 tabular-nums">{group.count}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 text-xs text-muted-foreground">
+            Un membru din mai multe grupuri e numărat în fiecare.
+          </p>
+        </section>
+      )}
+    </SheetCard>
+  );
+}
+
+function DeleteResponsesBody({
+  view,
+  controls,
+  onDeleted,
+}: {
+  view: FormInstanceView;
+  controls: DeleteDialogControls;
+  onDeleted: () => void;
+}) {
+  const remove = useDeleteFormInstanceResponses();
+  const [error, setError] = useState<string | null>(null);
+  const count = view.responseCount ?? 0;
+  async function deleteResponses() {
+    setError(null);
+    controls.setBusy(true);
+    try {
+      await remove.mutateAsync(view.instance.id);
+      controls.close(true);
+      onDeleted();
+    } catch (failure) {
+      controls.setBusy(false);
+      setError(
+        describeFailure(failure, 'Nu am putut șterge răspunsurile. Reîncearcă.')
+          .message,
+      );
+    }
+  }
+  return (
+    <>
+      <DialogDescription>
+        Se șterg {count === 1 ? 'răspunsul' : `cele ${answersLabel(count)}`} de
+        la „{view.instance.label ?? view.form.title}”, cu locul. Formularul
+        rămâne. {NO_UNDO}
+      </DialogDescription>
+      {error && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <DialogFooter>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={remove.isPending}
+          onClick={() => controls.close()}
+        >
+          Păstrează
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={remove.isPending}
+          onClick={() => void deleteResponses()}
+        >
+          {remove.isPending ? 'Se șterge…' : 'Șterge definitiv'}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+/**
+ * A closed loc: nobody answers there any more, its Responses stay for BC and
+ * the Moderator, who may delete them for good after a confirmation
+ * (decision 11).
+ */
+function ClosedLoc({
+  view,
+  onDeleted,
+}: {
+  view: FormInstanceView;
+  onDeleted: () => void;
+}) {
+  const mayDelete = useCapability('manageRoles').data === true;
+  const count = view.responseCount ?? 0;
+  return (
+    <Alert variant="destructive" data-slot="loc-closed" className="gap-2 p-4">
+      <Trash2 aria-hidden="true" />
+      <AlertTitle>
+        Închis: formularul a fost scos de pe loc sau locul a fost șters
+      </AlertTitle>
+      <AlertDescription>
+        Nimeni nu mai răspunde aici.{' '}
+        {count > 0
+          ? `${count === 1 ? 'Răspunsul a rămas' : `Cele ${answersLabel(count)} au rămas`} doar pentru BC și Moderator.`
+          : ''}
+      </AlertDescription>
+      {mayDelete && count > 0 && (
+        <div className="col-start-2 pt-1">
+          <DeleteForGoodDialog title="Ștergi definitiv răspunsurile acestui loc?">
+            {(controls) => (
+              <DeleteResponsesBody
+                view={view}
+                controls={controls}
+                onDeleted={onDeleted}
+              />
+            )}
+          </DeleteForGoodDialog>
+        </div>
+      )}
+    </Alert>
+  );
+}
+
+/** One question at a time, with the arrows and a picker to move. */
+function ByQuestion({
+  view,
+  results,
+}: {
+  view: FormInstanceView;
+  results: FormInstanceResults | undefined;
+}) {
+  const [chosen, setChosen] = useState<number | null>(null);
+  const questions = view.questions;
+  if (questions.length === 0)
+    return <Empty text="Formularul nu are întrebări." />;
+  const index = Math.max(
+    0,
+    questions.findIndex((question) => question.id === chosen),
+  );
+  const question = questions[index];
+  if (!question) return null;
+  return (
+    <div className="grid gap-3">
+      <Stepper
+        items={questions}
+        index={index}
+        onPick={setChosen}
+        label="Întrebarea"
+        previousLabel="Întrebarea dinainte"
+        nextLabel="Întrebarea următoare"
+        optionLabel={(each, position) => `${position + 1}. ${each.text}`}
+      />
+      <QuestionResultCard
+        key={question.id}
+        instanceId={view.instance.id}
+        question={question}
+        result={results?.questions.find(
+          (result) => result.questionId === question.id,
+        )}
+      />
+    </div>
+  );
+}
+
+function Summary({
+  view,
+  results,
+}: {
+  view: FormInstanceView;
+  results: FormInstanceResults | undefined;
+}) {
+  if (view.questions.length === 0)
+    return <Empty text="Formularul nu are întrebări." />;
+  return (
+    <div className="grid gap-3">
+      {view.questions.map((question) => (
+        <QuestionResultCard
+          key={question.id}
+          instanceId={view.instance.id}
+          question={question}
+          result={results?.questions.find(
+            (result) => result.questionId === question.id,
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The answers of one loc the viewer reads. */
+function LocAnswers({
+  view,
+  view: { instance },
+  mode,
+}: {
+  view: FormInstanceView;
+  mode: View;
+}) {
+  const results = useFormInstanceResults(instance.id, true);
+  if (results.isError && results.data === undefined)
+    return (
+      <ErrorState
+        error={results.error}
+        text="Nu am putut încărca răspunsurile."
+        onRetry={() => void results.refetch()}
+        retrying={results.isFetching}
+      />
+    );
+  if (results.isPending) return <Loading label="Se încarcă răspunsurile…" />;
+  const data = results.data ?? undefined;
+  return (
+    <>
+      {view.form.instanceMode === 'single' && data && (
+        <SingleSetCounts results={data} />
+      )}
+      {mode === 'rezumat' && <Summary view={view} results={data} />}
+      {mode === 'intrebare' && <ByQuestion view={view} results={data} />}
+      {mode === 'persoana' && <ResponsesByPerson view={view} />}
+    </>
+  );
+}
+
+/**
+ * Răspunsuri (R67 §D page 3, #1235): reached from Formulare and from the
+ * **Răspunsuri** link on an item. One loc at a time, chosen among every loc
+ * the viewer reads — a Form above their Level included, closed ones marked,
+ * a single set under its Form's title — read by question or by person. A
+ * manager never sees another Group's loc or any figure across locuri
+ * (decision 4): the page shows one loc's counts, as the server gives them.
+ */
+export default function FormResponsesScreen() {
+  const { instanceId: rawId } = useParams();
+  const routed = routeId(rawId);
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const mode = readView(params.get('vedere'));
+  const locs = useFormInstances();
+  const newest = locs.data?.[0]?.instanceId ?? null;
+  const instanceId = rawId === undefined ? newest : routed;
+  const view = useFormInstanceView(instanceId);
+  const back = <BackLink to={FORMULARE_PATH} label="Formulare" />;
+
+  const pick = (next: number) =>
+    void navigate(
+      { pathname: responsesPath(next), search: location.search },
+      { replace: true, state: location.state },
+    );
+
+  const header = (title: string) => (
+    <PageHeader eyebrow="Răspunsuri" title={title} />
+  );
+
+  if (rawId === undefined && locs.isError && locs.data === undefined)
+    return (
+      <Page width="reading">
+        {back}
+        {header('Răspunsuri')}
+        <ErrorState
+          error={locs.error}
+          text="Nu am putut încărca locurile."
+          onRetry={() => void locs.refetch()}
+          retrying={locs.isFetching}
+        />
+      </Page>
+    );
+
+  if (rawId === undefined && locs.data && newest === null)
+    return (
+      <Page width="reading">
+        {back}
+        {header('Răspunsuri')}
+        <Empty text="Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul pe care e pus un formular, BC și Moderatorul." />
+      </Page>
+    );
+
+  if (instanceId === null && rawId !== undefined)
+    return (
+      <Page width="reading">
+        {back}
+        {header('Răspunsuri')}
+        <p role="alert" className="m-0">
+          Locul nu există sau nu îi poți citi răspunsurile.
+        </p>
+      </Page>
+    );
+
+  if (view.isError && view.data === undefined)
+    return (
+      <Page width="reading">
+        {back}
+        {header('Răspunsuri')}
+        <ErrorState
+          error={view.error}
+          text="Nu am putut încărca răspunsurile."
+          onRetry={() => void view.refetch()}
+          retrying={view.isFetching}
+        />
+      </Page>
+    );
+
+  if (view.data === undefined || instanceId === null)
+    return (
+      <Page aria-label="Răspunsuri" width="reading">
+        <Loading variant="page" label="Se încarcă răspunsurile…" />
+      </Page>
+    );
+
+  const data = view.data;
+  const readable = locs.data?.[0];
+  if (data === null || !data.canReadResponses)
+    return (
+      <Page width="reading">
+        {back}
+        {header(data?.form.title ?? 'Răspunsuri')}
+        <p role="alert" data-slot="responses-forbidden" className="m-0">
+          Nu poți citi răspunsurile acestui loc.
+        </p>
+        {readable && (
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            onClick={() => pick(readable.instanceId)}
+          >
+            Vezi locurile ale căror răspunsuri le citești
+          </Button>
+        )}
+      </Page>
+    );
+
+  return (
+    <Page width="reading">
+      {back}
+      {header(data.form.title)}
+      <LocPicker view={data} locs={locs.data ?? []} onPick={pick} />
+      {data.instance.closedAt && (
+        <ClosedLoc
+          view={data}
+          onDeleted={() =>
+            void navigate(responsesPath(), {
+              replace: true,
+              state: location.state,
+            })
+          }
+        />
+      )}
+      <SegmentedToggle
+        label="Vizualizare"
+        options={VIEWS}
+        value={mode}
+        onChange={(next) =>
+          setParams(
+            (current) => {
+              const updated = new URLSearchParams(current);
+              if (next === 'rezumat') updated.delete('vedere');
+              else updated.set('vedere', next);
+              return updated;
+            },
+            { replace: true, state: location.state },
+          )
+        }
+      />
+      <LocAnswers key={data.instance.id} view={data} mode={mode} />
+    </Page>
+  );
+}

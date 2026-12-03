@@ -320,6 +320,10 @@ export const keys = {
       ['announcements', 'unread', { memberId }] as const,
     readers: (announcementId: number, memberId: string | undefined) =>
       ['announcements', 'readers', { announcementId, memberId }] as const,
+    /* The Form an Announcement carries (R67, #1235): `form_id` and
+       `form_instance_id`, which the feed does not return. */
+    form: (announcementId: number, memberId: string | undefined) =>
+      ['announcements', 'form', { announcementId, memberId }] as const,
     /* OSUBB Deals (R45): Announcements of kind deal, with the viewer's own
        reveals. Under `['announcements']`, so a read or a reveal refreshes
        them with the feed and the badge. */
@@ -433,6 +437,34 @@ export const keys = {
       ['forms', 'states', { viewerId }] as const,
     detail: (formId: number, viewerId: string | undefined) =>
       ['forms', 'detail', formId, { viewerId }] as const,
+    /* R67 (#1235): the locuri the viewer reads (`form_instance_list`), one
+       loc as its page needs it, its counts, its Responses and open answers.
+       All under `['forms']`, so an answer arriving moves them (live). */
+    instances: (
+      viewerId: string | undefined,
+      filters: { groupId?: number; formId?: number },
+    ) => ['forms', 'instances', { viewerId }, filters] as const,
+    instance: (instanceId: number, viewerId: string | undefined) =>
+      ['forms', 'instance', instanceId, { viewerId }] as const,
+    results: (instanceId: number, viewerId: string | undefined) =>
+      ['forms', 'results', instanceId, { viewerId }] as const,
+    responses: (instanceId: number, viewerId: string | undefined) =>
+      ['forms', 'responses', instanceId, { viewerId }] as const,
+    response: (responseId: number, viewerId: string | undefined) =>
+      ['forms', 'response', responseId, { viewerId }] as const,
+    openAnswers: (
+      instanceId: number,
+      questionId: number,
+      search: string,
+      viewerId: string | undefined,
+    ) =>
+      [
+        'forms',
+        'open-answers',
+        instanceId,
+        questionId,
+        { search, viewerId },
+      ] as const,
   },
   /* The organization settings (#681): every row, read by every Member. */
   orgSettings: {

@@ -84,6 +84,10 @@ const FormulareTab = lazy(
 const FormEditorScreen = lazy(
   () => import('./screens/administrare/formulare/FormEditorScreen'),
 );
+const FormAnswerScreen = lazy(() => import('./screens/forms/FormAnswerScreen'));
+const FormResponsesScreen = lazy(
+  () => import('./screens/forms/FormResponsesScreen'),
+);
 const MemberScreen = lazy(() => import('./screens/administrare/MemberScreen'));
 const GroupScreen = lazy(() => import('./screens/administrare/GroupScreen'));
 
@@ -528,6 +532,37 @@ export default function App() {
                   <GroupRoute />
                 </DeferredRoute>
               </RequireCapability>
+            }
+          />
+          {/* R67 (#1235): Răspunsuri, every loc whose Responses the viewer
+                reads. No capability guards it: an Announcement's managers
+                read its loc whatever their Role, and the server decides
+                (`form_instance_list`). The static segment outranks
+                `:formId` below. */}
+          <Route
+            path="/administrare/formulare/raspunsuri"
+            element={
+              <DeferredRoute>
+                <FormResponsesScreen />
+              </DeferredRoute>
+            }
+          />
+          <Route
+            path="/administrare/formulare/raspunsuri/:instanceId"
+            element={
+              <DeferredRoute>
+                <FormResponsesScreen />
+              </DeferredRoute>
+            }
+          />
+          {/* R67 (#1235): answering one loc, opened from the item it sits
+                on (`?anunt=<id>`). */}
+          <Route
+            path="/formular/:instanceId"
+            element={
+              <DeferredRoute>
+                <FormAnswerScreen />
+              </DeferredRoute>
             }
           />
           {/* R67: writing a Form, BC and the Moderator only (live level
