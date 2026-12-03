@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { CheckCircle2, ClipboardList, MessageSquareText } from 'lucide-react';
 import { cn } from 'cn';
-import { backLinkState, focusRingClass } from '../../components/layout';
+import {
+  backLinkState,
+  panelBoxClass,
+  SubHeading,
+} from '../../components/layout';
 import { ErrorState } from '../../components/states';
 import { buttonVariants } from '../../components/ui/button';
 import { SwitchRow } from '../../components/ui/switch';
@@ -145,20 +149,21 @@ export function ItemFormBlock({
     <section
       data-slot="item-form"
       aria-labelledby={`item-form-${instanceId}`}
-      className="grid gap-3 rounded-md border border-border bg-card p-4"
+      className={cn(panelBoxClass, 'grid gap-3')}
     >
-      <header className="grid gap-0.5">
-        <p className="m-0 flex items-center gap-1.5 text-xs font-bold tracking-wide text-(--red-600) uppercase">
-          <ClipboardList aria-hidden="true" className="size-3.5" />
-          Formular
-        </p>
-        <h3
+      <div className="flex items-center gap-2">
+        <ClipboardList
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+        <SubHeading
+          variant="label"
           id={`item-form-${instanceId}`}
-          className="m-0 text-base font-semibold [overflow-wrap:anywhere]"
+          className="[overflow-wrap:anywhere]"
         >
           {data.form.title}
-        </h3>
-      </header>
+        </SubHeading>
+      </div>
       <MemberLine view={data} via={via} />
       {data.canReadResponses && (
         <Link
@@ -166,8 +171,8 @@ export function ItemFormBlock({
           state={backLinkState(location, ITEM_PAGE[via.kind].label)}
           data-slot="responses-link"
           className={cn(
-            'flex min-h-11 items-center gap-2 rounded-md border border-border px-3 text-sm font-semibold text-(--red-600) no-underline hover:bg-muted',
-            focusRingClass,
+            buttonVariants({ variant: 'outline' }),
+            'self-start no-underline',
           )}
         >
           <MessageSquareText aria-hidden="true" className="size-4 shrink-0" />

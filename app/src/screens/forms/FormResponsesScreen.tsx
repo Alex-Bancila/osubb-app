@@ -11,6 +11,7 @@ import {
   Page,
   PageHeader,
   SegmentedToggle,
+  SubHeading,
   type SegmentedOption,
 } from '../../components/layout';
 import {
@@ -20,6 +21,7 @@ import {
 import { NO_UNDO } from '../../components/delete-for-good/delete-text';
 import { Empty, ErrorState, Loading } from '../../components/states';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { Select } from '../../components/ui/select';
@@ -115,10 +117,7 @@ function LocPicker({
     });
   const single = view.form.instanceMode === 'single';
   return (
-    <SheetCard className="grid gap-3">
-      <h2 className="m-0 text-xl font-extrabold">
-        {answersLabel(view.responseCount ?? 0)}
-      </h2>
+    <div className="grid gap-3 sm:max-w-md">
       {single && (
         <p className="m-0 text-sm text-muted-foreground">
           Un singur set de răspunsuri: vin din toate locurile unde e pus
@@ -136,7 +135,7 @@ function LocPicker({
           options={options}
         />
       </div>
-    </SheetCard>
+    </div>
   );
 }
 
@@ -146,10 +145,10 @@ function SingleSetCounts({ results }: { results: FormInstanceResults }) {
   const groups = results.groups ?? [];
   if (items.length === 0 && groups.length === 0) return null;
   return (
-    <SheetCard data-slot="single-set-counts" className="grid gap-4">
+    <SheetCard data-slot="single-set-counts" className="grid gap-6">
       {items.length > 0 && (
         <section className="grid gap-2">
-          <h2 className="m-0 text-base font-semibold">Pe locuri</h2>
+          <SubHeading variant="label">Pe locuri</SubHeading>
           <ul className="m-0 grid list-none gap-1 p-0 text-sm">
             {items.map((item, index) => (
               <li
@@ -168,7 +167,7 @@ function SingleSetCounts({ results }: { results: FormInstanceResults }) {
       )}
       {groups.length > 0 && (
         <section className="grid gap-2">
-          <h2 className="m-0 text-base font-semibold">Pe grupuri</h2>
+          <SubHeading variant="label">Pe grupuri</SubHeading>
           <ul className="m-0 grid list-none gap-1 p-0 text-sm">
             {groups.map((group) => (
               <li key={group.groupId} className="flex justify-between gap-3">
@@ -418,8 +417,13 @@ export default function FormResponsesScreen() {
       { replace: true, state: location.state },
     );
 
-  const header = (title: string) => (
-    <PageHeader eyebrow="Răspunsuri" title={title} />
+  const header = (title: string, count?: number) => (
+    <PageHeader
+      title={title}
+      badge={
+        count === undefined ? undefined : <Badge>{answersLabel(count)}</Badge>
+      }
+    />
   );
 
   if (rawId === undefined && locs.isError && locs.data === undefined)
@@ -503,7 +507,7 @@ export default function FormResponsesScreen() {
   return (
     <Page width="reading">
       {back}
-      {header(data.form.title)}
+      {header(data.form.title, data.responseCount ?? 0)}
       <LocPicker view={data} locs={locs.data ?? []} onPick={pick} />
       {data.instance.closedAt && (
         <ClosedLoc

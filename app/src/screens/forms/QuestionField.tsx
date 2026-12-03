@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { cn } from 'cn';
+import { SubHeading, panelBoxClass } from '../../components/layout';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import { FieldError } from '../../components/ui/field';
@@ -10,7 +11,6 @@ import {
   RadioGroupItem,
 } from '../../components/ui/radio-group';
 import type { GivenAnswer, InstanceQuestion } from '../../queries/form-answers';
-import { SheetCard } from '../administrare/formulare/QuestionCard';
 import {
   ANSWER_LIMITS,
   draftFromAnswers,
@@ -255,30 +255,53 @@ export function QuestionField({
   }
 
   return (
-    <SheetCard
+    <div
       data-slot="question-field"
       data-question-id={question.id}
       className="grid gap-3"
     >
-      <h2
+      <SubHeading
+        as="p"
+        variant="label"
         id={titleId}
-        className="m-0 text-base font-semibold [overflow-wrap:anywhere]"
+        className="[overflow-wrap:anywhere]"
       >
         {question.text}
-        {question.required && (
-          <>
-            {' '}
-            <span aria-hidden="true" className="text-primary">
-              *
-            </span>
-            <span className="sr-only">(obligatoriu)</span>
-          </>
+        {!question.required && !readOnly && (
+          <span className="font-normal text-muted-foreground"> (opțional)</span>
         )}
-      </h2>
+      </SubHeading>
       {answer}
       {error && <FieldError id={errorId}>{error}</FieldError>}
       {children}
-    </SheetCard>
+    </div>
+  );
+}
+
+/**
+ * The questions of a Form in one box, each a block separated by space and a
+ * soft rule (DESIGN.md, Forms). `lead` is the box's first block.
+ */
+export function QuestionsBox({
+  lead,
+  slot = 'questions-box',
+  children,
+}: {
+  lead?: ReactNode;
+  slot?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      data-slot={slot}
+      className={cn(
+        panelBoxClass,
+        'flex flex-col gap-6 [&>*+*]:border-t [&>*+*]:border-(--border-soft) [&>*+*]:pt-6',
+      )}
+    >
+      {lead}
+      {children}
+    </div>
   );
 }
 
@@ -286,13 +309,16 @@ export function QuestionField({
 export function FilledForm({
   questions,
   answers,
+  lead,
 }: {
   questions: readonly InstanceQuestion[];
   answers: readonly GivenAnswer[];
+  /** The box's first block (the Form's description and who answered). */
+  lead?: ReactNode;
 }) {
   const draft = draftFromAnswers(answers);
   return (
-    <div data-slot="filled-form" className="grid gap-3">
+    <QuestionsBox lead={lead} slot="filled-form">
       {questions.map((question) => (
         <QuestionField
           key={question.id}
@@ -301,6 +327,6 @@ export function FilledForm({
           readOnly
         />
       ))}
-    </div>
+    </QuestionsBox>
   );
 }
