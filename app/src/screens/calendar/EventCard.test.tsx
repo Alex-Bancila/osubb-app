@@ -12,6 +12,11 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 vi.mock('./EventRsvpControls', () => ({ default: () => null }));
 vi.mock('./EventAttendance', () => ({ EventAttendance: () => null }));
 vi.mock('./EventManageControls', () => ({ EventManageControls: () => null }));
+vi.mock('../presence/EventPresenceMember', () => ({
+  EventPresenceMember: (props: { event: { id: number } }) => (
+    <p>Prezența ta pe evenimentul {props.event.id}</p>
+  ),
+}));
 
 import EventCard from './EventCard';
 
@@ -142,6 +147,16 @@ describe('EventCard — the meta line', () => {
       'aria-hidden',
       'true',
     );
+  });
+});
+
+describe('EventCard — Presence for the Member (R67, #1242)', () => {
+  it('carries the Member’s own Presence block, on every card', () => {
+    render(<EventCard answers={ANSWERS} event={event()} />);
+    const card = screen.getByRole('article', { name: 'Ședință Educațional' });
+    expect(
+      within(card).getByText('Prezența ta pe evenimentul 31'),
+    ).toBeInTheDocument();
   });
 });
 

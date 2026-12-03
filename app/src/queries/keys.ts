@@ -65,6 +65,10 @@ export const keys = {
       ['points', 'promotion-progress', { memberId, kind }] as const,
     /* Every viewer's bar: a threshold change moves them all (#827). */
     promotionProgressAll: ['points', 'promotion-progress'] as const,
+    /* #1242 (R67): the points each of my Presence Tasks gave me, from my own
+       ledger rows. Under `points`, so a change of the points moves it. */
+    presence: (memberId: string | undefined, taskIds: readonly number[]) =>
+      ['points', 'presence', { memberId, taskIds }] as const,
   },
   profile: {
     all: ['profile'] as const,
@@ -279,6 +283,17 @@ export const keys = {
       ] as const,
     detail: (eventId: number, memberId: string) =>
       ['events', 'detail', { eventId, memberId }] as const,
+    /* Presence at Events (R67 §C, #1241, #1242): every Presence read sits
+       under one prefix, refreshed by `event_presence_entries`; a change of
+       `event_presence` refreshes every Event read (live-changes.ts). */
+    presenceAll: ['events', 'presence'] as const,
+    /* #1242: every entry of the Member's own, taken off the list included. */
+    presenceMine: (memberId: string | undefined) =>
+      ['events', 'presence', 'mine', { memberId }] as const,
+    /* #1242: one Event's Presence (`event_presence`), read by the card while
+       its code may be given. */
+    presenceOfEvent: (eventId: number, memberId: string | undefined) =>
+      ['events', 'presence', 'event', { eventId, memberId }] as const,
     /* Every readable Event's Group and Campaign, any date: the Calendar's
        Work Filter offers only those (Rule W, #845). */
     work: (memberId: string | undefined) =>
@@ -291,9 +306,7 @@ export const keys = {
        pressed button, and the "Vin" set an Other OSUBB Event turns to colour
        by. */
     answers: (memberId: string) => ['events', 'answers', { memberId }] as const,
-    /* R67 Presence (#1241, #1242): every read of who gave the code, under
-       one prefix the live channel refreshes when anyone gives it. */
-    presenceAll: ['events', 'presence'] as const,
+    /* #1241: one Event's whole list of who gave the code, for its managers. */
     presenceEntries: (eventId: number, memberId: string | undefined) =>
       ['events', 'presence', 'entries', { eventId, memberId }] as const,
     /* The confirmation's numbers for a change of the points. */

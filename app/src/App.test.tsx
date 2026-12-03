@@ -164,6 +164,9 @@ vi.mock('./screens/calendar/CalendarScreen', () => ({ default: () => null }));
 vi.mock('./screens/announcements/AnnouncementsScreen', () => ({
   default: () => <h1>Anunțuri screen</h1>,
 }));
+vi.mock('./screens/presence/PresenceScreen', () => ({
+  default: () => <h1>Prezență screen</h1>,
+}));
 vi.mock('./screens/notifications/NotificationsScreen', () => ({
   default: () => <h1>Notificări screen</h1>,
 }));
@@ -589,6 +592,32 @@ describe('route guards', () => {
     render(<App />);
     expect(window.location.pathname).toBe('/administrare');
     expect(screen.queryByRole('heading', { name: 'Administrare' })).toBeNull();
+  });
+
+  it('opens the QR’s address for a signed-in Member, number and all (R67, #1242)', async () => {
+    auth.useAuth.mockReturnValue(member);
+    window.history.pushState({}, '', '/prezenta/12?cod=123456');
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Prezență screen' });
+    expect(window.location.pathname + window.location.search).toBe(
+      '/prezenta/12?cod=123456',
+    );
+  });
+
+  it('leads a signed-out Member through sign-in back to the QR’s address, without its stale number (#1242)', async () => {
+    auth.useAuth.mockReturnValue(signedOut);
+    window.history.pushState({}, '', '/prezenta/12?cod=123456');
+    const view = render(<App />);
+    await screen.findByRole('heading', { name: 'Login screen' });
+    expect(new URLSearchParams(window.location.search).get('next')).toBe(
+      '/prezenta/12',
+    );
+    auth.useAuth.mockReturnValue(member);
+    view.rerender(<App />);
+    await screen.findByRole('heading', { name: 'Prezență screen' });
+    expect(window.location.pathname + window.location.search).toBe(
+      '/prezenta/12',
+    );
   });
 
   it('preserves a deep link and restores it after the session arrives', async () => {

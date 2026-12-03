@@ -1,6 +1,12 @@
 import { matchPath } from 'react-router';
 import { sameOriginPath } from './links';
 
+/** The Presence page (R67 §C, #1242): `/prezenta/<event>?cod=<number>`. */
+const PRESENCE_ROUTE = '/prezenta/:eventId';
+
+/** The Presence Code's parameter in the QR's address. */
+export const PRESENCE_CODE_PARAM = 'cod';
+
 /**
  * Only application routes may survive the trip through an email link, and
  * every one of them does, sub-pages included (#844): a Group, a member's
@@ -31,6 +37,8 @@ const memberRoutes = [
   '/clasament',
   '/profil',
   '/administrare/*',
+  // R67 (#1242): the address the Presence Code's QR carries.
+  PRESENCE_ROUTE,
 ] as const;
 
 function isMemberRoute(pathname: string): boolean {
@@ -48,8 +56,23 @@ function isMemberRoute(pathname: string): boolean {
 export function safeAuthDestination(value: string | null): string {
   if (!value || value !== value.trim()) return '/';
   const path = sameOriginPath(value, 'https://app.invalid');
-  const { pathname } = new URL(path, 'https://app.invalid');
-  return isMemberRoute(pathname) ? path : '/';
+  const url = new URL(path, 'https://app.invalid');
+  if (!isMemberRoute(url.pathname)) return '/';
+  return matchPath({ path: PRESENCE_ROUTE, end: true }, url.pathname)
+    ? withoutPresenceCode(url)
+    : path;
+}
+
+/**
+ * A Presence Code never survives sign-in (spec §C): it changes every 30
+ * seconds, so by the time the Member is back it is stale, and giving it
+ * would only count as a wrong code. The page then asks for the one on
+ * screen.
+ */
+function withoutPresenceCode(url: URL): string {
+  url.searchParams.delete(PRESENCE_CODE_PARAM);
+  const search = url.searchParams.toString();
+  return `${url.pathname}${search ? `?${search}` : ''}${url.hash}`;
 }
 
 export function authDestination(): string {

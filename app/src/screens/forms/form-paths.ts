@@ -26,6 +26,7 @@ export const RESOURCE_PARAM = 'resursa';
 export const VIA_PARAM: Record<FormItemKind, string> = {
   announcement: 'anunt',
   resource: 'resursa',
+  // An Event's Form: the page names the Event, the command takes no item.
   event: 'eveniment',
 };
 
@@ -96,7 +97,6 @@ export const ITEM_PAGE: Record<
     noun: 'Resursă',
     to: (id) => `${RESOURCES_PATH}?${RESOURCE_PARAM}=${id}`,
   },
-  // R67 §C: an Event's Presence Form; its card opens from `?event=<id>`.
   event: {
     label: 'Calendar',
     noun: 'Eveniment',

@@ -21,6 +21,7 @@ import { EventAttendance } from './EventAttendance';
 import { EventManageControls } from './EventManageControls';
 import EventRsvpControls from './EventRsvpControls';
 import { EventPresenceLinks } from './presence/EventPresenceLinks';
+import { EventPresenceMember } from '../presence/EventPresenceMember';
 
 type EventCardProps = {
   event: EventPresentation;
@@ -209,6 +210,9 @@ export default function EventCard({
           />
         ))
       )}
+
+      {/* R67 (#1242): the Member's code, Form and result. */}
+      <EventPresenceMember event={event} />
 
       {/* Cine participă (#934, R61): the Event's managers and every BCE and
           above read every answer — history too, on a past or cancelled

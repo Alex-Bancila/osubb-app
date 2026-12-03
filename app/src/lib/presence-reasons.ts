@@ -7,7 +7,7 @@
  *
  * The one place these sentences live: the Member reads one after "Prezența
  * ta este înregistrată." (#1242), and the managers' list shows it on the
- * Member's row (#1241). The wording is Alex's draft to approve; changing it
+ * Member's row (#1241). Alex approved the wording on 2026-12-03; changing it
  * is a change to this file alone.
  */
 /** Said to the Member once their code is taken, before the Form (spec §C). */
@@ -71,7 +71,7 @@ export function noPointsReasonListText(value: unknown): string | null {
 
 /**
  * Told before saving to whoever sets the points (spec §C: they will receive
- * none themselves, the `set_by_you` rule). A draft for Alex with the rest.
+ * none themselves, the `set_by_you` rule). Still a draft for Alex.
  */
 export const PRESENCE_SETTER_NOTICE =
   'Tu stabilești punctajul, așa că nu primești puncte de prezență la acest eveniment.';

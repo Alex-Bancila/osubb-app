@@ -190,11 +190,11 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
   ['form_answers', [keys.forms.all]],
   /* R67 (#1238): a Group's Resources (Resurse). */
   ['resources', [keys.resources.all]],
-  /* R67 Presence: an Event's setup rides on every Event read (`presence`);
-     an entry moves only the lists of who came, so a code given at a full
-     Event refreshes the managers' count, not every open Calendar. Both move
-     `form_instance_view`'s Event item (`present`, `can_answer`, the window),
-     so the Forms' reads too (#1242). */
+  /* R67 §C: Presence on an Event and who gave its code. An Event's loc
+     answers to them too (`form_instance_view`: present, the Form's window,
+     can_answer), so the Forms family follows. An entry moves only the lists
+     of who came, never every Event read, so a code given at a full Event
+     refreshes the managers' count, not every open Calendar (#1241). */
   ['event_presence', [keys.events.all, keys.forms.all]],
   ['event_presence_entries', [keys.events.presenceAll, keys.forms.all]],
 ]);
