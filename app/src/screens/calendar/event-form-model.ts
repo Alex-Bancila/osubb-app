@@ -52,6 +52,18 @@ export type EventFormValues = {
   allDayTouched: boolean;
   /** "Creează și un anunț" (#909): unticked until the author ticks it. */
   announce: boolean;
+  /**
+   * **Prezență cu cod** (R67 §C): the Event records Presence with this Form,
+   * one made for separate answers.
+   */
+  presence: boolean;
+  presenceFormId: number | null;
+  /** **Puncte pentru prezență**: one Dificultate and one Nota for everyone. */
+  presencePoints: boolean;
+  /** '' until chosen; 1–10 as the Difficulty picker gives it. */
+  presenceDifficulty: string;
+  /** '' until chosen; 1–5. */
+  presenceRating: string;
 };
 
 export const emptyEventFormValues: EventFormValues = {
@@ -68,6 +80,11 @@ export const emptyEventFormValues: EventFormValues = {
   allDay: false,
   allDayTouched: false,
   announce: false,
+  presence: false,
+  presenceFormId: null,
+  presencePoints: false,
+  presenceDifficulty: '',
+  presenceRating: '',
 };
 
 export type EventDraft = {
@@ -86,6 +103,16 @@ export type EventDraft = {
   campaignId: number | null;
   /** Publish the matching Announcement in the same call (#909). */
   announce: boolean;
+  /**
+   * Its Presence (R67): the Form and, both or neither, the points; null for
+   * none (absent too). A new Event sends it with `create_event`; an edit
+   * through `set_event_presence` when it changed.
+   */
+  presence?: {
+    formId: number;
+    difficulty: number | null;
+    rating: number | null;
+  } | null;
 };
 
 /* ------------------------------------------------------------------------ */

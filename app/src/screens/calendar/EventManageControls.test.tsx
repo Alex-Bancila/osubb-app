@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
   // Spec 2026-10-11: the two decisions of a review.
   approveAsync: vi.fn(),
   rejectAsync: vi.fn(),
+  // R67 (#1241): what the edit sheet hands the Presence fields.
+  presenceStored: [] as unknown[],
 }));
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
@@ -37,6 +39,23 @@ vi.mock('../../queries/event-edit', async (importActual) => ({
   ...(await importActual<typeof import('../../queries/event-edit')>()),
   useUpdateEvent: state.update,
   useCancelEvent: state.cancel,
+}));
+// Presence has its own suites (presence/*.test.tsx).
+vi.mock('./presence/PresenceFields', () => ({
+  PresenceFields: ({ stored }: { stored: unknown }) => {
+    state.presenceStored.push(stored);
+    return null;
+  },
+}));
+vi.mock('../../queries/form-answers', () => ({
+  useFormInstanceView: () => ({
+    data: { form: { id: 12, title: 'Feedback', instanceMode: 'separate' } },
+    isError: false,
+  }),
+}));
+vi.mock('../../queries/event-presence', async (importActual) => ({
+  ...(await importActual<typeof import('../../queries/event-presence')>()),
+  useSetEventPresence: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('../../queries/approvals', () => ({
   useApproveEvent: () => ({
@@ -252,6 +271,7 @@ describe('EventManageControls', () => {
         campaignId: 3,
         // #909: an edit never publishes an Announcement.
         announce: false,
+        presence: null,
       },
     });
     expect(await screen.findByRole('status')).toHaveTextContent(
@@ -679,5 +699,62 @@ describe('EditEventSheet in review mode (spec 2026-10-11)', () => {
       await within(sheet).findByText('Cererea a fost deja decisă.'),
     ).toBeInTheDocument();
     expect(onDecided).not.toHaveBeenCalled();
+  });
+});
+
+describe('the edit sheet of an Event with Presence (R67, #1241)', () => {
+  const presence = {
+    formInstanceId: 88,
+    difficulty: 3,
+    rating: 4,
+    pointsSetBy: MEMBER,
+    startedAt: null as string | null,
+    stoppedAt: null,
+    formOpenUntil: '2030-10-02T21:00:00Z',
+    formReopenedAt: null,
+  };
+
+  beforeEach(() => {
+    state.presenceStored = [];
+    state.auth.mockReturnValue({
+      session: { user: { id: MEMBER } },
+      claims: { member_level: 5 },
+    });
+    state.capabilities.mockReturnValue({
+      data: { createTopLevelGroups: false, managesAnyGroup: true },
+    });
+    state.options.mockReturnValue({ data: managerOptions });
+    state.campaigns.mockReturnValue({ data: [] });
+    state.update.mockReturnValue({
+      mutateAsync: state.updateAsync,
+      isPending: false,
+    });
+  });
+
+  it('locks the Presence fields as soon as the first code is given, the sheet still open', () => {
+    const sheet = (shown: EventPresentation) => (
+      <EditEventSheet
+        event={shown}
+        groups={undefined}
+        options={managerOptions}
+        open
+        onOpenChange={vi.fn()}
+        onSaved={vi.fn()}
+      />
+    );
+    const view = render(sheet(event({ presence })));
+    expect(state.presenceStored.at(-1)).toMatchObject({
+      placed: { formId: 12 },
+      started: false,
+    });
+    view.rerender(
+      sheet(
+        event({ presence: { ...presence, startedAt: '2030-10-01T15:00:00Z' } }),
+      ),
+    );
+    expect(state.presenceStored.at(-1)).toMatchObject({
+      placed: { formId: 12 },
+      started: true,
+    });
   });
 });

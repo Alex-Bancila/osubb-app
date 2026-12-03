@@ -20,6 +20,8 @@ vi.mock('../../queries/event-creation', () => ({
       : 'Nu am putut crea evenimentul. Reîncearcă.',
 }));
 vi.mock('../../lib/auth', () => ({ useAuth: state.auth }));
+// Presence has its own suite (presence/PresenceFields.test.tsx).
+vi.mock('./presence/PresenceFields', () => ({ PresenceFields: () => null }));
 
 import {
   bucharestDayKey,

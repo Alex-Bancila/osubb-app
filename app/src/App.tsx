@@ -93,6 +93,12 @@ const PresenceScreen = lazy(() => import('./screens/presence/PresenceScreen'));
 const FormResponsesScreen = lazy(
   () => import('./screens/forms/FormResponsesScreen'),
 );
+const PresenceListScreen = lazy(
+  () => import('./screens/calendar/presence/PresenceListScreen'),
+);
+const PresenceCodeScreen = lazy(
+  () => import('./screens/calendar/presence/PresenceCodeScreen'),
+);
 const MemberScreen = lazy(() => import('./screens/administrare/MemberScreen'));
 const GroupScreen = lazy(() => import('./screens/administrare/GroupScreen'));
 
@@ -320,6 +326,21 @@ export default function App() {
           }
         />
 
+        {/* R67 (#1241): the Presence Code, made for a projector — a page
+              of its own outside the shell, behind the same guards. */}
+        <Route
+          path="/calendar/prezenta/:eventId/cod"
+          element={
+            <RequireMember>
+              <PrivacyGate>
+                <DeferredRoute>
+                  <PresenceCodeScreen />
+                </DeferredRoute>
+              </PrivacyGate>
+            </RequireMember>
+          }
+        />
+
         {/* Everything a member sees renders inside the shell. */}
         <Route
           element={
@@ -376,6 +397,16 @@ export default function App() {
             element={
               <DeferredRoute>
                 <CalendarScreen />
+              </DeferredRoute>
+            }
+          />
+          {/* R67 (#1241): who came to an Event, for whoever reads its
+                RSVPs; the server decides every read and command. */}
+          <Route
+            path="/calendar/prezenta/:eventId"
+            element={
+              <DeferredRoute>
+                <PresenceListScreen />
               </DeferredRoute>
             }
           />

@@ -115,7 +115,14 @@ describe('form_instance_view, read (R67, #1235)', () => {
           group_id: 5,
           approval_status: 'approved',
         },
-        { kind: 'poll', id: 9, title: 'Nu încă', group_id: 5 },
+        {
+          kind: 'event',
+          id: 9,
+          title: 'Ședința de toamnă',
+          group_id: 5,
+          approval_status: 'approved',
+        },
+        { kind: 'resource-later', id: 11, title: 'Nu încă', group_id: 5 },
       ],
       can_answer: false,
       can_read_responses: true,
@@ -143,7 +150,8 @@ describe('form_instance_view, read (R67, #1235)', () => {
     expect(
       view.questions[1]?.reworded.map((change) => change.previousText),
     ).toEqual(['A doua', 'Prima']);
-    // An item kind this page does not know is left out.
+    // An Event carries its Form through Presence (#1241); an item kind this
+    // page does not know is left out.
     expect(view.items).toEqual([
       {
         kind: 'announcement',
@@ -151,6 +159,16 @@ describe('form_instance_view, read (R67, #1235)', () => {
         title: 'Training IT',
         groupId: 5,
         approvalStatus: 'approved',
+      },
+      {
+        kind: 'event',
+        id: 9,
+        title: 'Ședința de toamnă',
+        groupId: 5,
+        approvalStatus: 'approved',
+        // #1242: the Event's Form window and whether the viewer came.
+        formOpenUntil: null,
+        present: false,
       },
     ]);
     expect(view).toMatchObject({
@@ -398,6 +416,42 @@ describe('Responses and open answers', () => {
     expect(nextOpenAnswersPage(page([90, 84, 71], 45))).toBe(71);
     expect(nextOpenAnswersPage(page([12, 4], 2))).toBeUndefined();
     expect(nextOpenAnswersPage(page([], 0))).toBeUndefined();
+  });
+});
+
+describe('sending a Response', () => {
+  it('names the item a Form was opened from, and none for an Event, whose loc has one (#1239)', async () => {
+    supabaseMock.rpc.mockResolvedValue({ data: {}, error: null });
+    await sendFormResponse({
+      instanceId: 31,
+      answers: [],
+      via: { kind: 'announcement', id: 4 },
+    });
+    await sendFormResponse({
+      instanceId: 32,
+      answers: [],
+      via: { kind: 'event', id: 9 },
+    });
+    expect(supabaseMock.rpc.mock.calls).toEqual([
+      [
+        'send_form_response',
+        {
+          p_instance_id: 31,
+          p_answers: [],
+          p_via_kind: 'announcement',
+          p_via_id: 4,
+        },
+      ],
+      [
+        'send_form_response',
+        {
+          p_instance_id: 32,
+          p_answers: [],
+          p_via_kind: null,
+          p_via_id: null,
+        },
+      ],
+    ]);
   });
 });
 

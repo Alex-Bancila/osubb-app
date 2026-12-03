@@ -48,3 +48,30 @@ export function noPointsReasonText(value: unknown): string | null {
   const reason = noPointsReason(value);
   return reason ? NO_POINTS_REASON_TEXT[reason] : null;
 }
+
+/**
+ * The same reasons on a Member's row of the managers' list (#1241), in the
+ * third person, since a manager reads them about someone else.
+ */
+export const NO_POINTS_REASON_LIST_TEXT: Readonly<
+  Record<NoPointsReason, string>
+> = {
+  no_points_set: 'Evenimentul nu acordă puncte.',
+  set_by_you: 'Punctajul l-a stabilit chiar acest membru.',
+  bc_or_moderator: 'Membrii BC și Moderatorul nu primesc puncte de prezență.',
+  not_awardable:
+    'Cine a stabilit punctajul nu îi poate acorda puncte în acest grup.',
+};
+
+/** The managers' list's sentence for a raw column value; null when unknown. */
+export function noPointsReasonListText(value: unknown): string | null {
+  const reason = noPointsReason(value);
+  return reason ? NO_POINTS_REASON_LIST_TEXT[reason] : null;
+}
+
+/**
+ * Told before saving to whoever sets the points (spec §C: they will receive
+ * none themselves, the `set_by_you` rule). Still a draft for Alex.
+ */
+export const PRESENCE_SETTER_NOTICE =
+  'Tu stabilești punctajul, așa că nu primești puncte de prezență la acest eveniment.';

@@ -41,6 +41,9 @@ describe('safe authentication destinations', () => {
     '/tracker/11',
     '/tracker/membru/35400000-0000-0000-0000-000000000001',
     '/calendar?event=4',
+    // R67 (#1241): an Event's list of those present and its Presence Code.
+    '/calendar/prezenta/4',
+    '/calendar/prezenta/4/cod',
     '/grupuri',
     '/grupuri/1',
     '/cereri',

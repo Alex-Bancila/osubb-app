@@ -11,6 +11,7 @@ import {
   type FormInstanceView,
   type FormResponseSummary,
 } from '../../queries/form-answers';
+import { usePresenceEntries } from '../../queries/event-presence';
 import { useMemberIdentities } from '../../queries/member-identities';
 import { useGroups, useRoles } from '../../queries/reference';
 import { SheetCard } from '../administrare/formulare/QuestionCard';
@@ -23,6 +24,7 @@ function ResponseHeader({
   response,
   name,
   single,
+  removed,
 }: {
   response: FormResponseSummary;
   name: {
@@ -31,6 +33,8 @@ function ResponseHeader({
     avatarColor?: string | null;
   };
   single: boolean;
+  /** Taken off the Event's list of those present (R67 decision 21). */
+  removed: boolean;
 }) {
   const roles = useRoles();
   const groups = useGroups();
@@ -39,6 +43,15 @@ function ResponseHeader({
   return (
     <SheetCard accent data-slot="response-header" className="grid gap-2">
       <MemberName memberId={response.memberId} {...name} wrap />
+      {removed && (
+        <Badge
+          variant="outline"
+          data-slot="response-presence-removed"
+          className="justify-self-start"
+        >
+          scos din prezență
+        </Badge>
+      )}
       <p className="m-0 text-sm text-muted-foreground">
         {role} la trimitere · {formatBucharestShort(response.sentAt)}
       </p>
@@ -107,6 +120,15 @@ export function ResponsesByPerson({ view }: { view: FormInstanceView }) {
   const list = responses.data ?? [];
   const names = useMemberIdentities(list.map((response) => response.memberId));
   const [chosen, setChosen] = useState<number | null>(null);
+  // R67 (#1241): an Event's loc marks the Response of a Member taken off its
+  // list of those present; the Response itself stays (decision 21).
+  const eventId = view.items.find((item) => item.kind === 'event')?.id ?? null;
+  const presence = usePresenceEntries(eventId, { enabled: eventId !== null });
+  const removed = new Set(
+    (presence.data ?? [])
+      .filter((entry) => entry.removedAt !== null)
+      .map((entry) => entry.memberId),
+  );
 
   if (responses.isPending) return <Loading label="Se încarcă răspunsurile…" />;
   if (responses.isError)
@@ -139,6 +161,15 @@ export function ResponsesByPerson({ view }: { view: FormInstanceView }) {
 
   return (
     <div className="grid gap-3">
+      {/* The Responses stay readable; only who was taken off is unknown. */}
+      {presence.isError && presence.data === undefined && (
+        <ErrorState
+          error={presence.error}
+          text="Nu am putut verifica cine a fost scos din prezență."
+          onRetry={() => void presence.refetch()}
+          retrying={presence.isFetching}
+        />
+      )}
       <Stepper
         items={list}
         index={index}
@@ -148,7 +179,10 @@ export function ResponsesByPerson({ view }: { view: FormInstanceView }) {
         nextLabel="Răspunsul următor"
         optionLabel={(each, position) => {
           const name = nameOf(each.memberId);
-          return `${position + 1}. ${memberDisplayName(name.nickname, name.fullName)}`;
+          const label = `${position + 1}. ${memberDisplayName(name.nickname, name.fullName)}`;
+          return removed.has(each.memberId)
+            ? `${label} (scos din prezență)`
+            : label;
         }}
       />
       <ResponseHeader
@@ -156,6 +190,7 @@ export function ResponsesByPerson({ view }: { view: FormInstanceView }) {
         response={response}
         name={nameOf(response.memberId)}
         single={view.form.instanceMode === 'single'}
+        removed={removed.has(response.memberId)}
       />
       <ResponseAnswers view={view} responseId={response.id} />
     </div>

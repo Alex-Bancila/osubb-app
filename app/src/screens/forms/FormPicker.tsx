@@ -57,6 +57,11 @@ export function FormPickerNote({
  * it says what a swap or a take-off does to the Form there now. Nothing is
  * placed until the item is saved. A Resource that opens a Form (#1238)
  * needs one: `optional={false}` drops **Fără formular** and asks for a choice.
+ *
+ * `presence` (R67 §C, #1241) is an Event's Presence, which also needs one:
+ * only Forms made for separate answers are offered (`set_event_presence`
+ * refuses the other kind), and a swap says nothing — before the first code
+ * the Event's loc has no Responses, and afterwards the picker is locked.
  */
 export function FormPicker({
   value,
@@ -66,6 +71,8 @@ export function FormPicker({
   optional = true,
   selectProps,
   error,
+  presence = false,
+  disabled = false,
 }: {
   value: number | null;
   onChange: (formId: number | null) => void;
@@ -82,11 +89,17 @@ export function FormPicker({
   >;
   /** The field's error, under the Select. */
   error?: ReactNode;
+  /** An Event's Presence: separate answers only, no change note. */
+  presence?: boolean;
+  disabled?: boolean;
 }) {
   const id = useId();
   const forms = useForms();
   const readsEverything = useCapability('manageRoles').data === true;
-  const placeable = (forms.data ?? []).filter((form) => !form.archivedAt);
+  const placeable = (forms.data ?? []).filter(
+    (form) =>
+      !form.archivedAt && (!presence || form.instanceMode === 'separate'),
+  );
   const known = new Map<number, { title: string; mode: InstanceMode | null }>(
     placeable.map((form) => [
       form.id,
@@ -116,7 +129,7 @@ export function FormPicker({
     })),
   ];
   const chosen = value === null ? undefined : known.get(value);
-  const changing = initial !== null && value !== initial.formId;
+  const changing = !presence && initial !== null && value !== initial.formId;
   return (
     <div data-slot="form-picker" className="grid gap-1.5">
       <label htmlFor={`${id}-form`} className="text-sm font-medium">
@@ -130,7 +143,7 @@ export function FormPicker({
         {...selectProps}
         value={value === null ? (optional ? NONE : '') : String(value)}
         options={options}
-        disabled={forms.isPending && !initial}
+        disabled={disabled || (forms.isPending && !initial)}
         onValueChange={(next) =>
           onChange(next === NONE || next === '' ? null : Number(next))
         }

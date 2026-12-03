@@ -97,8 +97,17 @@ export function readsEventAttendance(
  * Event (#1098, R63) shows its first and last day — the one before its
  * exclusive end — carrying the times an untick would give it. An Event that
  * already spans days was decided by its author: the box never ticks itself.
+ * Its Presence (R67, #1241) needs the Form on its loc, which the Calendar
+ * read does not carry: `presenceFormId`, read by the sheet first.
  */
-export function eventFormValuesFor(event: EventPresentation): EventFormValues {
+export function eventFormValuesFor(
+  event: EventPresentation,
+  presenceFormId: number | null = null,
+): EventFormValues {
+  const presence = event.presence ?? null;
+  const difficulty = presence?.difficulty ?? null;
+  const rating = presence?.rating ?? null;
+  const points = difficulty !== null && rating !== null;
   return {
     title: event.title,
     type: event.type,
@@ -120,6 +129,11 @@ export function eventFormValuesFor(event: EventPresentation): EventFormValues {
     allDay: event.allDay,
     allDayTouched: event.multiDay,
     announce: false,
+    presence: presence !== null,
+    presenceFormId: presence === null ? null : presenceFormId,
+    presencePoints: points,
+    presenceDifficulty: points ? String(difficulty) : '',
+    presenceRating: points ? String(rating) : '',
   };
 }
 

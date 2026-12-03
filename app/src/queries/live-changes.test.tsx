@@ -252,6 +252,52 @@ describe('live change signals (#961)', () => {
     }
   });
 
+  // R67 Presence (#1241): the managers' count rises as Members give the
+  // code, without reading every open Calendar again on each one.
+  it('a code given refreshes only the lists of who came; a Presence setup refreshes the Events', async () => {
+    const entries = setup();
+    const entriesJoined = await joined();
+    act(() =>
+      entriesJoined.onChange({
+        payload: { table: 'event_presence_entries', op: 'INSERT' },
+      }),
+    );
+    await waitFor(() =>
+      expect(entries.invalidate).toHaveBeenCalledWith(
+        { queryKey: keys.events.presenceAll },
+        LIVE,
+      ),
+    );
+    // The Event loc's view (`present`, `can_answer`) follows both (#1242).
+    expect(entries.invalidate).toHaveBeenCalledWith(
+      { queryKey: keys.forms.all },
+      LIVE,
+    );
+    expect(entries.invalidate).toHaveBeenCalledTimes(2);
+    entries.unmount();
+
+    resetSupabaseMock();
+    const presence = setup();
+    const presenceJoined = await joined();
+    act(() =>
+      presenceJoined.onChange({
+        payload: { table: 'event_presence', op: 'UPDATE' },
+      }),
+    );
+    await waitFor(() =>
+      expect(presence.invalidate).toHaveBeenCalledWith(
+        { queryKey: keys.events.all },
+        LIVE,
+      ),
+    );
+    expect(presence.invalidate).toHaveBeenCalledWith(
+      { queryKey: keys.forms.all },
+      LIVE,
+    );
+    expect(presence.invalidate).toHaveBeenCalledTimes(2);
+    presence.unmount();
+  });
+
   // forms_read reads the caller's Group Roles and live level: a change of
   // either changes which Forms the list shows.
   it('a Group Role or a Role change refreshes the Forms family (R67)', async () => {

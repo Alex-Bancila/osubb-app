@@ -21,6 +21,9 @@ const memberRoutes = [
   '/tracker/:taskId',
   '/tracker/membru/:id',
   '/calendar',
+  // R67 (#1241): an Event's list of those present and its Presence Code.
+  '/calendar/prezenta/:eventId',
+  '/calendar/prezenta/:eventId/cod',
   '/grupuri',
   '/grupuri/:groupId',
   // Links to the Cereri page before #973; App.tsx forwards them to Taskuri.

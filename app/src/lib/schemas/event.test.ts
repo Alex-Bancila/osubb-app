@@ -49,6 +49,11 @@ const valid: EventFormValues = {
   allDay: false,
   allDayTouched: false,
   announce: false,
+  presence: false,
+  presenceFormId: null,
+  presencePoints: false,
+  presenceDifficulty: '',
+  presenceRating: '',
 };
 const schema = (actorLevel = 5) => eventSchema(options, actorLevel, { now });
 const check = (patch: Partial<EventFormValues>, actorLevel = 5) => {
@@ -72,6 +77,7 @@ describe('eventSchema', () => {
       minLevel: 0,
       campaignId: null,
       announce: false,
+      presence: null,
     });
   });
 
@@ -201,6 +207,9 @@ it('maps every reason an Event command raises to an Event field', () => {
       'description',
       'minLevel',
       'campaignId',
+      'presenceFormId',
+      'presenceDifficulty',
+      'presenceRating',
     ],
     [
       'title_too_short',
@@ -218,8 +227,75 @@ it('maps every reason an Event command raises to an Event field', () => {
       'event_min_level_below_group',
       'event_min_level_above_actor',
       'invalid_campaign',
+      // R67 (#1239): Presence, from create_event and set_event_presence.
+      'presence_form_required',
+      'presence_points_incomplete',
+      'invalid_difficulty',
+      'invalid_rating',
+      'single_form_not_allowed_for_event',
+      'form_not_found',
+      'form_archived',
+      'presence_points_forbidden',
     ],
   );
+});
+
+// R67 §C (#1241): Prezență cu cod — a Form is required, the points both or
+// neither, and only what is ticked reaches the commands.
+describe('Presence', () => {
+  it('needs a Form once ticked, and both points once those are ticked', () => {
+    expect(check({ presence: true })).toEqual([
+      'presenceFormId: presence_form_required',
+    ]);
+    expect(
+      check({ presence: true, presenceFormId: 4, presencePoints: true }),
+    ).toEqual([
+      'presenceDifficulty: invalid_difficulty',
+      'presenceRating: invalid_rating',
+    ]);
+    expect(
+      check({
+        presence: true,
+        presenceFormId: 4,
+        presencePoints: true,
+        presenceDifficulty: '3',
+      }),
+    ).toEqual(['presenceRating: invalid_rating']);
+    // Unticked, whatever the fields still hold is not judged.
+    expect(check({ presence: false, presencePoints: true })).toEqual([]);
+  });
+
+  it('sends the Form and the points ticked, and nothing unticked', () => {
+    const draft = (patch: Partial<EventFormValues>) =>
+      schema().parse({ ...valid, ...patch }).presence;
+    expect(draft({})).toBeNull();
+    expect(
+      draft({ presence: false, presenceFormId: 4, presencePoints: true }),
+    ).toBeNull();
+    expect(draft({ presence: true, presenceFormId: 4 })).toEqual({
+      formId: 4,
+      difficulty: null,
+      rating: null,
+    });
+    expect(
+      draft({
+        presence: true,
+        presenceFormId: 4,
+        presencePoints: false,
+        presenceDifficulty: '3',
+        presenceRating: '5',
+      }),
+    ).toEqual({ formId: 4, difficulty: null, rating: null });
+    expect(
+      draft({
+        presence: true,
+        presenceFormId: 4,
+        presencePoints: true,
+        presenceDifficulty: '3',
+        presenceRating: '5',
+      }),
+    ).toEqual({ formId: 4, difficulty: 3, rating: 5 });
+  });
 });
 
 // #1098 (ruling R63): Toată ziua. The form shows the last day inclusive; the

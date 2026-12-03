@@ -960,6 +960,8 @@ const REASON_COPY = new Map<string, string>([
     'Membrul nu este pe lista celor prezenți. Reîncarcă pagina.',
   ],
   ['presence_removed', 'Prezența la acest eveniment a fost retrasă deja.'],
+  // The points dialog's own check (#1241): a change must change something.
+  ['presence_points_unchanged', 'Alege alte puncte decât cele de acum.'],
   /*
    * ---- #1143 (audit M27, L83): the refusals that had no copy ----
    * The audit's 22 (event_not_visible is now event_not_found, above), then
