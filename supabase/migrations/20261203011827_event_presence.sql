@@ -434,6 +434,12 @@ begin
     if v_presence.started_at is not null then
       raise sqlstate 'PT409' using message = 'event_presence_started';
     end if;
+    -- Removing Presence takes its points off too, which needs what taking
+    -- them off alone needs (below).
+    if v_presence.difficulty is not null
+       and not coalesce(private.can_award_in_group(p_event.group_id), false) then
+      raise exception using errcode = '42501', message = 'presence_points_forbidden';
+    end if;
     delete from public.event_presence where event_id = p_event.id;
     return null;
   end if;
@@ -532,7 +538,7 @@ end;
 $$;
 
 comment on function private.apply_event_presence(public.events, uuid, bigint, integer, integer) is
-  'R67 (#1239): the effect of setting an Event''s Presence, after the caller''s gate (set_event_presence''s, or create_event''s for the Event it just wrote). A full-state replace of the setup: p_form_id null removes Presence (PT409 event_presence_started once a code was given; its instance goes with it). After the first code the same setup is a no-op and any change is PT409 event_presence_started (#1240 changes the points). Otherwise: PT409 event_cancelled for a cancelled Event; a new Form held FOR SHARE and seen by the caller as in Formulare (PT404 form_not_found: below its Minimum Level, or below level 6 archived or without a Group Role anywhere), PT409 form_archived, PT400 single_form_not_allowed_for_event; a change of the points (added, changed or taken off) needs private.can_award_in_group on the Event''s Group (42501 presence_points_forbidden), and their setter becomes points_set_by. A new Form gets a new instance (the Event''s Group, its title cut to 240) and its old one is released (private.release_presence_instance); a new Presence gets form_open_until (private.presence_form_open_until) and its secret. Returns the row, or null when Presence was removed or absent. Granted to nobody.';
+  'R67 (#1239): the effect of setting an Event''s Presence, after the caller''s gate (set_event_presence''s, or create_event''s for the Event it just wrote). A full-state replace of the setup: p_form_id null removes Presence (PT409 event_presence_started once a code was given; 42501 presence_points_forbidden when it has points and the caller lacks private.can_award_in_group; its instance goes with it). After the first code the same setup is a no-op and any change is PT409 event_presence_started (#1240 changes the points). Otherwise: PT409 event_cancelled for a cancelled Event; a new Form held FOR SHARE and seen by the caller as in Formulare (PT404 form_not_found: below its Minimum Level, or below level 6 archived or without a Group Role anywhere), PT409 form_archived, PT400 single_form_not_allowed_for_event; a change of the points (added, changed or taken off) needs private.can_award_in_group on the Event''s Group (42501 presence_points_forbidden), and their setter becomes points_set_by. A new Form gets a new instance (the Event''s Group, its title cut to 240) and its old one is released (private.release_presence_instance); a new Presence gets form_open_until (private.presence_form_open_until) and its secret. Returns the row, or null when Presence was removed or absent. Granted to nobody.';
 revoke execute on function private.apply_event_presence(public.events, uuid, bigint, integer, integer) from public, anon, authenticated, service_role;
 
 -- 4e. set_event_presence -------------------------------------------------------

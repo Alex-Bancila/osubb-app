@@ -23,7 +23,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(89);
+select plan(90);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12390000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -255,6 +255,15 @@ select is(array[(pg_temp.presence(pg_temp.ev('Org #1239'))).difficulty::text,
                 (pg_temp.presence(pg_temp.ev('Org #1239'))).rating::text,
                 (pg_temp.presence(pg_temp.ev('Org #1239'))).points_set_by::text],
   array['6', '3', pg_temp.u(1)::text], 'and the approver becomes points_set_by');
+
+-- Its creator manages it but awards nothing on the Organization Group, so
+-- they may not take the points off by removing Presence either.
+select pg_temp.as_member(7);
+select throws_ok(
+  $$ select public.set_event_presence(pg_temp.ev('Org #1239'), null) $$,
+  '42501', 'presence_points_forbidden',
+  'removing Presence that has points needs the right to set them');
+reset role;
 
 -- ==================== 3. The code's window ====================
 
