@@ -115,7 +115,9 @@ export function PresenceFields({
   return (
     <fieldset
       data-slot="presence-fields"
-      disabled={disabled || started}
+      // Each control locks itself once started; the fieldset would lock the
+      // hint that explains the code too.
+      disabled={disabled}
       className="grid gap-3 rounded-md border border-border p-3"
     >
       <legend className="sr-only">Prezență</legend>

@@ -5,6 +5,7 @@ vi.mock('../lib/supabase', () => ({ supabase: {} }));
 import {
   awardsPresencePoints,
   CODE_GRACE_MS,
+  CODE_RETRY_MS,
   formClosed,
   nextCodeRead,
   owingForm,
@@ -208,6 +209,17 @@ describe('Presence for an Event’s managers (R67, #1241)', () => {
         ask(refused('presence_not_open'), new Date('2031-06-10T15:00:00Z')),
       ).toBe(false);
       expect(ask(refused('presence_stopped'), opensAt)).toBe(false);
+    });
+
+    it('again and again after a lost connection, on a screen nobody touches', () => {
+      const lost = {
+        state: {
+          status: 'error',
+          data: undefined,
+          error: new TypeError('Failed to fetch'),
+        },
+      };
+      expect(ask(lost)).toBe(CODE_RETRY_MS);
     });
   });
 });

@@ -239,6 +239,14 @@ describe('Prezență cu cod in the Event form (R67, #1241)', () => {
     expect(presenceBox()).toHaveAttribute('aria-disabled', 'true');
     expect(pointsBox()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('combobox', { name: 'Formular' })).toBeDisabled();
+    expect(screen.getByRole('spinbutton', { name: 'Nota' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.queryByText(PRESENCE_SETTER_NOTICE)).not.toBeInTheDocument();
+    // What the code is stays readable.
+    expect(
+      screen.getByRole('button', { name: 'Despre prezență' }),
+    ).toBeEnabled();
   });
 });

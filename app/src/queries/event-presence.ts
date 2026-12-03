@@ -270,11 +270,17 @@ export const CODE_GRACE_MS = 300;
 const CODE_MIN_MS = 1000;
 /** A timer longer than this is set again later, not trusted to fire. */
 const CODE_MAX_MS = HOUR;
+/**
+ * After a failed read that is not a refusal (the room's Wi-Fi dropped): a
+ * screen nobody is touching keeps trying on its own.
+ */
+export const CODE_RETRY_MS = 15_000;
 
 /**
  * When to ask for the number again: just after it expires; or, while the
- * code's window has not opened, when it opens. Never for any other refusal
- * (stopped, cancelled, closed): the screen says so and waits.
+ * code's window has not opened, when it opens; or, after a lost connection,
+ * every `CODE_RETRY_MS`. Never for any other refusal (stopped, cancelled,
+ * closed): the screen says so and waits.
  */
 export function nextCodeRead(
   query: Pick<Query<PresenceCode>, 'state'>,
@@ -291,7 +297,7 @@ export function nextCodeRead(
       opensAt.getTime() > now
     )
       return until(opensAt.getTime());
-    return false;
+    return refusalOf(error) === null ? CODE_RETRY_MS : false;
   }
   return data ? until(Date.parse(data.expiresAt)) : false;
 }
