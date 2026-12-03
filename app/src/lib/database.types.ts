@@ -713,6 +713,7 @@ export type Database = {
           event_id: number
           form_instance_id: number
           form_open_until: string
+          form_reopened_at: string | null
           points_set_by: string | null
           rating: number | null
           started_at: string | null
@@ -726,6 +727,7 @@ export type Database = {
           event_id: number
           form_instance_id: number
           form_open_until: string
+          form_reopened_at?: string | null
           points_set_by?: string | null
           rating?: number | null
           started_at?: string | null
@@ -738,6 +740,7 @@ export type Database = {
           event_id?: number
           form_instance_id?: number
           form_open_until?: string
+          form_reopened_at?: string | null
           points_set_by?: string | null
           rating?: number | null
           started_at?: string | null
@@ -789,6 +792,10 @@ export type Database = {
           event_id: number
           form_sent_at: string | null
           member_id: string
+          no_points_reason: string | null
+          removed_at: string | null
+          removed_by: string | null
+          task_id: number | null
         }
         ComputedFields: never
         Insert: {
@@ -797,6 +804,10 @@ export type Database = {
           event_id: number
           form_sent_at?: string | null
           member_id: string
+          no_points_reason?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
+          task_id?: number | null
         }
         Update: {
           code_given_at?: string
@@ -804,6 +815,10 @@ export type Database = {
           event_id?: number
           form_sent_at?: string | null
           member_id?: string
+          no_points_reason?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
+          task_id?: number | null
         }
         Relationships: [
           {
@@ -832,6 +847,41 @@ export type Database = {
             columns: ["member_id"]
             isOneToOne: false
             referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_presence_entries_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "my_points"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "event_presence_entries_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_presence_entries_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_presence_entries_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "task_queue_summary"
+            referencedColumns: ["task_id"]
+          },
+          {
+            foreignKeyName: "event_presence_entries_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
         ]
@@ -5201,6 +5251,10 @@ export type Database = {
         }[]
       }
       presence_code: { Args: { p_event_id: number }; Returns: Json }
+      preview_event_presence_points: {
+        Args: { p_difficulty: number; p_event_id: number; p_rating: number }
+        Returns: Json
+      }
       preview_task_update: {
         Args: {
           p_assignment_mode: string
@@ -5370,6 +5424,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      remove_event_presence: {
+        Args: { p_event_id: number; p_member_id: string }
+        Returns: Json
+      }
       remove_group_member: {
         Args: { p_group_id: number; p_member_id: string }
         Returns: {
@@ -5382,6 +5440,28 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "group_members"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      reopen_presence_form: {
+        Args: { p_event_id: number }
+        Returns: {
+          created_at: string
+          difficulty: number | null
+          event_id: number
+          form_instance_id: number
+          form_open_until: string
+          form_reopened_at: string | null
+          points_set_by: string | null
+          rating: number | null
+          started_at: string | null
+          stopped_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "event_presence"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -5748,6 +5828,7 @@ export type Database = {
           event_id: number
           form_instance_id: number
           form_open_until: string
+          form_reopened_at: string | null
           points_set_by: string | null
           rating: number | null
           started_at: string | null
@@ -5760,6 +5841,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_event_presence_points: {
+        Args: {
+          p_difficulty: number
+          p_event_id: number
+          p_rating: number
+          p_reason: string
+          p_reopen_form?: boolean
+        }
+        Returns: Json
       }
       set_event_rsvp: {
         Args: { p_event_id: number; p_status: string }
@@ -6065,6 +6156,7 @@ export type Database = {
           event_id: number
           form_instance_id: number
           form_open_until: string
+          form_reopened_at: string | null
           points_set_by: string | null
           rating: number | null
           started_at: string | null

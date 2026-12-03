@@ -490,6 +490,11 @@ it.each([
   'invalid_presence_code',
   'presence_code_invalid',
   'presence_required',
+  // #1240: the points after the first code, reopening, taking off the list.
+  'presence_form_open',
+  'presence_form_not_owed',
+  'presence_entry_not_found',
+  'presence_removed',
 ])('has Romanian copy for the Form reason %s', (reason) => {
   const copy = reasonCopy(reason);
   expect(copy).toBeDefined();
