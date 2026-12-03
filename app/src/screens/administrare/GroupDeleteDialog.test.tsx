@@ -32,6 +32,7 @@ const EMPTY: GroupDeletePreview = {
   campaigns: 0,
   applications: 0,
   requests: 0,
+  resources: 0,
   formInstances: 0,
   protected: false,
 };
@@ -116,8 +117,11 @@ it('turns the preview into Romanian counts, only the non-zero ones', () => {
     '7 membri din grup (conturile lor rămân)',
   ]);
   expect(groupDeleteItems(EMPTY)).toEqual([]);
-  expect(groupDeleteItems({ ...EMPTY, requests: 1, members: 1 })).toEqual([
+  expect(
+    groupDeleteItems({ ...EMPTY, requests: 1, resources: 2, members: 1 }),
+  ).toEqual([
     '1 cerere de activitate realizată',
+    '2 resurse',
     '1 membru din grup (conturile lor rămân)',
   ]);
 });

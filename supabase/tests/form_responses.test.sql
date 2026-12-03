@@ -154,8 +154,8 @@ reset role;
 select pg_temp.as_member(4);
 select throws_ok($$ select public.send_form_response(pg_temp.i('Anunț #1233r'), pg_temp.required_only(), 'announcement', null) $$,
   'PT400', 'invalid_via', 'an item kind without its id is malformed');
-select throws_ok($$ select public.send_form_response(pg_temp.i('Anunț #1233r'), pg_temp.required_only(), 'resource', 1) $$,
-  'PT400', 'invalid_via', 'an item kind other than an Announcement is malformed');
+select throws_ok($$ select public.send_form_response(pg_temp.i('Anunț #1233r'), pg_temp.required_only(), 'task', 1) $$,
+  'PT400', 'invalid_via', 'an item kind other than an Announcement or a Resource is malformed');
 select throws_ok($$ select public.send_form_response(pg_temp.i('Anunț #1233r'), '{}', null, null) $$,
   'PT400', 'invalid_answers', 'answers that are not a list are malformed');
 select throws_ok($$ select public.send_form_response(pg_temp.i('Anunț #1233r'),
