@@ -29,8 +29,9 @@ type Bound = Pick<
  * The fields an Announcement is written with, shared by "Anunț nou" and
  * "Editează anunțul" (#930) so the two can never drift: Titlu, Mesaj, Termen,
  * then the Origin (`origin`: a picker when composing, read-only when editing),
- * Cine îl vede, Prioritate, anything the caller adds (`extra`), and the
- * Attached Links (up to ten, ruling R46). They are the children of the
+ * Cine îl vede, Prioritate, anything the caller adds (`extra`), the
+ * Attached Links (up to ten, ruling R46) and the Form placed on it
+ * (`formPicker`, R67). They are the children of the
  * form's own column: its gap is what separates them.
  */
 export function AnnouncementFields({
@@ -40,6 +41,7 @@ export function AnnouncementFields({
   levelChoices,
   origin,
   extra,
+  formPicker,
 }: {
   draft: AnnouncementDraft;
   onChange: (patch: Partial<AnnouncementDraft>) => void;
@@ -47,6 +49,7 @@ export function AnnouncementFields({
   levelChoices: readonly MinimumLevelOption[];
   origin: ReactNode;
   extra?: ReactNode;
+  formPicker?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -133,6 +136,7 @@ export function AnnouncementFields({
         form={form}
         name="links"
       />
+      {formPicker}
     </>
   );
 }

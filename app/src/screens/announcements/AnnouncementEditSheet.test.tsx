@@ -22,7 +22,63 @@ vi.mock('../../lib/auth', () => ({
 vi.mock('../../lib/capabilities', () => ({
   useCapability: () => ({ data: true }),
 }));
+// R67 (#1235): the Form an Announcement carries is read on its own, and the
+// picker lists the Forms the viewer may place.
+const placed = vi.hoisted(() => ({
+  form: null as { formId: number; instanceId: number } | null,
+  mode: 'separate' as 'separate' | 'single',
+}));
+vi.mock('../../queries/form-answers', () => ({
+  useAnnouncementForm: () => ({
+    data: placed.form,
+    isPending: false,
+    isError: false,
+  }),
+  useFormInstanceView: (instanceId: number | null) => ({
+    data:
+      instanceId === null
+        ? undefined
+        : {
+            form: {
+              id: placed.form?.formId,
+              title: 'Feedback după eveniment',
+              description: null,
+              instanceMode: placed.mode,
+            },
+          },
+    isPending: false,
+  }),
+}));
+vi.mock('../../queries/forms', () => ({
+  useForms: () => ({
+    data: [
+      {
+        id: 7,
+        title: 'Feedback după eveniment',
+        description: null,
+        instanceMode: 'separate',
+        minLevel: 0,
+        archivedAt: null,
+        updatedAt: '2026-12-01T10:00:00Z',
+        questionCount: 3,
+      },
+      {
+        id: 9,
+        title: 'Chestionar anual',
+        description: null,
+        instanceMode: 'single',
+        minLevel: 0,
+        archivedAt: null,
+        updatedAt: '2026-12-01T10:00:00Z',
+        questionCount: 5,
+      },
+    ],
+    isPending: false,
+    isError: false,
+  }),
+}));
 
+import { chooseOption } from '../../test/select';
 import AnnouncementEditSheet from './AnnouncementEditSheet';
 import type { AnnouncementPresentation } from './announcements-presentation';
 
@@ -66,6 +122,67 @@ function pending(): AnnouncementPresentation {
 
 beforeEach(() => {
   resetSupabaseMock();
+  placed.form = null;
+  placed.mode = 'separate';
+});
+
+describe('AnnouncementEditSheet and its Form (R67, #1235)', () => {
+  it('opens on the Form the Announcement carries, warns before taking it off, and sends only that', async () => {
+    const user = userEvent.setup();
+    placed.form = { formId: 7, instanceId: 31 };
+    supabaseMock.select.mockResolvedValueOnce({
+      data: [{ id: 3 }],
+      error: null,
+    });
+    const onSaved = vi.fn();
+    renderSheet(
+      <AnnouncementEditSheet
+        announcement={{ ...pending(), approvalStatus: 'approved' }}
+        open
+        onOpenChange={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Editează anunțul' });
+    const picker = within(sheet).getByRole('combobox', {
+      name: 'Formular (opțional)',
+    });
+    expect(picker).toHaveTextContent('Feedback după eveniment');
+    expect(sheet).toHaveTextContent(
+      'Răspunsurile de aici sunt doar ale acestui anunț.',
+    );
+    expect(sheet).not.toHaveTextContent('se scoate de aici');
+
+    await chooseOption(user, picker, 'Fără formular');
+    expect(sheet).toHaveTextContent(
+      'Formularul pus acum se scoate de aici și locul lui se închide',
+    );
+    await user.click(
+      within(sheet).getByRole('button', { name: 'Salvează modificările' }),
+    );
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(supabaseMock.update).toHaveBeenCalledWith({ form_id: null });
+  });
+
+  it('says a single set of answers goes to BC when one is chosen', async () => {
+    const user = userEvent.setup();
+    renderSheet(
+      <AnnouncementEditSheet
+        announcement={{ ...pending(), approvalStatus: 'approved' }}
+        open
+        onOpenChange={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Editează anunțul' });
+    const picker = within(sheet).getByRole('combobox', {
+      name: 'Formular (opțional)',
+    });
+    expect(picker).toHaveTextContent('Fără formular');
+    await chooseOption(user, picker, /^Chestionar anual/);
+    expect(sheet).toHaveTextContent('Răspunsurile merg la BC.');
+    expect(sheet).toHaveTextContent('le citesc doar BC și Moderatorul');
+  });
 });
 
 describe('AnnouncementEditSheet in review mode (spec 2026-10-11)', () => {

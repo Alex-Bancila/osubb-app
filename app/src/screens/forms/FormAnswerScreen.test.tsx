@@ -1,0 +1,470 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  FormInstanceView,
+  InstanceQuestion,
+} from '../../queries/form-answers';
+import { draftStorageKey } from './answer-draft';
+
+const state = vi.hoisted(() => ({
+  memberId: 'member-1',
+  view: undefined as FormInstanceView | null | undefined,
+  send: vi.fn(),
+  pending: false,
+}));
+
+vi.mock('../../lib/supabase', () => ({ supabase: {} }));
+vi.mock('../../lib/auth', () => ({
+  useAuth: () => ({ session: { user: { id: state.memberId } } }),
+}));
+vi.mock('../../queries/form-answers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../queries/form-answers')>()),
+  useFormInstanceView: () => ({
+    data: state.view,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useSendFormResponse: () => ({ mutate: state.send, isPending: state.pending }),
+}));
+vi.mock('../../queries/profile', () => ({
+  useMyProfile: () => ({
+    data: { full_name: 'Ana Pop', role: 'voluntar' },
+  }),
+}));
+vi.mock('../../queries/reference', () => ({
+  useRoles: () => ({
+    data: new Map([
+      ['voluntar', { name: 'Voluntar' }],
+      ['recrut', { name: 'Recrut' }],
+    ]),
+  }),
+  useGroups: () => ({ data: new Map([[5, { id: 5, name: 'IT' }]]) }),
+}));
+
+import { FormAnswerError, SEND_FAILED } from '../../queries/form-answers';
+import FormAnswerScreen from './FormAnswerScreen';
+
+function question(
+  id: number,
+  type: InstanceQuestion['type'],
+  text: string,
+  extra: Partial<InstanceQuestion> = {},
+): InstanceQuestion {
+  return {
+    id,
+    position: id,
+    type,
+    text,
+    required: false,
+    scaleMinLabel: null,
+    scaleMaxLabel: null,
+    reworded: [],
+    options: [],
+    ...extra,
+  };
+}
+
+const NAME = question(1, 'short_text', 'Cum te cheamă pe Discord?', {
+  required: true,
+});
+const IDEAS = question(2, 'long_text', 'Ce ai schimba?');
+const DAY = question(3, 'single_choice', 'Ce zi ți se potrivește?', {
+  required: true,
+  options: [
+    { id: 31, position: 1, label: 'Luni', reworded: [] },
+    { id: 32, position: 2, label: 'Marți', reworded: [] },
+  ],
+});
+const TOPICS = question(4, 'multiple_choice', 'Ce te interesează?', {
+  options: [
+    { id: 41, position: 1, label: 'Design', reworded: [] },
+    { id: 42, position: 2, label: 'Cod', reworded: [] },
+    { id: 43, position: 3, label: 'Marketing', reworded: [] },
+  ],
+});
+const RATING = question(5, 'scale', 'Cât de util a fost?', {
+  scaleMinLabel: 'deloc',
+  scaleMaxLabel: 'foarte',
+});
+
+function view(extra: Partial<FormInstanceView> = {}): FormInstanceView {
+  return {
+    instance: {
+      id: 31,
+      formId: 7,
+      label: 'Training IT',
+      groupId: 5,
+      closedAt: null,
+      answersStoppedAt: null,
+      createdAt: '2026-12-01T10:00:00Z',
+    },
+    form: {
+      id: 7,
+      title: 'Feedback după eveniment',
+      description: 'Durează două minute.',
+      instanceMode: 'separate',
+    },
+    questions: [NAME, IDEAS, DAY, TOPICS, RATING],
+    items: [
+      {
+        kind: 'announcement',
+        id: 4,
+        title: 'Training IT',
+        groupId: 5,
+        approvalStatus: 'approved',
+      },
+    ],
+    canAnswer: true,
+    canReadResponses: false,
+    canManageAnswers: false,
+    responseCount: null,
+    ownResponse: null,
+    ...extra,
+  };
+}
+
+function show(path = '/formular/31?anunt=4') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/formular/:instanceId" element={<FormAnswerScreen />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const card = (text: string) =>
+  screen
+    .getByRole('heading', { level: 2, name: new RegExp(`^${text}`) })
+    .closest<HTMLElement>('[data-question-id]') as HTMLElement;
+
+beforeEach(() => {
+  localStorage.clear();
+  state.memberId = 'member-1';
+  state.view = view();
+  state.send.mockReset();
+  state.pending = false;
+});
+
+describe('Answering a Form (R67 §D page 4, #1235)', () => {
+  it('says who answers, sets every question on one page, and that a sent Response is final', () => {
+    show();
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Feedback după eveniment',
+      }),
+    ).toBeVisible();
+    expect(screen.getByText('Anunț · IT')).toBeVisible();
+    expect(
+      document.querySelector('[data-slot="answering-as"]'),
+    ).toHaveTextContent('Răspunzi ca Ana Pop · Voluntar');
+    expect(screen.getByText('* Obligatoriu')).toBeVisible();
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5);
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Cum te cheamă pe Discord? (obligatoriu)',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Odată trimis, răspunsul nu se mai schimbă.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Trimite' })).toBeEnabled();
+    expect(document.querySelector('[data-form-state]')).toHaveAttribute(
+      'data-form-state',
+      'open',
+    );
+  });
+
+  it('shows its own checks under each question before anything is sent', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole('button', { name: 'Trimite' }));
+    expect(state.send).not.toHaveBeenCalled();
+    expect(card('Cum te cheamă')).toHaveTextContent(
+      'Răspunde la această întrebare.',
+    );
+    expect(card('Ce zi')).toHaveTextContent('Răspunde la această întrebare.');
+    expect(card('Ce ai schimba')).not.toHaveTextContent('Răspunde');
+    // The first question in error takes the focus.
+    expect(within(card('Cum te cheamă')).getByRole('textbox')).toHaveFocus();
+
+    await user.type(within(card('Cum te cheamă')).getByRole('textbox'), 'ana');
+    expect(card('Cum te cheamă')).not.toHaveTextContent(
+      'Răspunde la această întrebare.',
+    );
+  });
+
+  it('refuses a text above its limit as the server would, counting near it', async () => {
+    const user = userEvent.setup();
+    show();
+    const field = within(card('Cum te cheamă')).getByRole('textbox');
+    await user.click(field);
+    await user.paste('a'.repeat(401));
+    expect(card('Cum te cheamă')).toHaveTextContent('401 / 400');
+    await user.click(screen.getByRole('button', { name: 'Trimite' }));
+    expect(card('Cum te cheamă')).toHaveTextContent(
+      'Cel mult 400 de caractere.',
+    );
+    expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it('sends one answer per question answered, in the Form’s order, through the item it was opened from', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.type(
+      within(card('Cum te cheamă')).getByRole('textbox'),
+      '  ana.pop  ',
+    );
+    await user.click(screen.getByRole('radio', { name: 'Marți' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Marketing' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Design' }));
+    await user.click(screen.getByRole('radio', { name: '4' }));
+    await user.click(screen.getByRole('button', { name: 'Trimite' }));
+    expect(state.send).toHaveBeenCalledTimes(1);
+    expect(state.send.mock.calls[0]?.[0]).toEqual({
+      instanceId: 31,
+      via: { kind: 'announcement', id: 4 },
+      answers: [
+        { question_id: 1, text: 'ana.pop' },
+        { question_id: 3, option_ids: [32] },
+        { question_id: 4, option_ids: [41, 43] },
+        { question_id: 5, scale: 4 },
+      ],
+    });
+  });
+
+  it('puts the server’s refusal under the question it names', async () => {
+    const user = userEvent.setup();
+    state.send.mockImplementation(
+      (_: unknown, handlers: { onError: (error: unknown) => void }) =>
+        handlers.onError(
+          new FormAnswerError(
+            {
+              code: '22023',
+              message: 'answer_required',
+              details: 'question_id=3',
+            },
+            SEND_FAILED,
+          ),
+        ),
+    );
+    // The page's own check passes: the server knows better (a reload missed).
+    state.view = view({ questions: [NAME, { ...DAY, required: false }] });
+    show();
+    await user.type(within(card('Cum te cheamă')).getByRole('textbox'), 'ana');
+    await user.click(screen.getByRole('button', { name: 'Trimite' }));
+    expect(card('Ce zi')).toHaveTextContent('Răspunde la această întrebare.');
+    expect(screen.getByRole('radio', { name: 'Luni' })).toHaveFocus();
+  });
+
+  it('says a refusal no question owns above Trimite', async () => {
+    const user = userEvent.setup();
+    state.send.mockImplementation(
+      (_: unknown, handlers: { onError: (error: unknown) => void }) =>
+        handlers.onError(
+          new FormAnswerError(
+            { code: 'P0001', message: 'form_already_answered' },
+            SEND_FAILED,
+          ),
+        ),
+    );
+    show();
+    await user.type(within(card('Cum te cheamă')).getByRole('textbox'), 'ana');
+    await user.click(screen.getByRole('radio', { name: 'Luni' }));
+    await user.click(screen.getByRole('button', { name: 'Trimite' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Ai trimis deja răspunsul la acest formular.',
+    );
+  });
+
+  describe('the draft kept on this device', () => {
+    const key = draftStorageKey('member-1', 31);
+
+    it('keeps a half-answered Form on this device only, and brings it back', async () => {
+      const user = userEvent.setup();
+      const first = show();
+      await user.type(
+        within(card('Ce ai schimba')).getByRole('textbox'),
+        'Mai multe pauze',
+      );
+      await user.click(screen.getByRole('radio', { name: 'Marți' }));
+      // Nothing reaches the server before Trimite.
+      expect(state.send).not.toHaveBeenCalled();
+      expect(JSON.parse(localStorage.getItem(key) ?? '{}')).toEqual({
+        2: { text: 'Mai multe pauze' },
+        3: { optionIds: [32] },
+      });
+      first.unmount();
+
+      show();
+      expect(within(card('Ce ai schimba')).getByRole('textbox')).toHaveValue(
+        'Mai multe pauze',
+      );
+      expect(screen.getByRole('radio', { name: 'Marți' })).toBeChecked();
+    });
+
+    it('is never another account’s, nor another loc’s', () => {
+      localStorage.setItem(
+        draftStorageKey('member-2', 31),
+        JSON.stringify({ 2: { text: 'al altcuiva' } }),
+      );
+      localStorage.setItem(
+        draftStorageKey('member-1', 30),
+        JSON.stringify({ 2: { text: 'alt loc' } }),
+      );
+      show();
+      expect(within(card('Ce ai schimba')).getByRole('textbox')).toHaveValue(
+        '',
+      );
+    });
+
+    it('drops an option the Form no longer has', () => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ 3: { optionIds: [99] }, 4: { optionIds: [42, 99] } }),
+      );
+      show();
+      expect(screen.getByRole('radio', { name: 'Luni' })).not.toBeChecked();
+      expect(screen.getByRole('radio', { name: 'Marți' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Cod' })).toBeChecked();
+    });
+
+    it('is dropped once the Response is sent', async () => {
+      const user = userEvent.setup();
+      state.send.mockImplementation(
+        (_: unknown, handlers: { onSuccess: () => void }) =>
+          handlers.onSuccess(),
+      );
+      show();
+      await user.type(
+        within(card('Cum te cheamă')).getByRole('textbox'),
+        'ana',
+      );
+      await user.click(screen.getByRole('radio', { name: 'Luni' }));
+      expect(localStorage.getItem(key)).not.toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Trimite' }));
+      expect(localStorage.getItem(key)).toBeNull();
+    });
+
+    it('is dropped once the loc closes, and kept while its answers are stopped', () => {
+      localStorage.setItem(key, JSON.stringify({ 2: { text: 'ceva' } }));
+      state.view = view({
+        canAnswer: false,
+        instance: {
+          ...view().instance,
+          answersStoppedAt: '2026-12-02T08:00:00Z',
+        },
+      });
+      const stopped = show();
+      expect(localStorage.getItem(key)).not.toBeNull();
+      stopped.unmount();
+
+      state.view = view({
+        canAnswer: false,
+        instance: { ...view().instance, closedAt: '2026-12-02T08:00:00Z' },
+      });
+      show();
+      expect(localStorage.getItem(key)).toBeNull();
+    });
+  });
+
+  it('reads back exactly what was sent, final, with the Role then', () => {
+    localStorage.setItem(
+      draftStorageKey('member-1', 31),
+      JSON.stringify({ 2: { text: 'rămas' } }),
+    );
+    state.view = view({
+      canAnswer: false,
+      ownResponse: {
+        id: 90,
+        sentAt: '2026-12-02T14:30:00Z',
+        roleAt: 'recrut',
+        answers: [
+          { questionId: 1, text: 'ana.pop', scale: null, optionIds: [] },
+          { questionId: 3, text: null, scale: null, optionIds: [32] },
+          { questionId: 4, text: null, scale: null, optionIds: [41, 43] },
+          { questionId: 5, text: null, scale: 4, optionIds: [] },
+        ],
+      },
+    });
+    show();
+    expect(document.querySelector('[data-form-state]')).toHaveAttribute(
+      'data-form-state',
+      'sent',
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /Răspunsul tău a fost trimis pe .*, la 16:30/,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Mai jos e exact ce ai trimis. Nu se mai poate schimba.',
+    );
+    expect(
+      document.querySelector('[data-slot="answering-as"]'),
+    ).toHaveTextContent('Ai răspuns ca Ana Pop · Recrut');
+    expect(card('Cum te cheamă')).toHaveTextContent('ana.pop');
+    expect(card('Ce ai schimba')).toHaveTextContent('Fără răspuns');
+    expect(screen.getByRole('radio', { name: 'Marți' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Marketing' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: '4' })).toBeChecked();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
+    // Nothing more is written: the device keeps nothing.
+    expect(localStorage.getItem(draftStorageKey('member-1', 31))).toBeNull();
+  });
+
+  it('says a closed Form takes no more answers, with no form to fill', () => {
+    state.view = view({
+      canAnswer: false,
+      instance: { ...view().instance, closedAt: '2026-12-02T08:00:00Z' },
+    });
+    show();
+    expect(document.querySelector('[data-form-state]')).toHaveAttribute(
+      'data-form-state',
+      'closed',
+    );
+    expect(
+      document.querySelector('[data-slot="form-closed"]'),
+    ).toHaveTextContent('Formularul nu mai primește răspunsuri');
+    expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('says answers are stopped for now', () => {
+    state.view = view({
+      canAnswer: false,
+      instance: {
+        ...view().instance,
+        answersStoppedAt: '2026-12-02T08:00:00Z',
+      },
+    });
+    show();
+    expect(
+      document.querySelector('[data-slot="form-closed"]'),
+    ).toHaveTextContent('Răspunsurile sunt oprite deocamdată');
+  });
+
+  it('says so when the loc is gone or out of reach', () => {
+    state.view = null;
+    show();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Formularul nu există sau nu îl poți deschide.',
+    );
+  });
+
+  it('answers through the item it was opened from, else the first approved one', async () => {
+    const user = userEvent.setup();
+    show('/formular/31');
+    await user.type(within(card('Cum te cheamă')).getByRole('textbox'), 'ana');
+    await user.click(screen.getByRole('radio', { name: 'Luni' }));
+    await user.click(screen.getByRole('button', { name: 'Trimite' }));
+    await waitFor(() => expect(state.send).toHaveBeenCalled());
+    expect(state.send.mock.calls[0]?.[0]).toMatchObject({
+      via: { kind: 'announcement', id: 4 },
+    });
+  });
+});

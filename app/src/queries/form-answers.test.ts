@@ -1,0 +1,411 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { answered } from '../test/postgrest-fake';
+import { resetSupabaseMock, supabaseMock } from '../test/supabase-mock';
+
+vi.mock('../lib/supabase', async () => {
+  const { supabaseClientMock } = await vi.importActual<
+    typeof import('../test/supabase-mock')
+  >('../test/supabase-mock');
+  return { supabase: supabaseClientMock };
+});
+vi.mock('../lib/auth', () => ({
+  useAuth: () => ({ session: { user: { id: 'me' } } }),
+}));
+
+import {
+  fetchFormInstances,
+  fetchFormInstanceView,
+  fetchOpenAnswers,
+  FormAnswerError,
+  groupAnswers,
+  likePattern,
+  readFormInstanceResults,
+  readFormInstanceView,
+  SEND_FAILED,
+} from './form-answers';
+import { keys } from './keys';
+
+beforeEach(() => resetSupabaseMock());
+
+/** A query chain that records its calls and answers `result`. */
+function recording(result: unknown) {
+  const calls: { method: string; args: unknown[] }[] = [];
+  const chain: unknown = new Proxy(
+    {},
+    {
+      get(_, property) {
+        if (typeof property === 'symbol') return undefined;
+        if (property === 'then')
+          return (resolve: (value: unknown) => unknown) =>
+            Promise.resolve(result).then(resolve);
+        return (...args: unknown[]) => {
+          calls.push({ method: property, args });
+          return chain;
+        };
+      },
+    },
+  );
+  return { chain, calls };
+}
+
+describe('form_instance_view, read (R67, #1235)', () => {
+  it('reads the loc, its questions in order with their earlier wordings newest first, and the viewer’s own Response', () => {
+    const view = readFormInstanceView({
+      instance: {
+        id: 31,
+        form_id: 7,
+        label: 'Training IT',
+        group_id: 5,
+        closed_at: null,
+        answers_stopped_at: '2026-12-02T08:00:00Z',
+        created_at: '2026-12-01T10:00:00Z',
+      },
+      form: {
+        id: 7,
+        title: 'Feedback',
+        description: null,
+        instance_mode: 'single',
+      },
+      questions: [
+        {
+          id: 2,
+          position: 2,
+          type: 'single_choice',
+          text: 'Ce zi?',
+          required: true,
+          scale_min_label: null,
+          scale_max_label: null,
+          reworded: [
+            {
+              field: 'text',
+              previous_text: 'Prima',
+              changed_at: '2026-11-01T10:00:00Z',
+            },
+            {
+              field: 'text',
+              previous_text: 'A doua',
+              changed_at: '2026-11-02T10:00:00Z',
+            },
+          ],
+          options: [
+            { id: 22, position: 2, label: 'Marți', reworded: [] },
+            { id: 21, position: 1, label: 'Luni', reworded: [] },
+          ],
+        },
+        {
+          id: 1,
+          position: 1,
+          type: 'scale',
+          text: 'Cât?',
+          required: false,
+          scale_min_label: 'deloc',
+          scale_max_label: null,
+          reworded: [],
+          options: [],
+        },
+      ],
+      items: [
+        {
+          kind: 'announcement',
+          id: 4,
+          title: 'Training IT',
+          group_id: 5,
+          approval_status: 'approved',
+        },
+        { kind: 'event', id: 9, title: 'Nu încă', group_id: 5 },
+      ],
+      can_answer: false,
+      can_read_responses: true,
+      can_manage_answers: true,
+      response_count: 12,
+      own_response: {
+        id: 90,
+        sent_at: '2026-12-02T10:00:00Z',
+        role_at: 'voluntar',
+        answers: [
+          { question_id: 2, option_ids: [21], text: null, scale: null },
+        ],
+      },
+    });
+    expect(view.instance).toMatchObject({
+      id: 31,
+      answersStoppedAt: '2026-12-02T08:00:00Z',
+    });
+    expect(view.form.instanceMode).toBe('single');
+    expect(view.questions.map((question) => question.id)).toEqual([1, 2]);
+    expect(view.questions[1]?.options.map((option) => option.label)).toEqual([
+      'Luni',
+      'Marți',
+    ]);
+    expect(
+      view.questions[1]?.reworded.map((change) => change.previousText),
+    ).toEqual(['A doua', 'Prima']);
+    // An item kind this page does not know yet (#1238, #1241) is left out.
+    expect(view.items).toEqual([
+      {
+        kind: 'announcement',
+        id: 4,
+        title: 'Training IT',
+        groupId: 5,
+        approvalStatus: 'approved',
+      },
+    ]);
+    expect(view).toMatchObject({
+      canAnswer: false,
+      canReadResponses: true,
+      canManageAnswers: true,
+      responseCount: 12,
+      ownResponse: {
+        id: 90,
+        roleAt: 'voluntar',
+        answers: [{ questionId: 2, optionIds: [21], text: null, scale: null }],
+      },
+    });
+  });
+
+  it('gives nothing for a loc gone or out of reach (PT404), and throws anything else', async () => {
+    supabaseMock.rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'PT404', message: 'form_instance_not_found' },
+    });
+    await expect(fetchFormInstanceView(31)).resolves.toBeNull();
+    expect(supabaseMock.rpc).toHaveBeenCalledWith('form_instance_view', {
+      p_instance_id: 31,
+    });
+    supabaseMock.rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: '57014', message: 'canceling statement' },
+    });
+    await expect(fetchFormInstanceView(31)).rejects.toMatchObject({
+      code: '57014',
+    });
+  });
+});
+
+describe('form_instance_results, read', () => {
+  it('reads counts per option, a scale’s five numbers and its average, and a single set’s items and Groups', () => {
+    const results = readFormInstanceResults({
+      response_count: 3,
+      questions: [
+        {
+          question_id: 1,
+          type: 'single_choice',
+          answered: 3,
+          options: [
+            { option_id: 11, count: 2 },
+            { option_id: 12, count: 1 },
+          ],
+        },
+        {
+          question_id: 2,
+          type: 'scale',
+          answered: 2,
+          scale: { counts: [0, 1, 0, 1], average: '3.0000000000000000' },
+        },
+        { question_id: 3, type: 'long_text', answered: 1 },
+      ],
+      items: [
+        { kind: 'announcement', id: 4, label: 'Training IT', count: 2 },
+        { kind: null, id: null, label: 'Anunț șters', count: 1 },
+      ],
+      groups: [{ group_id: 5, name: 'IT', count: 3 }],
+    });
+    expect(results.questions[0]?.options).toEqual([
+      { optionId: 11, count: 2 },
+      { optionId: 12, count: 1 },
+    ]);
+    expect(results.questions[1]?.scale).toEqual({
+      counts: [0, 1, 0, 1, 0],
+      average: 3,
+    });
+    expect(results.questions[2]).toMatchObject({ options: null, scale: null });
+    expect(results.items).toEqual([
+      {
+        via: { kind: 'announcement', id: 4 },
+        label: 'Training IT',
+        count: 2,
+      },
+      { via: null, label: 'Anunț șters', count: 1 },
+    ]);
+    expect(results.groups).toEqual([{ groupId: 5, name: 'IT', count: 3 }]);
+  });
+
+  it('has no items or Groups for a separate loc', () => {
+    const results = readFormInstanceResults({
+      response_count: 0,
+      questions: [],
+      items: null,
+      groups: null,
+    });
+    expect(results).toEqual({
+      responseCount: 0,
+      questions: [],
+      items: null,
+      groups: null,
+    });
+  });
+});
+
+describe('the locuri the viewer reads', () => {
+  it('asks the server for one Group’s or every loc, newest first, and reads a single set without label or Group', async () => {
+    supabaseMock.rpc.mockReturnValue(
+      answered({
+        data: [
+          {
+            instance_id: 41,
+            form_id: 7,
+            form_title: 'Feedback',
+            instance_mode: 'separate',
+            label: 'Training IT',
+            group_id: 5,
+            closed_at: null,
+            answers_stopped_at: null,
+            created_at: '2026-12-02T10:00:00Z',
+            response_count: 12,
+            item_kind: 'announcement',
+            item_id: 4,
+          },
+          {
+            instance_id: 38,
+            form_id: 9,
+            form_title: 'Chestionar anual',
+            instance_mode: 'single',
+            label: null,
+            group_id: null,
+            closed_at: null,
+            answers_stopped_at: null,
+            created_at: '2026-11-02T10:00:00Z',
+            response_count: 96,
+            item_kind: null,
+            item_id: null,
+          },
+        ],
+        error: null,
+      }),
+    );
+    const locs = await fetchFormInstances({ groupId: 5 });
+    expect(supabaseMock.rpc).toHaveBeenCalledWith('form_instance_list', {
+      p_group_id: 5,
+    });
+    expect(locs).toEqual([
+      expect.objectContaining({
+        instanceId: 41,
+        label: 'Training IT',
+        responseCount: 12,
+        item: { kind: 'announcement', id: 4 },
+      }),
+      expect.objectContaining({
+        instanceId: 38,
+        instanceMode: 'single',
+        label: null,
+        groupId: null,
+        item: null,
+      }),
+    ]);
+    await fetchFormInstances();
+    expect(supabaseMock.rpc).toHaveBeenLastCalledWith('form_instance_list', {});
+  });
+});
+
+describe('Responses and open answers', () => {
+  it('folds a Response’s rows into one answer per question, its options in order', () => {
+    expect(
+      groupAnswers([
+        { question_id: 4, text: null, option_id: 43, scale: null },
+        { question_id: 1, text: 'ana', option_id: null, scale: null },
+        { question_id: 4, text: null, option_id: 41, scale: null },
+        { question_id: 5, text: null, option_id: null, scale: 4 },
+      ]),
+    ).toEqual([
+      { questionId: 4, text: null, scale: null, optionIds: [41, 43] },
+      { questionId: 1, text: 'ana', scale: null, optionIds: [] },
+      { questionId: 5, text: null, scale: 4, optionIds: [] },
+    ]);
+  });
+
+  it('searches for what was typed, `%` and `_` included', () => {
+    expect(likePattern('pauze')).toBe('%pauze%');
+    expect(likePattern('100%_a\\b')).toBe('%100\\%\\_a\\\\b%');
+  });
+
+  it('reads 20 open answers a page, newest first, searched on the server', async () => {
+    const { chain, calls } = recording({
+      data: [
+        { id: 9, text: 'Mai multe pauze' },
+        { id: 3, text: 'Pauze mai lungi' },
+      ],
+      error: null,
+      count: 2,
+    });
+    supabaseMock.from.mockReturnValue(chain);
+    await expect(
+      fetchOpenAnswers({
+        instanceId: 41,
+        questionId: 4,
+        search: ' pauze ',
+        offset: 20,
+      }),
+    ).resolves.toEqual({
+      texts: [
+        { id: 9, text: 'Mai multe pauze' },
+        { id: 3, text: 'Pauze mai lungi' },
+      ],
+      total: 2,
+    });
+    expect(supabaseMock.from).toHaveBeenCalledWith('form_answers');
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        { method: 'eq', args: ['question_id', 4] },
+        { method: 'eq', args: ['form_responses.instance_id', 41] },
+        { method: 'ilike', args: ['text', '%pauze%'] },
+        { method: 'order', args: ['id', { ascending: false }] },
+        { method: 'range', args: [20, 39] },
+      ]),
+    );
+  });
+
+  it('reads without a filter when nothing is searched', async () => {
+    const { chain, calls } = recording({ data: [], error: null, count: 0 });
+    supabaseMock.from.mockReturnValue(chain);
+    await fetchOpenAnswers({
+      instanceId: 41,
+      questionId: 4,
+      search: '  ',
+      offset: 0,
+    });
+    expect(calls.some((call) => call.method === 'ilike')).toBe(false);
+  });
+});
+
+describe('a refused Response', () => {
+  it('names the question the server named', () => {
+    const error = new FormAnswerError(
+      {
+        code: '22023',
+        message: 'answer_too_long',
+        details: 'question_id=12',
+      },
+      SEND_FAILED,
+    );
+    expect(error.questionId).toBe(12);
+    expect(error.reason).toBe('answer_too_long');
+    expect(
+      new FormAnswerError({ message: 'form_closed' }, SEND_FAILED).questionId,
+    ).toBeNull();
+  });
+});
+
+describe('live refresh', () => {
+  it('keeps every Form read under ["forms"], so a Response arriving moves them', () => {
+    const all = keys.forms.all[0];
+    for (const key of [
+      keys.forms.instances('me', {}),
+      keys.forms.instance(31, 'me'),
+      keys.forms.results(31, 'me'),
+      keys.forms.responses(31, 'me'),
+      keys.forms.response(90, 'me'),
+      keys.forms.openAnswers(31, 4, '', 'me'),
+    ])
+      expect(key[0]).toBe(all);
+  });
+});

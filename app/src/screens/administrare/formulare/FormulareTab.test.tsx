@@ -5,21 +5,36 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandError } from '../../../lib/command-reasons';
 import type {
+  FormInstanceFilters,
+  FormInstanceSummary,
+} from '../../../queries/form-answers';
+import type {
   FormAction,
   FormState,
   FormSummary,
 } from '../../../queries/forms';
+import type { Group } from '../../../queries/reference';
 
 const api = vi.hoisted(() => ({
   canWrite: false,
   forms: vi.fn(),
   states: vi.fn(),
   act: vi.fn(),
+  mayPlace: false,
+  // R67 (#1235): the locuri the viewer reads, as `form_instance_list`
+  // answers them -- the server leaves out every loc the viewer may not read.
+  locs: [] as FormInstanceSummary[],
+  instances: vi.fn(),
 }));
 vi.mock('../../../lib/supabase', () => ({ supabase: {} }));
 vi.mock('../../../lib/capabilities', () => ({
   useCapability: (name: string) => ({
-    data: name === 'manageRoles' ? api.canWrite : false,
+    data:
+      name === 'manageRoles'
+        ? api.canWrite
+        : name === 'managesAnyGroup'
+          ? api.mayPlace
+          : false,
   }),
 }));
 vi.mock('../../../queries/forms', () => ({
@@ -45,6 +60,20 @@ vi.mock('../../../queries/forms', () => ({
     mutateAsync: async (variables: { action: FormAction; formId: number }) =>
       api.act(variables) as unknown,
   }),
+}));
+vi.mock('../../../queries/form-answers', () => ({
+  useFormInstances: (filters: FormInstanceFilters = {}, enabled = true) => {
+    api.instances(filters, enabled);
+    const data = api.locs.filter(
+      (each) =>
+        filters.groupId === undefined || each.groupId === filters.groupId,
+    );
+    return { data, isPending: false, isError: false };
+  },
+}));
+const groupsById = vi.hoisted(() => new Map<number, unknown>());
+vi.mock('../../../queries/reference', () => ({
+  useGroups: () => ({ data: groupsById, isPending: false, isError: false }),
 }));
 import FormulareTab from './FormulareTab';
 
@@ -77,6 +106,7 @@ function Where() {
   return (
     <p data-testid="where" data-state={JSON.stringify(location.state)}>
       {location.pathname}
+      {location.search}
     </p>
   );
 }
@@ -86,13 +116,21 @@ function show({
   forms = [FEEDBACK, INSCRIERE, VECHI],
   states = new Map<number, FormState>(),
   statesPending = false,
+  mayPlace = false,
+  locs = [],
+  at = '/administrare/formulare',
 }: {
   canWrite: boolean;
   forms?: FormSummary[];
   states?: Map<number, FormState>;
   statesPending?: boolean;
+  mayPlace?: boolean;
+  locs?: FormInstanceSummary[];
+  at?: string;
 }) {
   api.canWrite = canWrite;
+  api.mayPlace = mayPlace;
+  api.locs = locs;
   api.forms.mockReturnValue({
     data: forms,
     isPending: false,
@@ -104,10 +142,15 @@ function show({
       : { data: canWrite ? states : undefined, isPending: false },
   );
   return render(
-    <MemoryRouter initialEntries={['/administrare/formulare']}>
+    <MemoryRouter initialEntries={[at]}>
       <Routes>
         <Route path="/administrare/formulare" element={<FormulareTab />} />
         <Route path="/administrare/formulare/:id" element={<Where />} />
+        <Route
+          path="/administrare/formulare/raspunsuri/:instanceId"
+          element={<Where />}
+        />
+        <Route path="/anunturi" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -128,7 +171,49 @@ async function openMenu(
   return screen.findByRole('menu');
 }
 
+function group(id: number, name: string): Group {
+  return {
+    id,
+    name,
+    short: name,
+    color: null,
+    category: 'department',
+    path: [1, id],
+    parent_id: 1,
+    min_level: 0,
+    status: 'active',
+    is_organization: false,
+  };
+}
+const IT = group(5, 'IT');
+const PR = group(6, 'PR');
+
+function loc(
+  instanceId: number,
+  formId: number,
+  extra: Partial<FormInstanceSummary> = {},
+): FormInstanceSummary {
+  return {
+    instanceId,
+    formId,
+    formTitle: 'Formular',
+    instanceMode: 'separate',
+    label: `Anunțul ${instanceId}`,
+    groupId: IT.id,
+    closedAt: null,
+    answersStoppedAt: null,
+    createdAt: '2026-12-01T10:00:00Z',
+    responseCount: 3,
+    item: { kind: 'announcement', id: instanceId },
+    ...extra,
+  };
+}
+
 beforeEach(() => {
+  groupsById.clear();
+  groupsById.set(IT.id, IT);
+  groupsById.set(PR.id, PR);
+  api.instances.mockReset();
   api.forms.mockReset();
   api.states.mockReset();
   api.act.mockReset();
@@ -404,5 +489,111 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     expect(
       within(menu).getByRole('menuitem', { name: 'Duplică' }),
     ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
+  it('offers everyone who may place a Form Postează în Anunțuri, opening the create form with it chosen', async () => {
+    const user = userEvent.setup();
+    show({ canWrite: false, mayPlace: true, forms: [FEEDBACK, INSCRIERE] });
+    const post = within(card('Feedback după eveniment')).getByRole('link', {
+      name: 'Postează în Anunțuri formularul Feedback după eveniment',
+    });
+    expect(
+      within(card('Înscriere la training')).getByRole('link', {
+        name: /^Postează în Anunțuri/,
+      }),
+    ).toBeVisible();
+    await user.click(post);
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      '/anunturi?formular=1',
+    );
+  });
+
+  it('offers BC no Postează on an archived Form', () => {
+    show({ canWrite: true, mayPlace: true });
+    expect(
+      within(card('Feedback după eveniment')).getByRole('link', {
+        name: /^Postează în Anunțuri/,
+      }),
+    ).toBeVisible();
+    expect(
+      within(card('Sondaj vechi')).queryByRole('link', {
+        name: /^Postează în Anunțuri/,
+      }),
+    ).toBeNull();
+  });
+
+  it('links Răspunsuri for the locuri the viewer reads, the newest first, and the page header to all of them', async () => {
+    const user = userEvent.setup();
+    show({
+      canWrite: false,
+      mayPlace: true,
+      forms: [FEEDBACK, INSCRIERE],
+      locs: [loc(41, FEEDBACK.id), loc(40, FEEDBACK.id)],
+    });
+    expect(screen.getByRole('link', { name: 'Răspunsuri' })).toHaveAttribute(
+      'href',
+      '/administrare/formulare/raspunsuri',
+    );
+    // No loc of this Form is the viewer's to read: nothing to open.
+    expect(
+      within(card('Înscriere la training')).queryByRole('link', {
+        name: /^Răspunsuri/,
+      }),
+    ).toBeNull();
+    await user.click(
+      within(card('Feedback după eveniment')).getByRole('link', {
+        name: 'Răspunsuri · 2 locuri pentru Feedback după eveniment',
+      }),
+    );
+    const where = screen.getByTestId('where');
+    expect(where).toHaveTextContent('/administrare/formulare/raspunsuri/41');
+    expect(JSON.parse(where.dataset.state ?? 'null')).toMatchObject({
+      from: { to: '/administrare/formulare', label: 'Formulare' },
+    });
+  });
+
+  it('shows a manager no Răspunsuri at all when every loc of a Form belongs to another Group', () => {
+    // The server's list leaves out the other Group's locuri: there is no
+    // entry to open and no number to show.
+    show({ canWrite: false, mayPlace: true, forms: [FEEDBACK], locs: [] });
+    expect(screen.queryByRole('link', { name: /^Răspunsuri/ })).toBeNull();
+    expect(card('Feedback după eveniment')).not.toHaveTextContent(
+      'Răspunsuri ·',
+    );
+  });
+
+  it('narrows to the Forms placed on something in the chosen Group, asking the server for that Group', () => {
+    show({
+      canWrite: true,
+      forms: [FEEDBACK, INSCRIERE],
+      locs: [loc(41, FEEDBACK.id, { groupId: PR.id })],
+      at: `/administrare/formulare?grup=${PR.id}`,
+    });
+    expect(api.instances).toHaveBeenCalledWith({ groupId: PR.id }, true);
+    expect(within(activeList()).getAllByRole('article')).toHaveLength(1);
+    expect(card('Feedback după eveniment')).toBeVisible();
+    expect(
+      screen.queryByRole('article', { name: 'Înscriere la training' }),
+    ).toBeNull();
+  });
+
+  it('says no Form is placed in a Group with none', () => {
+    show({
+      canWrite: true,
+      forms: [FEEDBACK],
+      locs: [loc(41, FEEDBACK.id, { groupId: PR.id })],
+      at: `/administrare/formulare?grup=${IT.id}`,
+    });
+    expect(
+      screen.getByText('Niciun formular pus pe ceva din acest grup.'),
+    ).toBeVisible();
+  });
+
+  it('asks for no Group’s locuri while no Group is chosen', () => {
+    show({ canWrite: true, forms: [FEEDBACK, INSCRIERE] });
+    expect(api.instances).toHaveBeenCalledWith({}, false);
+    expect(within(activeList()).getAllByRole('article')).toHaveLength(2);
   });
 });

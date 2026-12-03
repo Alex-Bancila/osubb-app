@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { ErrorState, Loading } from '../../components/states';
 import { Button } from '../../components/ui/button';
 import { FieldError } from '../../components/ui/field';
 import { FormSheet, FormSheetFooter } from '../../components/ui/form-sheet';
@@ -18,10 +19,15 @@ import {
   useUpdateAnnouncement,
 } from '../../queries/announcements';
 import {
+  useAnnouncementForm,
+  useFormInstanceView,
+} from '../../queries/form-answers';
+import {
   useApproveAnnouncement,
   useRejectAnnouncement,
   type ReviewOutcome,
 } from '../../queries/approvals';
+import { FormPicker, type PlacedForm } from '../forms/FormPicker';
 import { TaskReasonDialog } from '../tracker/TaskReasonDialog';
 import {
   announcementChanges,
@@ -82,7 +88,7 @@ export default function AnnouncementEditSheet({
       title={review ? 'Revizuiește anunțul' : 'Editează anunțul'}
       busy={busy}
     >
-      <EditForm
+      <EditFormWithPlacedForm
         announcement={announcement}
         update={update}
         approve={approve}
@@ -96,6 +102,46 @@ export default function AnnouncementEditSheet({
   );
 }
 
+type EditFormProps = {
+  announcement: AnnouncementPresentation;
+  update: ReturnType<typeof useUpdateAnnouncement>;
+  approve: ReturnType<typeof useApproveAnnouncement>;
+  reject: ReturnType<typeof useRejectAnnouncement>;
+  busy: boolean;
+  review: AnnouncementReview | undefined;
+  onCancel: () => void;
+  onSaved: () => void;
+};
+
+/**
+ * The Form the Announcement carries (R67, #1235), read before the fields
+ * are prefilled: the feed does not return it, and a picker that opened on
+ * "Fără formular" would read as if there were none.
+ */
+function EditFormWithPlacedForm(props: EditFormProps) {
+  const placed = useAnnouncementForm(props.announcement.id);
+  const loc = useFormInstanceView(placed.data?.instanceId ?? null);
+  if (placed.isPending || (placed.data && loc.isPending))
+    return <Loading label="Se încarcă anunțul…" />;
+  if (placed.isError)
+    return (
+      <ErrorState
+        error={placed.error}
+        text="Nu am putut încărca anunțul."
+        onRetry={() => void placed.refetch()}
+        retrying={placed.isFetching}
+      />
+    );
+  const initialForm: PlacedForm | null = placed.data
+    ? {
+        formId: placed.data.formId,
+        title: loc.data?.form.title ?? 'Formularul de acum',
+        mode: loc.data?.form.instanceMode ?? null,
+      }
+    : null;
+  return <EditForm {...props} initialForm={initialForm} />;
+}
+
 function EditForm({
   announcement,
   update,
@@ -105,18 +151,12 @@ function EditForm({
   review,
   onCancel,
   onSaved,
-}: {
-  announcement: AnnouncementPresentation;
-  update: ReturnType<typeof useUpdateAnnouncement>;
-  approve: ReturnType<typeof useApproveAnnouncement>;
-  reject: ReturnType<typeof useRejectAnnouncement>;
-  busy: boolean;
-  review: AnnouncementReview | undefined;
-  onCancel: () => void;
-  onSaved: () => void;
-}) {
+  initialForm,
+}: EditFormProps & { initialForm: PlacedForm | null }) {
   const { claims } = useAuth();
-  const [initial] = useState(() => draftFromAnnouncement(announcement));
+  const [initial] = useState(() =>
+    draftFromAnnouncement(announcement, initialForm?.formId ?? null),
+  );
   const [draft, setDraft] = useState<AnnouncementDraft>(initial);
   const actorLevel = claims?.member_level ?? 0;
   // The stored Minimum Level stays on offer even above the editor's own rank,
@@ -201,6 +241,15 @@ function EditForm({
                 : 'Doar grupul'}
             </dd>
           </dl>
+        }
+        formPicker={
+          <FormPicker
+            value={draft.formId}
+            onChange={(formId) =>
+              setDraft((current) => ({ ...current, formId }))
+            }
+            initial={initialForm}
+          />
         }
       />
       <FieldError>{form.formError}</FieldError>

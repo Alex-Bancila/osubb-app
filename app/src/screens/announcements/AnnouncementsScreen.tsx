@@ -28,6 +28,7 @@ import AnnouncementDetailsSheet from './AnnouncementDetailsSheet';
 import { AnnouncementReviewSheet } from './AnnouncementReviewSheet';
 import CriticalAnnouncementBanner from './CriticalAnnouncementBanner';
 import AnnouncementComposeSheet from './AnnouncementComposeSheet';
+import { FORM_PRESET_PARAM } from '../forms/form-paths';
 import { APPROVAL_RECEIPTS } from '../../components/approvals/approval-labels';
 import { ApprovalRequestsButton } from '../../components/approvals/ApprovalRequestsButton';
 import { useDecidesApprovals } from '../../queries/approvals';
@@ -216,6 +217,17 @@ function AnnouncementsContent({
   const notLoaded = (id: number | null) =>
     feedReady && id !== null && !loadedIds.has(id) ? id : null;
   const paramValue = searchParams.get(ANNOUNCEMENT_PARAM);
+  const presetFormId = parseAnnouncementId(searchParams.get(FORM_PRESET_PARAM));
+  function dropFormPreset() {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(FORM_PRESET_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }
   const linkedId = parseAnnouncementId(paramValue);
   const criticalId = summary.data?.criticalId ?? null;
   const linkedRead = useAnnouncement(notLoaded(linkedId));
@@ -414,7 +426,10 @@ function AnnouncementsContent({
                 <span ref={setFilterSlot} className="contents" />
                 {/* The Cereri de aprobare (spec 2026-10-11), beside Filtrează. */}
                 <ApprovalRequestsButton kind="announcement" />
-                <AnnouncementComposeSheet />
+                <AnnouncementComposeSheet
+                  presetFormId={presetFormId}
+                  onPresetUsed={dropFormPreset}
+                />
               </>
             }
           />,

@@ -51,6 +51,36 @@ vi.mock('../../queries/notifications', async (importOriginal) => ({
   useReadNotificationsAbout: readAbout,
 }));
 
+// R67 (#1235): the Form an Announcement carries is read on its own; the
+// block itself is ItemFormBlock's suite.
+const carried = vi.hoisted(() => ({
+  form: null as { formId: number; instanceId: number } | null,
+}));
+vi.mock('../../queries/form-answers', () => ({
+  useAnnouncementForm: () => ({
+    data: carried.form,
+    isPending: false,
+    isError: false,
+  }),
+  useFormInstanceView: () => ({ data: undefined, isPending: false }),
+}));
+vi.mock('../../queries/forms', () => ({
+  useForms: () => ({ data: [], isPending: false, isError: false }),
+}));
+vi.mock('../forms/ItemFormBlock', () => ({
+  ItemFormBlock: ({
+    instanceId,
+    via,
+  }: {
+    instanceId: number;
+    via: { kind: string; id: number };
+  }) => (
+    <section data-slot="item-form">
+      loc {instanceId} prin {via.kind} {via.id}
+    </section>
+  ),
+}));
+
 import AnnouncementDetailsSheet from './AnnouncementDetailsSheet';
 
 function renderSheet(ui: ReactElement) {
@@ -67,6 +97,7 @@ beforeEach(() => {
   viewer.bcOrModerator = false;
   viewer.managesAnyGroup = false;
   viewer.groups = [];
+  carried.form = null;
 });
 import type { AnnouncementPresentation } from './announcements-presentation';
 
@@ -99,6 +130,29 @@ function presentation(
 }
 
 describe('AnnouncementDetailsSheet', () => {
+  it('shows the Form the Announcement carries, through this Announcement (R67, #1235)', () => {
+    carried.form = { formId: 7, instanceId: 31 };
+    renderSheet(
+      <AnnouncementDetailsSheet
+        announcement={presentation({ id: 4 })}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(document.querySelector('[data-slot="item-form"]')).toHaveTextContent(
+      'loc 31 prin announcement 4',
+    );
+  });
+
+  it('shows no Form block on an Announcement without one (R67)', () => {
+    renderSheet(
+      <AnnouncementDetailsSheet
+        announcement={presentation({ id: 4 })}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(document.querySelector('[data-slot="item-form"]')).toBeNull();
+  });
+
   it("reads the Announcement's notifications when it opens, even one read before (R53)", () => {
     renderSheet(
       <AnnouncementDetailsSheet
