@@ -5,7 +5,8 @@
   (universitatea, ruling R58), aprobată de Alex pe 2026-10-18; versiunea 1.3 (deciziile automate,
   ruling R58, partea a treia), aprobată de Alex pe 2026-10-20; versiunea 1.4 (notificările citite,
   jurnalele de conectare și cine află de semnalele de retenție, #1183), aprobată de Alex pe 2026-11-11;
-  versiunea 1.5 (confirmarea mesajului pentru Voluntarii Activi, ruling R66, #1220), aprobată pe 2026-11-12.
+  versiunea 1.5 (confirmarea mesajului pentru Voluntarii Activi, ruling R66, #1220), aprobată pe 2026-11-12;
+  versiunea 1.6 (răspunsurile la formulare și prezența la evenimente, ruling R67, #1236), aprobată de Alex pe 2026-12-03.
   Regula versiunilor: orice schimbare de conținut incrementează „Versiunea” și data, în acest fișier și
   în app/src/screens/privacy/PrivacyNoticeContent.tsx, iar în același pull request o migrație ridică
   în org_settings `privacy_notice_version` la același număr; aplicația cere apoi fiecărui Membru o
@@ -15,9 +16,9 @@
 
 # Politica de confidențialitate a aplicației OSUBB
 
-**Versiunea 1.5 · în vigoare de la 12.11.2026**
+**Versiunea 1.6 · în vigoare de la 03.12.2026**
 
-Aplicația OSUBB („app.osubb.ro”) este aplicația internă a Organizației Studenților din Universitatea Babeș-Bolyai (OSUBB). Este folosită doar de membrii organizației, pe bază de invitație, pentru a organiza activitatea de voluntariat: taskuri și puncte, calendarul evenimentelor, anunțuri și notificări.
+Aplicația OSUBB („app.osubb.ro”) este aplicația internă a Organizației Studenților din Universitatea Babeș-Bolyai (OSUBB). Este folosită doar de membrii organizației, pe bază de invitație, pentru a organiza activitatea de voluntariat: taskuri și puncte, calendarul evenimentelor, anunțuri, formulare și notificări.
 
 Această politică îți spune ce date despre tine ajung în aplicație, de ce, cine le vede, cât le păstrăm și ce drepturi ai. Ți-o prezentăm o singură dată la prima conectare, dar o poți găsi oricând în pagina Profil, iar când vor exista modificări ți-o vom arăta din nou.
 
@@ -37,6 +38,8 @@ Operatorul datelor este organizația Studenților din Universitatea Babeș-Bolya
 - Notele și observațiile date de un coordonator la evaluarea unui task;
 - Punctele obținute și poziția în clasament;
 - Cererile de recunoaștere a muncii; participarea (RSVP) la evenimente;
+- Răspunsurile tale la formularele din aplicație, cu rolul pe care îl aveai când ai răspuns; la un formular cu un singur set de răspunsuri, și grupurile din care făceai parte sau pe care le coordonai atunci, și resursa sau anunțul din care l-ai deschis;
+- Prezența la evenimente: momentul în care ai introdus codul de prezență, dacă ai trimis formularul evenimentului, punctele primite pentru prezență sau motivul pentru care nu le-ai primit și, dacă ai fost scos din prezență, cine a făcut-o și când; dacă introduci un cod greșit, păstrăm cel mult o oră doar evenimentul și momentul încercării (nu și codul introdus), ca să limităm încercările;
 - Anunțurile pe care le-ai citit;
 - Confirmarea mesajului pentru Voluntarii Activi;
 - Notificările primite în aplicație și preferințele tale de notificare; candidaturile la grupuri;
@@ -60,9 +63,10 @@ Vizibilitatea depinde de rol, exact ca în organizație:
 
 - **Orice membru** vede numele și pseudonimul tău, rolul, data intrării în organizație, universitatea, grupurile din care faci parte, și te poate vedea în clasament, dacă rolul lui permite clasamentul.
 - **Coordonatorii grupurilor tale** văd taskurile tale din acele grupuri, evaluările și punctele aferente, candidaturile și cererile tale.
-- **BC, BCE și Moderatorul** văd toate taskurile, evaluările și punctele, participarea (RSVP) la evenimente și datele de contact (email, telefon); **BC și Moderatorul** văd în plus candidaturile și cererile din toate grupurile, istoricul rolurilor, confirmările acestei politici și confirmările mesajului pentru Voluntarii Activi.
+- **Cei care gestionează un eveniment, un anunț sau o resursă** văd răspunsurile date acolo la un formular cu răspunsuri separate, cât timp formularul rămâne pe el; cei care gestionează un eveniment văd și cine a fost prezent.
+- **BC, BCE și Moderatorul** văd toate taskurile, evaluările și punctele, participarea (RSVP) și prezența la evenimente și datele de contact (email, telefon); **BC și Moderatorul** văd în plus toate răspunsurile la formulare, candidaturile și cererile din toate grupurile, istoricul rolurilor, confirmările acestei politici și confirmările mesajului pentru Voluntarii Activi.
 
-Numai tu îți vezi notificările, preferințele și dispozitivele abonate la notificări.
+Numai tu îți vezi notificările, preferințele și dispozitivele abonate la notificări. Răspunsurile tale și prezența ta le vezi oricând.
 
 ## 5. Cine ne ajută să prelucrăm datele (persoane împuternicite)
 
@@ -78,6 +82,7 @@ Nu transmitem datele niciunui terț pentru scopurile lui. Folosim următorii fur
 
 - **Cât ești membru:** toate datele de mai sus, pentru funcționarea aplicației.
 - **Notificările din aplicație:** cele citite se șterg la 90 de zile după ce le-ai primit; cele necitite rămân până le citești.
+- **Răspunsurile la formulare:** rămân și după ce formularul nu mai este folosit (de exemplu după ștergerea anunțului pe care se afla); de atunci, în afară de tine, le văd doar BC și Moderatorul, care le pot șterge definitiv. Un răspuns trimis nu se mai poate modifica.
 - **După încheierea calității de membru:** contul devine inactiv și nu te mai poți conecta. Numele, rolurile, taskurile și punctele rămân în istoricul organizației, pentru raportări și aniversări, conform hotărârii organizației. Poți cere oricând ștergerea completă (secțiunea 7).
 - **Jurnale tehnice:** rândurile interne de livrare a notificărilor push se șterg după 7 zile; jurnalul emailurilor la Resend se păstrează 30 de zile; jurnalele de conectare ale Supabase se păstrează 7 zile, inclusiv după ștergerea contului; jurnalele de acces ale Cloudflare se păstrează conform politicilor Cloudflare. Toate acestea servesc securității.
 - **Abonamentele push:** până le dezactivezi tu sau până browserul le invalidează.
@@ -110,6 +115,8 @@ Aplicația păstrează în memoria browserului tău sesiunea de conectare, adres
 Când schimbăm această politică, publicăm noua versiune în aplicație, cu numărul și data ei, și îți cerem să confirmi că ai citit-o la următoarea conectare. Confirmarea ta (versiunea și momentul) este păstrată și vizibilă pentru BC și Moderator, ca dovadă că ai fost informat; ea nu este un consimțământ și nu schimbă nimic din datele tale.
 
 ---
+
+_Versiunea 1.6 — 03.12.2026. Secțiunea „Ce date prelucrăm” adaugă răspunsurile la formulare și prezența la evenimente; secțiunea „Cine vede datele tale” spune cine le vede, iar secțiunea „Cât păstrăm datele” spune ce se întâmplă cu răspunsurile după ce un formular nu mai este folosit._
 
 _Versiunea 1.5 — 12.11.2026. Secțiunea „Ce date prelucrăm” adaugă confirmarea mesajului pentru Voluntarii Activi, iar secțiunea „Cine vede datele tale” spune că BC și Moderatorul văd aceste confirmări._
 
