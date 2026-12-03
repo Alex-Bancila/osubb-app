@@ -3,6 +3,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useReducer,
   useState,
   type ReactNode,
 } from 'react';
@@ -20,6 +21,7 @@ import { describeFailure, reasonCopy } from '../../../lib/command-reasons';
 import { useWakeLock } from '../../../lib/use-wake-lock';
 import {
   CODE_PERIOD_MS,
+  CODE_SHOW_MS,
   codeStillGiven,
   presenceCodeWindow,
   presentCount,
@@ -54,6 +56,29 @@ function useNow(active: boolean): number {
     };
   }, [active]);
   return now;
+}
+
+/**
+ * Whether the number asked for at `requestedAt` may still show, judged by
+ * the clock at every render (an answer that arrives late is never drawn on
+ * an old time) and once more at its deadline exactly, not at the next tick.
+ */
+function useStillGiven(requestedAt: number | null): boolean {
+  const [, recheck] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    if (requestedAt === null) return;
+    const deadline = requestedAt + CODE_SHOW_MS;
+    let timer: ReturnType<typeof setTimeout>;
+    // A timer that fires a hair early waits again for the rest.
+    const wait = () => {
+      const left = deadline - Date.now();
+      if (left > 0) timer = setTimeout(wait, left);
+      else recheck();
+    };
+    timer = setTimeout(wait, Math.max(0, deadline - Date.now()));
+    return () => clearTimeout(timer);
+  }, [requestedAt]);
+  return requestedAt !== null && codeStillGiven(requestedAt);
 }
 
 /**
@@ -102,10 +127,10 @@ export default function PresenceCodeScreen() {
   // never leaves a number nobody can give on the wall.
   const read = code.status === 'success' && unavailable === null;
   const now = useNow(read);
-  const shown =
-    read && code.data && codeStillGiven(code.data.requestedAt, now)
-      ? code.data
-      : undefined;
+  const stillGiven = useStillGiven(
+    read ? (code.data?.requestedAt ?? null) : null,
+  );
+  const shown = stillGiven ? code.data : undefined;
   useWakeLock(shown !== undefined);
 
   let body;

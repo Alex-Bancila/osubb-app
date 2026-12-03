@@ -180,9 +180,10 @@ describe('Presence for an Event’s managers (R67, #1241)', () => {
 
   it('shows a number one code’s life from the moment it was asked for, never longer', () => {
     const requestedAt = Date.parse('2031-06-10T15:10:00Z');
-    expect(codeStillGiven(requestedAt, requestedAt + 29_999)).toBe(true);
-    // Asked for just before a change, it is refused from here on.
-    expect(codeStillGiven(requestedAt, requestedAt + 30_000)).toBe(false);
+    expect(codeStillGiven(requestedAt, requestedAt + 28_999)).toBe(true);
+    // Asked for just before a change, it is refused from 30 s; a second's
+    // margin for a late timer.
+    expect(codeStillGiven(requestedAt, requestedAt + 29_000)).toBe(false);
   });
 
   describe('when the code is asked again', () => {

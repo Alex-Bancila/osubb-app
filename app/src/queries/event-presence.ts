@@ -337,17 +337,24 @@ export function nextCodeRead(
 export const CODE_RENEW_MS = 25_000;
 
 /**
+ * How long a number shows from the moment it was asked for: one code's life
+ * less a second, the margin for a timer that fires late.
+ */
+export const CODE_SHOW_MS = CODE_PERIOD_MS - 1000;
+
+/**
  * Whether a number asked for at `requestedAt` may still be shown. Read just
  * before a change, it is the previous code within 30 seconds and refused
- * after that, so it shows for one code's life from the moment it was asked
- * for, never longer, whatever the network did. Only the device's own clock
- * is compared, so a clock ahead of or behind the server's changes nothing.
+ * after that, so it shows for less than one code's life from the moment it
+ * was asked for (`CODE_SHOW_MS`), whatever the network did. Only the
+ * device's own clock is compared, so a clock ahead of or behind the
+ * server's changes nothing.
  */
 export function codeStillGiven(
   requestedAt: number,
   now: number = Date.now(),
 ): boolean {
-  return now - requestedAt < CODE_PERIOD_MS;
+  return now - requestedAt < CODE_SHOW_MS;
 }
 
 /**

@@ -20,6 +20,8 @@ const mock = vi.hoisted(() => ({
   request: vi.fn(),
   /** The QR's chunk failed to load. */
   qrFails: false,
+  /** Every value the QR was asked to draw, in order. */
+  drawn: [] as string[],
 }));
 
 vi.mock('../../../lib/supabase', () => ({ supabase: { rpc: mock.rpc } }));
@@ -44,6 +46,7 @@ vi.mock('./PresenceQr', () => ({
   default: ({ value }: { value: string }) => {
     if (mock.qrFails)
       throw new Error('Failed to fetch dynamically imported module');
+    mock.drawn.push(value);
     return <div data-testid="qr" data-value={value} />;
   },
 }));
@@ -150,6 +153,7 @@ beforeEach(() => {
     awards: true,
   };
   mock.qrFails = false;
+  mock.drawn = [];
   mock.rpc.mockReset();
   mock.request.mockReset().mockImplementation(async () => sentinel());
   Object.defineProperty(navigator, 'wakeLock', {
@@ -282,7 +286,7 @@ describe('the Presence Code screen (R67, #1241)', () => {
     expect(mock.rpc).not.toHaveBeenCalled();
   });
 
-  it('takes a number down 30 s after it was asked for when its replacement hangs, and lets the screen sleep', async () => {
+  it('takes a number down a second before the server refuses it when its replacement hangs, and lets the screen sleep', async () => {
     const lock = sentinel();
     mock.request.mockResolvedValueOnce(lock);
     mock.rpc
@@ -290,8 +294,9 @@ describe('the Presence Code screen (R67, #1241)', () => {
       .mockImplementation(() => new Promise(() => undefined));
     show();
     expect(await screen.findByText('482 913')).toBeVisible();
-    // The replacement is asked for at 25 s and never answers.
-    await act(() => vi.advanceTimersByTimeAsync(29_000));
+    // The replacement is asked for at 25 s and never answers. The server
+    // takes the number until 30 s; the screen holds it to 29 s.
+    await act(() => vi.advanceTimersByTimeAsync(28_000));
     expect(screen.getByText('482 913')).toBeVisible();
     await act(() => vi.advanceTimersByTimeAsync(1_500));
     expect(screen.queryByText('482 913')).not.toBeInTheDocument();
@@ -301,7 +306,7 @@ describe('the Presence Code screen (R67, #1241)', () => {
 
   it('counts a slow first answer from when it was asked for, near the end of a code', async () => {
     // Asked at 15:10:00 for the code ending 15:10:01; the answer takes 4 s.
-    // The server takes it until 15:10:31, so the screen holds it to 15:10:30.
+    // The server takes it until 15:10:30, so the screen holds it to 15:10:29.
     mock.rpc
       .mockImplementationOnce(
         () =>
@@ -316,10 +321,61 @@ describe('the Presence Code screen (R67, #1241)', () => {
     show();
     await act(() => vi.advanceTimersByTimeAsync(4_100));
     expect(await screen.findByText('482 913')).toBeVisible();
-    await act(() => vi.advanceTimersByTimeAsync(25_700));
+    await act(() => vi.advanceTimersByTimeAsync(24_300));
     expect(screen.getByText('482 913')).toBeVisible();
-    await act(() => vi.advanceTimersByTimeAsync(400));
+    await act(() => vi.advanceTimersByTimeAsync(800));
     expect(screen.queryByText('482 913')).not.toBeInTheDocument();
+  });
+
+  it('takes a number down at its deadline, not at the next second, when the answer came between seconds', async () => {
+    // Asked at 15:10:00; the answer comes 1.4 s later, so the countdown
+    // ticks at .4 of every second. The number goes at 15:10:29 exactly.
+    mock.rpc
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(
+              () => resolve(code('482913', '2031-06-10T15:10:30Z')),
+              1400,
+            ),
+          ),
+      )
+      .mockImplementation(() => new Promise(() => undefined));
+    show();
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(await screen.findByText('482 913')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(27_200));
+    expect(screen.getByText('482 913')).toBeVisible();
+    // 29.2 s: past the deadline, before the tick at 29.4 s.
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(screen.queryByText('482 913')).not.toBeInTheDocument();
+    expect(screen.getByText('Se încarcă codul…')).toBeVisible();
+  });
+
+  it('never draws a number whose answer came after the server stopped taking it', async () => {
+    const lock = sentinel();
+    mock.request.mockResolvedValueOnce(lock);
+    // Asked at 15:10:00; the answer takes 31 s, past the code's life.
+    mock.rpc
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(
+              () => resolve(code('482913', '2031-06-10T15:10:30Z')),
+              31_000,
+            ),
+          ),
+      )
+      .mockImplementation(() => new Promise(() => undefined));
+    show();
+    await act(() => vi.advanceTimersByTimeAsync(33_000));
+    expect(mock.rpc.mock.calls.length).toBeGreaterThan(1);
+    expect(screen.queryByText('482 913')).not.toBeInTheDocument();
+    expect(screen.getByText('Se încarcă codul…')).toBeVisible();
+    // Not even for one render: the QR was never asked to draw it, and the
+    // screen was never kept awake for it.
+    expect(mock.drawn).toEqual([]);
+    expect(mock.request).not.toHaveBeenCalled();
   });
 
   it('keeps the six digits when the QR cannot load', async () => {
