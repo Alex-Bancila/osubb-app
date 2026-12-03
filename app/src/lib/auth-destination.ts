@@ -37,6 +37,11 @@ const memberRoutes = [
   '/clasament',
   '/profil',
   '/administrare/*',
+  // R67 (#1254): a Form's answer page, which names the item it was opened
+  // from (`?anunt=`, `?resursa=`, `?eveniment=`), and Resurse. A Form link
+  // passed around in a chat or an email is how most Members reach a Form.
+  '/formular/:instanceId',
+  '/resurse',
   // R67 (#1242): the address the Presence Code's QR carries.
   PRESENCE_ROUTE,
 ] as const;
