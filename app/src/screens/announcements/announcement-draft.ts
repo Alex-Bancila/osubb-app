@@ -22,6 +22,8 @@ export type AnnouncementDraft = {
   minLevel: number;
   priority: AnnouncementPriority;
   links: AttachedLinkValue[];
+  /** The Form placed on it (R67, #1235); `null` for none. */
+  formId: number | null;
 };
 
 export const EMPTY_ANNOUNCEMENT_DRAFT: AnnouncementDraft = {
@@ -31,14 +33,19 @@ export const EMPTY_ANNOUNCEMENT_DRAFT: AnnouncementDraft = {
   minLevel: 0,
   priority: 'normal',
   links: [],
+  formId: null,
 };
 
-/** The sheet prefilled from a published Announcement (#930). */
+/**
+ * The sheet prefilled from a published Announcement (#930), with the Form it
+ * carries (the feed does not return it: `useAnnouncementForm`).
+ */
 export function draftFromAnnouncement(
   announcement: Pick<
     AnnouncementPresentation,
     'title' | 'body' | 'deadline' | 'minLevel' | 'priority' | 'links'
   >,
+  formId: number | null = null,
 ): AnnouncementDraft {
   return {
     title: announcement.title,
@@ -49,12 +56,13 @@ export function draftFromAnnouncement(
     minLevel: announcement.minLevel,
     priority: announcement.priority,
     links: announcement.links.map((link) => ({ ...link })),
+    formId,
   };
 }
 
 export type AnnouncementChanges = Pick<
   Database['public']['Tables']['announcements']['Update'],
-  'title' | 'body' | 'deadline' | 'min_level' | 'priority' | 'links'
+  'title' | 'body' | 'deadline' | 'min_level' | 'priority' | 'links' | 'form_id'
 >;
 
 /**
@@ -83,5 +91,8 @@ export function announcementChanges(
   // their number sends every link the manager kept.
   if (!sameAttachedLinks(parsed.links, initial.links))
     changes.links = parsed.links;
+  // Sent only when it changed: an unchanged Form is not judged again
+  // (#1233), and a swap or take-off closes a separate loc.
+  if (draft.formId !== initial.formId) changes.form_id = draft.formId;
   return changes;
 }

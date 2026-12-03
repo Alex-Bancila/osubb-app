@@ -120,7 +120,29 @@ vi.mock('../../queries/my-groups', () => ({
 vi.mock('../../queries/reference', () => ({
   useGroups: hooks.useGroups,
 }));
-vi.mock('./AnnouncementComposeSheet', () => ({ default: () => null }));
+// R67 (#1235): Postează în Anunțuri hands the composer a Form through
+// `?formular=`; the composer's own suite opens it.
+const compose = vi.hoisted(() => ({ props: vi.fn() }));
+vi.mock('./AnnouncementComposeSheet', () => ({
+  default: (props: {
+    presetFormId: number | null;
+    onPresetUsed: () => void;
+  }) => {
+    compose.props(props.presetFormId);
+    return props.presetFormId === null ? null : (
+      <button type="button" onClick={props.onPresetUsed}>
+        Folosește formularul {props.presetFormId}
+      </button>
+    );
+  },
+}));
+vi.mock('../../queries/form-answers', () => ({
+  useAnnouncementForm: () => ({ data: null, isPending: false, isError: false }),
+  useFormInstanceView: () => ({ data: undefined, isPending: false }),
+}));
+vi.mock('../../queries/forms', () => ({
+  useForms: () => ({ data: [], isPending: false, isError: false }),
+}));
 
 import AnnouncementsScreen from './AnnouncementsScreen';
 
@@ -1418,6 +1440,24 @@ describe('AnnouncementsScreen', () => {
       expect(
         screen.queryByRole('button', { name: 'Doar grupurile preferate' }),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Postează în Anunțuri (R67, #1235)', () => {
+    it('hands the composer the Form in ?formular= and drops it once used', async () => {
+      const user = userEvent.setup();
+      renderAt('/anunturi?formular=7');
+      expect(compose.props).toHaveBeenLastCalledWith(7);
+      await user.click(
+        screen.getByRole('button', { name: 'Folosește formularul 7' }),
+      );
+      await waitFor(() => expect(currentSearch()).toBe(''));
+      expect(compose.props).toHaveBeenLastCalledWith(null);
+    });
+
+    it('hands it nothing without the parameter', () => {
+      renderAt('/anunturi');
+      expect(compose.props).toHaveBeenLastCalledWith(null);
     });
   });
 });

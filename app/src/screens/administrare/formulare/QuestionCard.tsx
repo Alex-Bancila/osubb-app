@@ -4,14 +4,12 @@ import {
   ArrowUp,
   Copy,
   GripVertical,
-  History,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
 import { cn } from 'cn';
 import { Button } from '../../../components/ui/button';
-import { Disclosure } from '../../../components/ui/disclosure';
 import { FieldError } from '../../../components/ui/field';
 import { Input, Textarea } from '../../../components/ui/input';
 import { Select } from '../../../components/ui/select';
@@ -30,11 +28,8 @@ import {
   type OptionDraft,
   type QuestionDraft,
 } from './form-draft';
-import {
-  QUESTION_TYPE_ICON,
-  QUESTION_TYPE_LABEL,
-  wordingChangeText,
-} from './form-text';
+import { QUESTION_TYPE_ICON, QUESTION_TYPE_LABEL } from './form-text';
+import { WordingHistory } from './WordingHistory';
 
 type Validation = ReturnType<typeof useFormValidation>;
 
@@ -94,36 +89,6 @@ function AnswerPreview({ type }: { type: 'short_text' | 'long_text' }) {
     >
       {type === 'short_text' ? 'Răspuns scurt' : 'Răspuns lung'}
     </p>
-  );
-}
-
-/**
- * The earlier wordings of a question and its options (decision 10): a mark
- * that opens what it said before and until when. Only a Form reworded after
- * its first Response has any.
- */
-function WordingHistory({ changes }: { changes: readonly WordingChange[] }) {
-  if (changes.length === 0) return null;
-  return (
-    <Disclosure
-      data-slot="wording-history"
-      className="rounded-md bg-muted/60 px-3"
-      summaryClassName="font-medium text-muted-foreground"
-      summary={
-        <>
-          <History aria-hidden="true" className="size-4 shrink-0" />
-          Reformulată după primele răspunsuri
-        </>
-      }
-    >
-      <ul className="m-0 grid list-none gap-1.5 p-0 pb-3 text-sm text-muted-foreground">
-        {changes.map((change) => (
-          <li key={`${change.field}-${change.id}`}>
-            {wordingChangeText(change)}
-          </li>
-        ))}
-      </ul>
-    </Disclosure>
   );
 }
 

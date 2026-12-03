@@ -427,6 +427,9 @@ export type CreateAnnouncementInput = Pick<
   | 'links'
   | 'deadline'
   | 'min_level'
+  // R67 (#1235): the Form placed on it; the server makes or points at its
+  // loc (`private.place_announcement_form`).
+  | 'form_id'
 >;
 
 /** No RETURNING: a global writer can post a local item outside their own read audience. */
@@ -442,7 +445,11 @@ export function useCreateAnnouncement() {
   return useMutation({
     mutationFn: createAnnouncement,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: keys.announcements.all });
+      // A Form placed with it opens a loc (R67): Formulare and Răspunsuri.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.announcements.all }),
+        queryClient.invalidateQueries({ queryKey: keys.forms.all }),
+      ]);
     },
   });
 }
@@ -508,7 +515,11 @@ export async function deleteAnnouncement(id: number): Promise<void> {
   if (!data || data.length === 0) throw new AnnouncementRefusedError();
 }
 
-/** The feed, the unread badge and the readers all live under `all`. */
+/**
+ * The feed, the unread badge and the readers all live under `all`; a Form
+ * placed, swapped or taken off (or the item deleted) opens or closes a loc,
+ * read under `forms` (R67).
+ */
 function announcementWriteOptions<Input>(
   queryClient: QueryClient,
   mutationFn: (input: Input) => Promise<void>,
@@ -516,7 +527,10 @@ function announcementWriteOptions<Input>(
   return {
     mutationFn,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: keys.announcements.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.announcements.all }),
+        queryClient.invalidateQueries({ queryKey: keys.forms.all }),
+      ]);
     },
   } as const;
 }

@@ -1,6 +1,6 @@
 import { Toast } from '../../components/ui/toast';
-import { useId, useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Info, Plus } from 'lucide-react';
 import { FabAction } from '../../components/layout';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -22,6 +22,7 @@ import {
 } from '../../lib/schemas/announcement';
 import { useFormValidation } from '../../lib/use-form-validation';
 import { useCreateAnnouncement } from '../../queries/announcements';
+import { useForms } from '../../queries/forms';
 import { useMyGroupRoles } from '../../queries/my-groups';
 import { useGroups } from '../../queries/reference';
 import { announcementOrigins } from './announcement-origins';
@@ -30,13 +31,25 @@ import {
   type AnnouncementDraft,
 } from './announcement-draft';
 import { AnnouncementFields } from './AnnouncementFields';
+import { FormPicker } from '../forms/FormPicker';
 
 const AUDIENCES: ReadonlyArray<{ value: 'local' | 'org'; label: string }> = [
   { value: 'local', label: 'Doar grupul' },
   { value: 'org', label: 'Toată organizația' },
 ];
 
-export default function AnnouncementComposeSheet() {
+/**
+ * "Anunț nou". `presetFormId` is **Postează în Anunțuri** from Formulare
+ * (R67, #1235, decision 14): the sheet opens with that Form chosen, and
+ * `onPresetUsed` lets the page drop the address parameter that carried it.
+ */
+export default function AnnouncementComposeSheet({
+  presetFormId = null,
+  onPresetUsed,
+}: {
+  presetFormId?: number | null;
+  onPresetUsed?: () => void;
+} = {}) {
   const { session, claims } = useAuth();
   const capabilities = useCapabilities();
   const myGroups = useMyGroupRoles();
@@ -62,6 +75,51 @@ export default function AnnouncementComposeSheet() {
   const [published, setPublished] = useState<'published' | 'pending' | null>(
     null,
   );
+  // The Form chosen from Formulare, said once above the fields.
+  const [preset, setPreset] = useState<number | null>(null);
+  const forms = useForms();
+  const presetTitle =
+    preset !== null && draft.formId === preset
+      ? forms.data?.find((each) => each.id === preset)?.title
+      : undefined;
+  const managesAnyGroup = capabilities.data?.managesAnyGroup;
+  const placeable = forms.data;
+  // The Forms could not be read: Anunț nou still opens, and its picker says
+  // why it has nothing to offer.
+  const formsFailed = forms.isError && placeable === undefined;
+  // The preset already acted on: a later read of the Forms must not reset
+  // what the Member has written since.
+  const usedPreset = useRef<number | null>(null);
+  useEffect(() => {
+    if (presetFormId === null) {
+      usedPreset.current = null;
+      return;
+    }
+    if (
+      usedPreset.current === presetFormId ||
+      managesAnyGroup === undefined ||
+      (placeable === undefined && !formsFailed)
+    )
+      return;
+    usedPreset.current = presetFormId;
+    onPresetUsed?.();
+    if (!managesAnyGroup) return;
+    // An old link to a Form archived since, or one this Member may not
+    // place: the picker would not show it, so nothing is chosen for them.
+    const onOffer = (placeable ?? []).some(
+      (each) => each.id === presetFormId && !each.archivedAt,
+    );
+    if (!onOffer && !formsFailed) return;
+    // Whatever was written while the Forms loaded stays; only the Form is set.
+    if (onOffer) {
+      setDraft((current) => ({ ...current, formId: presetFormId }));
+      setPreset(presetFormId);
+    }
+    setPublished(null);
+    setOpen(true);
+    // Once per preset: the page drops the parameter as soon as it is used.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetFormId, managesAnyGroup, placeable, formsFailed]);
   // Ruling R8: the same limits `announcements_guard_text` enforces, checked
   // on blur and on publish; the guard's 23514 reason lands under its field.
   const form = useFormValidation(
@@ -97,6 +155,7 @@ export default function AnnouncementComposeSheet() {
     setAudience('local');
     setPinned(false);
     setDraft(EMPTY_ANNOUNCEMENT_DRAFT);
+    setPreset(null);
     form.reset();
   }
 
@@ -123,6 +182,7 @@ export default function AnnouncementComposeSheet() {
         links: values.links,
         deadline: values.deadline,
         min_level: draft.minLevel,
+        form_id: draft.formId,
       });
       // The insert returns no row (a writer may post outside their own read
       // audience), so the receipt follows the stamp's rule: OSUBB-wide by a
@@ -181,6 +241,18 @@ export default function AnnouncementComposeSheet() {
           noValidate
           className="flex flex-1 flex-col gap-5"
         >
+          {presetTitle && (
+            <p
+              data-slot="form-preset"
+              className="m-0 flex gap-2 rounded-md border border-border bg-muted/60 px-3 py-2.5 text-sm"
+            >
+              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span>
+                Din Formulare: „{presetTitle}” e deja ales. Nimic nu se publică
+                până nu salvezi anunțul.
+              </span>
+            </p>
+          )}
           <AnnouncementFields
             draft={draft}
             onChange={(patch) =>
@@ -245,6 +317,14 @@ export default function AnnouncementComposeSheet() {
                   Fixează anunțul
                 </ChoiceRow>
               ) : undefined
+            }
+            formPicker={
+              <FormPicker
+                value={draft.formId}
+                onChange={(formId) =>
+                  setDraft((current) => ({ ...current, formId }))
+                }
+              />
             }
           />
           <FieldError>{form.formError}</FieldError>

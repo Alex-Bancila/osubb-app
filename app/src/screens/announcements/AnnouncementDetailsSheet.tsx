@@ -30,11 +30,13 @@ import {
   useDeleteAnnouncement,
   useSetAnnouncementPinned,
 } from '../../queries/announcements';
+import { useAnnouncementForm } from '../../queries/form-answers';
 import { useMyGroupRoles } from '../../queries/my-groups';
 import {
   NO_SUBJECTS,
   useReadNotificationsAbout,
 } from '../../queries/notifications';
+import { ItemFormBlock } from '../forms/ItemFormBlock';
 import AnnouncementEditSheet from './AnnouncementEditSheet';
 import { AnnouncementMeta } from './AnnouncementMeta';
 import { AnnouncementTermen } from './AnnouncementTermen';
@@ -204,6 +206,8 @@ function AnnouncementDetails({
         buttonClassName="max-w-full text-left wrap-anywhere"
       />
 
+      <AnnouncementFormSection announcementId={announcement.id} />
+
       <AnnouncementReaders announcement={announcement} />
 
       <AnnouncementManageActions
@@ -212,6 +216,35 @@ function AnnouncementDetails({
         onDeleted={onDeleted}
       />
     </>
+  );
+}
+
+/**
+ * The Form the Announcement carries, if any (R67, #1235): read on its own,
+ * as the feed does not return it, and drawn by `ItemFormBlock`.
+ */
+function AnnouncementFormSection({
+  announcementId,
+}: {
+  announcementId: number;
+}) {
+  const placed = useAnnouncementForm(announcementId);
+  // A failed first read is not "no Form": the reader may still answer it.
+  if (placed.isError && placed.data === undefined)
+    return (
+      <ErrorState
+        error={placed.error}
+        text="Nu am putut încărca formularul anunțului."
+        onRetry={() => void placed.refetch()}
+        retrying={placed.isFetching}
+      />
+    );
+  if (!placed.data) return null;
+  return (
+    <ItemFormBlock
+      instanceId={placed.data.instanceId}
+      via={{ kind: 'announcement', id: announcementId }}
+    />
   );
 }
 

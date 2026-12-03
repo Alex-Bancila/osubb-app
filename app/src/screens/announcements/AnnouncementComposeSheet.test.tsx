@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findFormattedText } from '../../test/formatted-text';
-import { chooseOption } from '../../test/select';
+import { chooseOption, optionNames } from '../../test/select';
 import type { MyGroup } from '../../queries/my-groups';
 import type { Group } from '../../queries/reference';
 
@@ -12,6 +12,8 @@ const mock = vi.hoisted(() => ({
   roles: vi.fn(),
   groups: vi.fn(),
   create: vi.fn(),
+  readsEverything: false,
+  formsLoad: 'ready' as 'ready' | 'loading' | 'failed',
 }));
 vi.mock('../../lib/auth', () => ({
   useAuth: () => ({
@@ -21,7 +23,55 @@ vi.mock('../../lib/auth', () => ({
 }));
 vi.mock('../../lib/capabilities', () => ({
   useCapabilities: mock.capabilities,
+  useCapability: (name: string) => ({
+    data: name === 'manageRoles' && mock.readsEverything,
+  }),
 }));
+// R67 (#1235): the Forms a Group Manager may put on the Announcement.
+vi.mock('../../queries/forms', () => {
+  const forms = [
+    {
+      id: 7,
+      title: 'Feedback după eveniment',
+      description: null,
+      instanceMode: 'separate',
+      minLevel: 0,
+      archivedAt: null,
+      updatedAt: '2026-12-01T10:00:00Z',
+      questionCount: 3,
+    },
+    {
+      id: 9,
+      title: 'Chestionar anual',
+      description: null,
+      instanceMode: 'single',
+      minLevel: 0,
+      archivedAt: null,
+      updatedAt: '2026-12-01T10:00:00Z',
+      questionCount: 5,
+    },
+    {
+      id: 11,
+      title: 'Formular vechi',
+      description: null,
+      instanceMode: 'separate',
+      minLevel: 0,
+      archivedAt: '2026-11-01T10:00:00Z',
+      updatedAt: '2026-11-01T10:00:00Z',
+      questionCount: 2,
+    },
+  ];
+  return {
+    useForms: () =>
+      mock.formsLoad === 'ready'
+        ? { data: forms, isPending: false, isError: false }
+        : {
+            data: undefined,
+            isPending: mock.formsLoad === 'loading',
+            isError: mock.formsLoad === 'failed',
+          },
+  };
+});
 vi.mock('../../queries/my-groups', () => ({ useMyGroupRoles: mock.roles }));
 vi.mock('../../queries/reference', () => ({ useGroups: mock.groups }));
 vi.mock('../../queries/announcements', () => ({
@@ -101,6 +151,8 @@ describe('Announcement composer', () => {
   const mutateAsync = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
+    mock.readsEverything = false;
+    mock.formsLoad = 'ready';
     mock.capabilities.mockReturnValue({
       data: { managesAnyGroup: true, createTopLevelGroups: false },
     });
@@ -594,5 +646,183 @@ describe('Announcement composer', () => {
       ],
     });
     expect(result.violations).toEqual([]);
+  });
+});
+
+describe('Announcement composer and its Form (R67, #1235)', () => {
+  const mutateAsync = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mock.readsEverything = false;
+    mock.formsLoad = 'ready';
+    mock.capabilities.mockReturnValue({
+      data: { managesAnyGroup: true, createTopLevelGroups: false },
+    });
+    mock.roles.mockReturnValue({
+      data: responsibleRoles,
+      isPending: false,
+      isError: false,
+    });
+    mock.groups.mockReturnValue({
+      data: new Map(allGroups.map((g) => [g.id, g])),
+      isPending: false,
+      isError: false,
+    });
+    mock.create.mockReturnValue({ mutateAsync, isPending: false });
+    mutateAsync.mockResolvedValue(undefined);
+  });
+
+  async function fillAndPublish(
+    user: ReturnType<typeof userEvent.setup>,
+    dialog: HTMLElement,
+  ) {
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Titlu' }),
+      'Feedback',
+    );
+    await user.type(await findFormattedText('Mesaj', dialog), 'Spune-ne.');
+    await chooseOption(
+      user,
+      within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
+      'Echipa A',
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Publică anunțul' }),
+    );
+  }
+
+  it('offers the Forms not archived, says a single set goes to BC, and sends the one chosen', async () => {
+    const user = userEvent.setup();
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    const picker = within(dialog).getByRole('combobox', {
+      name: 'Formular (opțional)',
+    });
+    expect(picker).toHaveTextContent('Fără formular');
+    expect(await optionNames(user, picker)).toEqual([
+      'Fără formular',
+      'Feedback după evenimentRăspunsuri separate pe fiecare loc',
+      'Chestionar anualUn singur set de răspunsuri · doar BC',
+    ]);
+
+    await chooseOption(user, picker, /^Chestionar anual/);
+    expect(dialog).toHaveTextContent('Răspunsurile merg la BC.');
+    expect(dialog).toHaveTextContent(
+      'le citesc doar BC și Moderatorul. Tu nu le vei vedea.',
+    );
+    await chooseOption(user, picker, /^Feedback după eveniment/);
+    expect(dialog).toHaveTextContent('Răspunsuri separate.');
+    expect(dialog).toHaveTextContent(
+      'Răspunsurile de aici sunt doar ale acestui anunț.',
+    );
+    expect(dialog).not.toHaveTextContent('Răspunsurile merg la BC.');
+
+    await fillAndPublish(user, dialog);
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ group_id: 2, form_id: 7 }),
+    );
+  });
+
+  it('tells BC a single set is theirs to read, without "Tu nu le vei vedea"', async () => {
+    const user = userEvent.setup();
+    mock.readsEverything = true;
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    await chooseOption(
+      user,
+      within(dialog).getByRole('combobox', { name: 'Formular (opțional)' }),
+      /^Chestionar anual/,
+    );
+    expect(dialog).toHaveTextContent('Răspunsurile merg la BC.');
+    expect(dialog).not.toHaveTextContent('Tu nu le vei vedea.');
+  });
+
+  it('sends no Form when none is chosen', async () => {
+    const user = userEvent.setup();
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    await fillAndPublish(
+      user,
+      screen.getByRole('dialog', { name: 'Anunț nou' }),
+    );
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ form_id: null }),
+    );
+  });
+
+  it('opens from Postează în Anunțuri with the Form chosen, says so, and publishes nothing until saved', async () => {
+    const user = userEvent.setup();
+    const used = vi.fn();
+    render(<AnnouncementComposeSheet presetFormId={7} onPresetUsed={used} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Anunț nou' });
+    expect(used).toHaveBeenCalledTimes(1);
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Formular (opțional)' }),
+    ).toHaveTextContent('Feedback după eveniment');
+    expect(dialog).toHaveTextContent(
+      'Din Formulare: „Feedback după eveniment” e deja ales. Nimic nu se publică până nu salvezi anunțul.',
+    );
+    expect(mutateAsync).not.toHaveBeenCalled();
+
+    await fillAndPublish(user, dialog);
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ form_id: 7 }),
+    );
+  });
+
+  it('still opens Anunț nou when the Forms cannot be read, and says why none is chosen', async () => {
+    mock.formsLoad = 'failed';
+    const used = vi.fn();
+    render(<AnnouncementComposeSheet presetFormId={7} onPresetUsed={used} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Anunț nou' });
+    expect(used).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveTextContent('Nu am putut încărca formularele.');
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Formular (opțional)' }),
+    ).toHaveTextContent('Fără formular');
+  });
+
+  it('keeps what was written while the Forms loaded, and only sets the Form', async () => {
+    const user = userEvent.setup();
+    mock.formsLoad = 'loading';
+    const used = vi.fn();
+    const { rerender } = render(
+      <AnnouncementComposeSheet presetFormId={7} onPresetUsed={used} />,
+    );
+    expect(used).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    await user.type(within(dialog).getByLabelText('Titlu'), 'Feedback Gala');
+
+    mock.formsLoad = 'ready';
+    rerender(<AnnouncementComposeSheet presetFormId={7} onPresetUsed={used} />);
+    await waitFor(() => expect(used).toHaveBeenCalledTimes(1));
+    expect(within(dialog).getByLabelText('Titlu')).toHaveValue('Feedback Gala');
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Formular (opțional)' }),
+    ).toHaveTextContent('Feedback după eveniment');
+  });
+
+  it('chooses nothing from a link to a Form no longer on offer', () => {
+    const used = vi.fn();
+    render(<AnnouncementComposeSheet presetFormId={99} onPresetUsed={used} />);
+    expect(used).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('dialog', { name: 'Anunț nou' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('drops the preset quietly for someone who may not publish', () => {
+    mock.capabilities.mockReturnValue({
+      data: { managesAnyGroup: false, createTopLevelGroups: false },
+    });
+    const used = vi.fn();
+    render(<AnnouncementComposeSheet presetFormId={7} onPresetUsed={used} />);
+    expect(used).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('dialog', { name: 'Anunț nou' }),
+    ).not.toBeInTheDocument();
   });
 });
