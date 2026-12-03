@@ -462,6 +462,20 @@ it.each([
   'invalid_question_id',
   'invalid_option_id',
   'group_has_form_instances',
+  // #1233: placing a Form, answering it, stopping its answers, deleting them.
+  'form_not_allowed_for_deal',
+  'invalid_form_instance',
+  'invalid_via',
+  'invalid_answers',
+  'answer_too_long',
+  'answer_required',
+  'form_instance_not_found',
+  'form_closed',
+  'form_already_answered',
+  'form_answers_forbidden',
+  'form_answers_stopped',
+  'form_answers_not_stopped',
+  'form_instance_not_closed',
 ])('has Romanian copy for the Form reason %s', (reason) => {
   const copy = reasonCopy(reason);
   expect(copy).toBeDefined();
