@@ -100,6 +100,9 @@ vi.mock('./screens/deals/DealsAdminTab', () => ({
 vi.mock('./screens/groups/GroupsScreen', () => ({
   default: () => <h1>Grupuri screen</h1>,
 }));
+vi.mock('./screens/resources/ResourcesScreen', () => ({
+  default: () => <h1>Resurse screen</h1>,
+}));
 vi.mock('./screens/groups/MemberGroupScreen', () => ({
   default: () => <h1>Member Group screen</h1>,
 }));
@@ -483,11 +486,13 @@ describe('route guards', () => {
     expect(screen.queryByRole('heading', { name: 'Formulare tab' })).toBeNull();
   });
 
-  it('opens the answer page and Răspunsuri on no capability: the server decides who reads a loc (R67, #1235)', async () => {
+  it('opens the answer page, Resurse and Răspunsuri on no capability: the server decides who reads what (R67, #1235, #1238)', async () => {
     auth.useAuth.mockReturnValue(ordinaryMember);
     grant();
     for (const [path, page] of [
       ['/formular/31', 'Form answer screen'],
+      // Resurse (#1238) has no capability either: every Member reads some.
+      ['/resurse', 'Resurse screen'],
       ['/administrare/formulare/raspunsuri', 'Form responses screen'],
       // The static segment wins over the editor's `:formId`.
       ['/administrare/formulare/raspunsuri/31', 'Form responses screen'],

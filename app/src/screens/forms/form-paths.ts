@@ -2,12 +2,15 @@ import type {
   FormInstanceView,
   FormItemKind,
   FormVia,
+  InstanceItem,
 } from '../../queries/form-answers';
+import { RESOURCES_PATH } from '../../components/shell/navItems';
 
 /**
- * Where a Form is answered and read (R67, #1235). #1238 (Resources) and
- * #1241 (Events) link here from their own items: they add their kind to
- * `VIA_PARAM` and `ITEM_PAGE` and call `formAnswerPath` / `responsesPath`.
+ * Where a Form is answered and read (R67, #1235). Announcements (#1235) and
+ * Resources (#1238) link here from their own items; #1241 (Events) adds its
+ * kind to `VIA_PARAM` and `ITEM_PAGE` and calls `formAnswerPath` /
+ * `responsesPath`.
  */
 
 /** The Member's page for one loc: `/formular/<loc>?anunt=<id>`. */
@@ -16,9 +19,13 @@ export const FORM_ANSWER_PATH = '/formular';
 /** Răspunsuri: every loc the viewer reads, one at a time. */
 export const RESPONSES_PATH = '/administrare/formulare/raspunsuri';
 
+/** The parameter on Resurse naming one Resource to bring into view. */
+export const RESOURCE_PARAM = 'resursa';
+
 /** The address parameter naming the item a Form was opened from. */
 export const VIA_PARAM: Record<FormItemKind, string> = {
   announcement: 'anunt',
+  resource: 'resursa',
   event: 'eveniment',
 };
 
@@ -41,6 +48,15 @@ export function viaFromSearch(params: URLSearchParams): FormVia | null {
 }
 
 /**
+ * Whether an item carrying a loc takes answers through it: an Announcement
+ * once BC has approved it (#1233); a Resource always, as it is never a
+ * Cerere de aprobare (its `approvalStatus` is null, #1237).
+ */
+export function itemTakesAnswers(item: InstanceItem): boolean {
+  return item.approvalStatus === null || item.approvalStatus === 'approved';
+}
+
+/**
  * The item a Response is sent through: the one the address names when it
  * carries this loc and takes answers, else the first that does. A Form on
  * an Announcement still waiting for BC's approval takes none (#1233).
@@ -49,7 +65,7 @@ export function pickVia(
   view: FormInstanceView,
   wanted: FormVia | null,
 ): FormVia | null {
-  const open = view.items.filter((item) => item.approvalStatus === 'approved');
+  const open = view.items.filter(itemTakesAnswers);
   const named = wanted
     ? open.find((item) => item.kind === wanted.kind && item.id === wanted.id)
     : undefined;
@@ -74,6 +90,12 @@ export const ITEM_PAGE: Record<
     noun: 'Anunț',
     to: (id) => `/anunturi?anunt=${id}`,
   },
+  // Resurse marks the Resource the address names (`?resursa=<id>`).
+  resource: {
+    label: 'Resurse',
+    noun: 'Resursă',
+    to: (id) => `${RESOURCES_PATH}?${RESOURCE_PARAM}=${id}`,
+  },
   // R67 §C: an Event's Presence Form; its card opens from `?event=<id>`.
   event: {
     label: 'Calendar',
@@ -83,13 +105,18 @@ export const ITEM_PAGE: Record<
 };
 
 /**
- * **Postează în Anunțuri** on a Form in Formulare (decision 14):
- * `/anunturi?formular=<id>` opens Anunț nou with that Form chosen.
+ * **Postează în Anunțuri** and **Postează în Resurse** on a Form in
+ * Formulare (decision 14): `/anunturi?formular=<id>` opens Anunț nou, and
+ * `/resurse?formular=<id>` Resursă nouă, with that Form chosen.
  */
 export const FORM_PRESET_PARAM = 'formular';
 
 export function postInAnnouncementsPath(formId: number): string {
   return `/anunturi?${FORM_PRESET_PARAM}=${formId}`;
+}
+
+export function postInResourcesPath(formId: number): string {
+  return `${RESOURCES_PATH}?${FORM_PRESET_PARAM}=${formId}`;
 }
 
 /** Parses a route's numeric id; `null` for anything else. */

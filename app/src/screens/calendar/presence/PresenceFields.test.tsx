@@ -137,7 +137,6 @@ describe('Prezență cu cod in the Event form (R67, #1241)', () => {
     await user.click(presenceBox());
     const picker = screen.getByRole('combobox', { name: 'Formular' });
     expect(await optionNames(user, picker)).toEqual([
-      'Alege formularul',
       'Feedback după evenimentRăspunsuri separate pe fiecare loc',
     ]);
 

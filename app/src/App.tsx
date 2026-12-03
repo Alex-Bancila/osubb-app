@@ -26,6 +26,7 @@ import {
 import LeadershipScreen from './screens/leadership/LeadershipScreen';
 import MemberTrackerScreen from './screens/leadership/MemberTrackerScreen';
 import AppShell from './components/shell/AppShell';
+import { RESOURCES_PATH } from './components/shell/navItems';
 import LoginScreen from './screens/login/LoginScreen';
 import AuthCallback from './screens/login/AuthCallback';
 import AuthConfirm from './screens/login/AuthConfirm';
@@ -44,6 +45,9 @@ import { RouteLoader } from './components/shell/RouteLoader';
 import { Loading } from './components/states';
 
 const GroupsScreen = lazy(() => import('./screens/groups/GroupsScreen'));
+const ResourcesScreen = lazy(
+  () => import('./screens/resources/ResourcesScreen'),
+);
 const MemberGroupScreen = lazy(
   () => import('./screens/groups/MemberGroupScreen'),
 );
@@ -410,6 +414,14 @@ export default function App() {
             element={
               <DeferredRoute>
                 <GroupsScreen />
+              </DeferredRoute>
+            }
+          />
+          <Route
+            path={RESOURCES_PATH}
+            element={
+              <DeferredRoute>
+                <ResourcesScreen />
               </DeferredRoute>
             }
           />

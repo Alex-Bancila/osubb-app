@@ -1,9 +1,10 @@
-import { useId } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { Info, TriangleAlert } from 'lucide-react';
 import { cn } from 'cn';
 import { Select } from '../../components/ui/select';
 import { useCapability } from '../../lib/capabilities';
 import type { InstanceMode } from '../../lib/schemas/form';
+import type { FormItemKind } from '../../queries/form-answers';
 import { useForms } from '../../queries/forms';
 import { INSTANCE_MODE_LABEL } from '../administrare/formulare/form-text';
 import { formChangeNote, formKindNote } from './forms-text';
@@ -18,7 +19,8 @@ export type PlacedForm = {
   mode: InstanceMode | null;
 };
 
-function Note({
+/** The picker's notes: what happens to the answers, or to the Form there now. */
+export function FormPickerNote({
   tone,
   title,
   children,
@@ -53,36 +55,43 @@ function Note({
  * the Forms the viewer may place (not archived), each with its kind, and
  * under it what happens to the answers — a single set goes to BC. Editing,
  * it says what a swap or a take-off does to the Form there now. Nothing is
- * placed until the item is saved. #1238 (Resources) uses it as it is, with
- * its own noun.
+ * placed until the item is saved. A Resource that opens a Form (#1238)
+ * needs one: `optional={false}` drops **Fără formular** and asks for a choice.
  *
- * `presence` (R67 §C, #1241) is an Event's Presence: a Form is required, and
- * only one made for separate answers is offered (`set_event_presence`
- * refuses the other kind). A swap there says nothing: before the first code
+ * `presence` (R67 §C, #1241) is an Event's Presence, which also needs one:
+ * only Forms made for separate answers are offered (`set_event_presence`
+ * refuses the other kind), and a swap says nothing — before the first code
  * the Event's loc has no Responses, and afterwards the picker is locked.
  */
 export function FormPicker({
   value,
   onChange,
-  itemNoun = 'anunț',
+  itemKind = 'announcement',
   initial = null,
+  optional = true,
+  selectProps,
+  error,
   presence = false,
   disabled = false,
-  invalid = false,
-  errorId,
 }: {
   value: number | null;
   onChange: (formId: number | null) => void;
-  /** The item in the notes: "doar ale acestui anunț". */
-  itemNoun?: string;
+  /** The item in the notes: "doar ale acestui anunț", "acestei resurse". */
+  itemKind?: FormItemKind;
   /** Editing: the Form the item carries now, as its loc names it. */
   initial?: PlacedForm | null;
-  /** An Event's Presence: required, separate answers only. */
+  /** Whether the item may carry no Form (**Fără formular**). */
+  optional?: boolean;
+  /** The validation's props for the Select (its ref, blur, invalid state). */
+  selectProps?: Omit<
+    ComponentProps<typeof Select>,
+    'id' | 'value' | 'options' | 'onValueChange'
+  >;
+  /** The field's error, under the Select. */
+  error?: ReactNode;
+  /** An Event's Presence: separate answers only, no change note. */
   presence?: boolean;
   disabled?: boolean;
-  invalid?: boolean;
-  /** The id of the error under the picker, when there is one. */
-  errorId?: string;
 }) {
   const id = useId();
   const forms = useForms();
@@ -104,7 +113,7 @@ export function FormPicker({
     ? (known.get(initial.formId)?.mode ?? initial.mode)
     : null;
   const options = [
-    { value: NONE, label: presence ? 'Alege formularul' : 'Fără formular' },
+    ...(optional ? [{ value: NONE, label: 'Fără formular' }] : []),
     ...[...known].map(([formId, form]) => ({
       value: String(formId),
       label: (
@@ -124,20 +133,22 @@ export function FormPicker({
   return (
     <div data-slot="form-picker" className="grid gap-1.5">
       <label htmlFor={`${id}-form`} className="text-sm font-medium">
-        {presence ? 'Formular' : 'Formular (opțional)'}
+        {optional ? 'Formular (opțional)' : 'Formular'}
       </label>
       <Select
         id={`${id}-form`}
         name="form_id"
         className="h-auto min-h-11 py-1.5"
-        value={value === null ? NONE : String(value)}
+        placeholder="Alege un formular"
+        {...selectProps}
+        value={value === null ? (optional ? NONE : '') : String(value)}
         options={options}
         disabled={disabled || (forms.isPending && !initial)}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? errorId : undefined}
-        aria-required={presence || undefined}
-        onValueChange={(next) => onChange(next === NONE ? null : Number(next))}
+        onValueChange={(next) =>
+          onChange(next === NONE || next === '' ? null : Number(next))
+        }
       />
+      {error}
       {forms.isError && (
         <p role="alert" className="m-0 text-sm text-destructive">
           Nu am putut încărca formularele.
@@ -145,15 +156,19 @@ export function FormPicker({
       )}
       {chosen?.mode &&
         (chosen.mode === 'single' ? (
-          <Note tone="warning" title="Răspunsurile merg la BC.">
-            {formKindNote('single', itemNoun, readsEverything)}
-          </Note>
+          <FormPickerNote tone="warning" title="Răspunsurile merg la BC.">
+            {formKindNote('single', itemKind, readsEverything)}
+          </FormPickerNote>
         ) : (
-          <Note tone="info" title="Răspunsuri separate.">
-            {formKindNote('separate', itemNoun, readsEverything)}
-          </Note>
+          <FormPickerNote tone="info" title="Răspunsuri separate.">
+            {formKindNote('separate', itemKind, readsEverything)}
+          </FormPickerNote>
         ))}
-      {changing && <Note tone="warning">{formChangeNote(initialMode)}</Note>}
+      {changing && (
+        <FormPickerNote tone="warning">
+          {formChangeNote(initialMode)}
+        </FormPickerNote>
+      )}
     </div>
   );
 }

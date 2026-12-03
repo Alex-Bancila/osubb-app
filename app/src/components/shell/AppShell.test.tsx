@@ -147,10 +147,14 @@ describe('AppShell', () => {
     const primary = screen.getByRole('navigation', {
       name: 'Navigare principală',
     });
-    expect(within(primary).getAllByRole('link')).toHaveLength(7);
+    expect(within(primary).getAllByRole('link')).toHaveLength(8);
     expect(
       within(primary).getByRole('link', { name: 'Grupuri' }),
     ).toHaveAttribute('href', '/grupuri');
+    // Resurse (R67, #1238) is every Member's: no capability opens it.
+    expect(
+      within(primary).getByRole('link', { name: 'Resurse' }),
+    ).toHaveAttribute('href', '/resurse');
     expect(
       within(primary).getByRole('link', { name: 'Notificări' }),
     ).toHaveAttribute('href', '/notificari');
@@ -162,7 +166,10 @@ describe('AppShell', () => {
     ).toBeNull();
 
     const quick = screen.getByRole('navigation', { name: 'Navigare rapidă' });
-    expect(within(quick).getAllByRole('link')).toHaveLength(5);
+    expect(within(quick).getAllByRole('link')).toHaveLength(4);
+    expect(
+      within(quick).getByRole('button', { name: /^Mai mult/ }),
+    ).toBeVisible();
     expect(
       within(primary).getByRole('link', { name: 'Calendar' }),
     ).toHaveAttribute('aria-current', 'page');
@@ -455,6 +462,7 @@ describe('AppShell', () => {
       'Clasament',
       'Voluntari',
       'Grupuri',
+      'Resurse',
       'Campanii',
       'Calendar',
       'Anunțuri',
@@ -614,6 +622,7 @@ describe('AppShell', () => {
     // Everyone's page first, then the ones a capability gives.
     expect(more.map((item) => item.label)).toEqual([
       'Grupuri',
+      'Resurse',
       'Clasament',
       'Voluntari',
       'Campanii',
@@ -628,25 +637,29 @@ describe('AppShell', () => {
         item.label,
       ).toBe(true);
 
-    // A volunteer has one page off the bar: it is the fifth place, and
-    // there is no drawer of one.
+    // A volunteer has two pages off the bar since Resurse (R67, #1238):
+    // the fifth place is Mai mult for everyone.
     const volunteer = navFor(capabilities());
     expect(volunteer.tabs.map((item) => item.label)).toEqual([
       'Acasă',
       'Taskuri',
       'Calendar',
       'Anunțuri',
-      'Grupuri',
     ]);
-    expect(volunteer.more).toEqual([]);
+    expect(volunteer.more.map((item) => item.label)).toEqual([
+      'Grupuri',
+      'Resurse',
+    ]);
     // Before the capabilities arrive, nothing gated is offered.
-    expect(navFor(undefined).more).toEqual([]);
-    // Two pages off the bar are a drawer again.
+    expect(navFor(undefined).more.map((item) => item.label)).toEqual([
+      'Grupuri',
+      'Resurse',
+    ]);
     expect(
       navFor(capabilities({ seeLeadership: true })).more.map(
         (item) => item.label,
       ),
-    ).toEqual(['Grupuri', 'Clasament']);
+    ).toEqual(['Grupuri', 'Resurse', 'Clasament']);
   });
 
   it('names the Role in the sidebar footer, never its level (#844, B44)', () => {
@@ -824,22 +837,32 @@ describe('phone navigation (#972)', () => {
     expect(within(quick).queryByRole('link', { name: 'Grupuri' })).toBeNull();
   });
 
-  it('gives a member with one other page that page as the fifth place, not a drawer of one', () => {
-    renderShell('/grupuri');
+  it('gives a volunteer Mai mult as the fifth place, opening Grupuri and Resurse (R67, #1238)', async () => {
+    const user = userEvent.setup();
+    renderShell('/resurse');
     const quick = screen.getByRole('navigation', { name: 'Navigare rapidă' });
     expect(captions(quick)).toEqual([
       'Acasă',
       'Taskuri',
       'Calendar',
       'Anunțuri',
-      'Grupuri',
+    ]);
+    // On a page from the drawer, the thumb stands on Mai mult.
+    const more = within(quick).getByRole('button', { name: /^Mai mult/ });
+    expect(more).toHaveAttribute('data-current');
+    await user.click(more);
+    const drawer = await screen.findByRole('dialog', { name: 'Mai mult' });
+    expect(
+      within(drawer)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Grupuri', '/grupuri'],
+      ['Resurse', '/resurse'],
     ]);
     expect(
-      within(quick).getByRole('link', { name: 'Grupuri', current: 'page' }),
-    ).toHaveAttribute('href', '/grupuri');
-    expect(
-      within(quick).queryByRole('button', { name: /Mai mult/ }),
-    ).toBeNull();
+      within(drawer).getByRole('link', { current: 'page' }),
+    ).toHaveTextContent('Resurse');
   });
 
   it('centres the bar with the plus button’s room kept on both sides, on a page without one too', () => {
@@ -962,6 +985,7 @@ describe('phone navigation (#972)', () => {
       ]),
     ).toEqual([
       ['Grupuri', '/grupuri'],
+      ['Resurse', '/resurse'],
       ['Clasament', '/clasament'],
     ]);
     for (const link of links) expect(link.className).toMatch(/\bmin-h-12\b/);
@@ -987,7 +1011,7 @@ describe('phone navigation (#972)', () => {
       within(drawer)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Grupuri', 'Clasament', 'Administrare']);
+    ).toEqual(['Grupuri', 'Resurse', 'Clasament', 'Administrare']);
     expect(
       within(drawer).getByRole('link', { current: 'page' }),
     ).toHaveTextContent('Administrare');

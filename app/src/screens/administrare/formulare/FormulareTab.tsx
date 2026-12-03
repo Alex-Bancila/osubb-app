@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   ClipboardList,
   Copy,
+  FolderOpen,
   Megaphone,
   MessageSquareText,
   Pencil,
@@ -47,6 +48,7 @@ import {
 import { useGroups } from '../../../queries/reference';
 import {
   postInAnnouncementsPath,
+  postInResourcesPath,
   RESPONSES_PATH,
   responsesPath,
 } from '../../forms/form-paths';
@@ -77,7 +79,7 @@ const ACTION_FAILED: Record<Exclude<FormAction, 'delete'>, string> = {
  * its Minimum Level and its size; for BC and the Moderator also whether it has
  * Responses or sits on an item, and Editează with Duplică, Arhivează and
  * Șterge behind ⋯. For everyone who may place it, **Postează în Anunțuri**
- * (decision 14), and **Răspunsuri** when they read one of its locuri.
+ * and **Postează în Resurse** (decision 14), and **Răspunsuri** when they read one of its locuri.
  */
 function FormCard({
   form,
@@ -181,6 +183,20 @@ function FormCard({
             >
               <Megaphone aria-hidden="true" />
               Postează în Anunțuri{' '}
+              <span className="sr-only">formularul {form.title}</span>
+            </Link>
+          )}
+          {place && (
+            <Link
+              to={postInResourcesPath(form.id)}
+              data-slot="post-in-resources"
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'sm' }),
+                'no-underline',
+              )}
+            >
+              <FolderOpen aria-hidden="true" />
+              Postează în Resurse{' '}
               <span className="sr-only">formularul {form.title}</span>
             </Link>
           )}

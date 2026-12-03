@@ -22,7 +22,7 @@ import type {
 
 type Bound = Pick<
   ReturnType<typeof useFormValidation>,
-  'error' | 'errorId' | 'errorProps' | 'slot'
+  'error' | 'errorId' | 'errorProps' | 'field' | 'slot'
 >;
 
 /** What the Event carries now, when it is edited (absent for a new one). */
@@ -145,19 +145,20 @@ export function PresenceFields({
 
       {values.presence && (
         <>
-          <div {...form.slot('presenceFormId')}>
-            <FormPicker
-              presence
-              itemNoun="eveniment"
-              value={values.presenceFormId}
-              onChange={(presenceFormId) => onChange({ presenceFormId })}
-              initial={stored?.placed ?? null}
-              disabled={disabled || started}
-              invalid={form.error('presenceFormId') !== undefined}
-              errorId={form.errorId('presenceFormId')}
-            />
-          </div>
-          <FieldError {...form.errorProps('presenceFormId')} />
+          <FormPicker
+            presence
+            optional={false}
+            itemKind="event"
+            value={values.presenceFormId}
+            onChange={(presenceFormId) => onChange({ presenceFormId })}
+            initial={stored?.placed ?? null}
+            disabled={disabled || started}
+            selectProps={{
+              ...form.field('presenceFormId'),
+              'aria-required': true,
+            }}
+            error={<FieldError {...form.errorProps('presenceFormId')} />}
+          />
 
           <ChoiceRow className="font-medium">
             <Checkbox

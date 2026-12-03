@@ -55,8 +55,8 @@ export function usePreferredGroupsData(): {
 
 /**
  * Saves the whole set of unselected Groups (`set_unselected_groups`, a
- * full-state replace). On success the Groups, the Anunțuri badge and
- * Clasament read again, since all three follow the preference.
+ * full-state replace). On success the Groups, the Anunțuri badge,
+ * Clasament and Resurse read again, since all four follow the preference.
  */
 export function useSaveGroupPreferences() {
   const memberId = useAuth().session?.user.id;
@@ -76,6 +76,7 @@ export function useSaveGroupPreferences() {
         }),
         queryClient.invalidateQueries({ queryKey: keys.announcements.all }),
         queryClient.invalidateQueries({ queryKey: keys.points.all }),
+        queryClient.invalidateQueries({ queryKey: keys.resources.all }),
       ]);
     },
   });

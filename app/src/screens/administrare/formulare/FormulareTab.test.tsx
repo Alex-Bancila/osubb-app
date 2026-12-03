@@ -151,6 +151,7 @@ function show({
           element={<Where />}
         />
         <Route path="/anunturi" element={<Where />} />
+        <Route path="/resurse" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -510,18 +511,39 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
     );
   });
 
-  it('offers BC no Postează on an archived Form', () => {
-    show({ canWrite: true, mayPlace: true });
+  it('offers everyone who may place a Form Postează în Resurse too, opening Resursă nouă with it chosen (#1238)', async () => {
+    const user = userEvent.setup();
+    show({ canWrite: false, mayPlace: true, forms: [FEEDBACK, INSCRIERE] });
     expect(
-      within(card('Feedback după eveniment')).getByRole('link', {
-        name: /^Postează în Anunțuri/,
+      within(card('Înscriere la training')).getByRole('link', {
+        name: /^Postează în Resurse/,
       }),
     ).toBeVisible();
-    expect(
-      within(card('Sondaj vechi')).queryByRole('link', {
-        name: /^Postează în Anunțuri/,
+    await user.click(
+      within(card('Feedback după eveniment')).getByRole('link', {
+        name: 'Postează în Resurse formularul Feedback după eveniment',
       }),
-    ).toBeNull();
+    );
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      '/resurse?formular=1',
+    );
+  });
+
+  it('offers no Postează to a viewer who may place nothing', () => {
+    show({ canWrite: false, mayPlace: false, forms: [FEEDBACK] });
+    expect(screen.queryByRole('link', { name: /^Postează în/ })).toBeNull();
+  });
+
+  it('offers BC no Postează on an archived Form', () => {
+    show({ canWrite: true, mayPlace: true });
+    for (const name of [/^Postează în Anunțuri/, /^Postează în Resurse/]) {
+      expect(
+        within(card('Feedback după eveniment')).getByRole('link', { name }),
+      ).toBeVisible();
+      expect(
+        within(card('Sondaj vechi')).queryByRole('link', { name }),
+      ).toBeNull();
+    }
   });
 
   it('links Răspunsuri for the locuri the viewer reads, the newest first, and the page header to all of them', async () => {
