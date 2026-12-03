@@ -22,7 +22,11 @@ const HELD_KINDS: readonly (readonly [
   ],
   ['puncte', ['points_ledger']],
   ['cereri de activitate realizată', ['completed_work_requests']],
-  ['evenimente', ['events', 'event_attendance']],
+  // R67 (#1239): a Presence, and Presence points someone set.
+  [
+    'evenimente',
+    ['events', 'event_attendance', 'event_presence', 'event_presence_entries'],
+  ],
   ['anunțuri', ['announcements']],
   ['formulare', ['forms', 'form_instances', 'form_responses']],
   ['resurse', ['resources']],
@@ -124,6 +128,15 @@ export function memberGoesItems(
         n('deal_code_reveals'),
         'cod OSUBB Deals afișat',
         'coduri OSUBB Deals afișate',
+      ),
+    );
+  // R67 (#1239): kept an hour at most, for the limit on wrong codes.
+  if (n('presence_code_misses'))
+    items.push(
+      countLabel(
+        n('presence_code_misses'),
+        'cod de prezență greșit din ultima oră',
+        'coduri de prezență greșite din ultima oră',
       ),
     );
   return items;
