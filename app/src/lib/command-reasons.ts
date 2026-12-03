@@ -945,6 +945,17 @@ const REASON_COPY = new Map<string, string>([
     'presence_required',
     'Formularul evenimentului se trimite după ce dai codul de prezență.',
   ],
+  /* ---- Presence (R67, #1240): the points, reopening, taking off the list ---- */
+  [
+    'presence_form_open',
+    'Formularul prezenței este încă deschis. Îl poți redeschide după ce se închide.',
+  ],
+  ['presence_form_not_owed', 'Toți cei prezenți au trimis deja formularul.'],
+  [
+    'presence_entry_not_found',
+    'Membrul nu este pe lista celor prezenți. Reîncarcă pagina.',
+  ],
+  ['presence_removed', 'Prezența la acest eveniment a fost retrasă deja.'],
   /*
    * ---- #1143 (audit M27, L83): the refusals that had no copy ----
    * The audit's 22 (event_not_visible is now event_not_found, above), then
