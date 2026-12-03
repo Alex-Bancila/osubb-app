@@ -283,6 +283,17 @@ export const keys = {
       ] as const,
     detail: (eventId: number, memberId: string) =>
       ['events', 'detail', { eventId, memberId }] as const,
+    /* Presence at Events (R67 §C, #1241, #1242): every Presence read sits
+       under one prefix, refreshed by `event_presence_entries`; a change of
+       `event_presence` refreshes every Event read (live-changes.ts). */
+    presenceAll: ['events', 'presence'] as const,
+    /* #1242: every entry of the Member's own, taken off the list included. */
+    presenceMine: (memberId: string | undefined) =>
+      ['events', 'presence', 'mine', { memberId }] as const,
+    /* #1242: one Event's Presence (`event_presence`), read by the card while
+       its code may be given. */
+    presenceOfEvent: (eventId: number, memberId: string | undefined) =>
+      ['events', 'presence', 'event', { eventId, memberId }] as const,
     /* Every readable Event's Group and Campaign, any date: the Calendar's
        Work Filter offers only those (Rule W, #845). */
     work: (memberId: string | undefined) =>
@@ -469,18 +480,6 @@ export const keys = {
         questionId,
         { search, viewerId },
       ] as const,
-  },
-  /* Presence at Events (R67 §C). One `['presence']` prefix, refreshed by
-     `event_presence` and `event_presence_entries` (live-changes.ts). */
-  presence: {
-    all: ['presence'] as const,
-    /* #1242: every entry of the Member's own, taken off the list included. */
-    mine: (memberId: string | undefined) =>
-      ['presence', 'mine', { memberId }] as const,
-    /* #1242: one Event's Presence (`event_presence`), read by the card while
-       its code may be given. */
-    event: (eventId: number, memberId: string | undefined) =>
-      ['presence', 'event', { eventId, memberId }] as const,
   },
   /* The organization settings (#681): every row, read by every Member. */
   orgSettings: {

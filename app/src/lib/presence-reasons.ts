@@ -10,6 +10,9 @@
  * Member's row (#1241). The wording is Alex's draft to approve; changing it
  * is a change to this file alone.
  */
+/** Said to the Member once their code is taken, before the Form (spec §C). */
+export const PRESENCE_RECORDED = 'Prezența ta este înregistrată.';
+
 export const NO_POINTS_REASONS = [
   'no_points_set',
   'set_by_you',

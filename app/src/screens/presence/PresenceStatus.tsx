@@ -3,14 +3,16 @@ import { CheckCircle2, CircleSlash } from 'lucide-react';
 import { cn } from 'cn';
 import { buttonVariants } from '../../components/ui/button';
 import { formatPointCount } from '../../lib/format';
-import { NO_POINTS_REASON_TEXT } from '../../lib/presence-reasons';
+import {
+  NO_POINTS_REASON_TEXT,
+  PRESENCE_RECORDED,
+} from '../../lib/presence-reasons';
 import {
   usePresencePoints,
   type MyPresenceEntry,
 } from '../../queries/my-presence';
 import { formAnswerPath } from '../forms/form-paths';
 import { formClosingDay, presenceState } from './presence-model';
-import { PRESENCE_RECORDED } from './presence-text';
 
 /** What the Form gave: the points, or the sentence for the reason (#1240). */
 function PresenceResult({ entry }: { entry: MyPresenceEntry }) {

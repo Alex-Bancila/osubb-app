@@ -766,7 +766,7 @@ export function useSendFormResponse() {
         client.invalidateQueries({ queryKey: keys.forms.all }),
         ...(via.kind === 'event'
           ? [
-              client.invalidateQueries({ queryKey: keys.presence.all }),
+              client.invalidateQueries({ queryKey: keys.events.presenceAll }),
               client.invalidateQueries({ queryKey: keys.points.all }),
             ]
           : []),

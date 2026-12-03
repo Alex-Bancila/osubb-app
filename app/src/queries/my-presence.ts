@@ -74,7 +74,7 @@ export async function fetchMyPresenceEntries(
 function useMyPresenceQuery<T>(select: (entries: MyPresenceEntry[]) => T) {
   const memberId = useAuth().session?.user.id;
   return useQuery({
-    queryKey: keys.presence.mine(memberId),
+    queryKey: keys.events.presenceMine(memberId),
     queryFn: memberId ? () => fetchMyPresenceEntries(memberId) : skipToken,
     select,
   });
@@ -134,7 +134,7 @@ export async function fetchEventPresence(
 export function useEventPresence(eventId: number, enabled: boolean) {
   const memberId = useAuth().session?.user.id;
   return useQuery({
-    queryKey: keys.presence.event(eventId, memberId),
+    queryKey: keys.events.presenceOfEvent(eventId, memberId),
     queryFn:
       memberId && enabled ? () => fetchEventPresence(eventId) : skipToken,
   });
@@ -232,7 +232,7 @@ export function useGivePresenceCode() {
     // The entry, and the Event's loc, which now takes the Member's answers.
     onSettled: () =>
       Promise.all([
-        client.invalidateQueries({ queryKey: keys.presence.all }),
+        client.invalidateQueries({ queryKey: keys.events.presenceAll }),
         client.invalidateQueries({ queryKey: keys.forms.all }),
       ]),
   });

@@ -6,9 +6,6 @@ import { describeFailure, reasonCopy } from '../../lib/command-reasons';
  * needs a sentence of their own.
  */
 
-/** Said once the code is taken, before the Form (spec §C). */
-export const PRESENCE_RECORDED = 'Prezența ta este înregistrată.';
-
 /**
  * Refusals the shared copy words for someone else:
  *

@@ -184,8 +184,8 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
   /* R67 §C: Presence on an Event and who gave its code. An Event's loc
      answers to them too (`form_instance_view`: present, the Form's window,
      can_answer), so the Forms family follows. */
-  ['event_presence', [keys.presence.all, keys.forms.all]],
-  ['event_presence_entries', [keys.presence.all, keys.forms.all]],
+  ['event_presence', [keys.events.all, keys.forms.all]],
+  ['event_presence_entries', [keys.events.presenceAll, keys.forms.all]],
 ]);
 
 /**
