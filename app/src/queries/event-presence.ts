@@ -229,7 +229,16 @@ export function formClosed(
 /* The Presence Code                                                         */
 /* ------------------------------------------------------------------------ */
 
-export type PresenceCode = { eventId: number; code: string; expiresAt: string };
+export type PresenceCode = {
+  eventId: number;
+  code: string;
+  expiresAt: string;
+  /**
+   * When the device asked for it (its own clock, before the request left):
+   * the server takes the number for at least one code's life from then.
+   */
+  requestedAt: number;
+};
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -237,23 +246,28 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-export function readPresenceCode(data: Json): PresenceCode {
+export function readPresenceCode(
+  data: Json,
+  requestedAt: number,
+): PresenceCode {
   const root = asRecord(data);
   return {
     eventId: typeof root.event_id === 'number' ? root.event_id : 0,
     code: typeof root.code === 'string' ? root.code : '',
     expiresAt: typeof root.expires_at === 'string' ? root.expires_at : '',
+    requestedAt,
   };
 }
 
 export async function fetchPresenceCode(
   eventId: number,
 ): Promise<PresenceCode> {
+  const requestedAt = Date.now();
   const { data, error } = await supabase.rpc('presence_code', {
     p_event_id: eventId,
   });
   if (error) throw error;
-  return readPresenceCode(data);
+  return readPresenceCode(data, requestedAt);
 }
 
 /** The server's reason for a refusal (`PT409 presence_not_open`, …). */
@@ -306,26 +320,34 @@ export function nextCodeRead(
       return until(opensAt.getTime());
     return refusalOf(error) === null ? CODE_RETRY_MS : false;
   }
-  return data
-    ? until(Date.parse(data.expiresAt), CODE_PERIOD_MS + CODE_GRACE_MS)
-    : false;
+  if (!data) return false;
+  // Asked again before the number may stop being taken, so its replacement
+  // is on screen before it hides (`codeStillGiven`).
+  const renew = Math.max(CODE_MIN_MS, data.requestedAt + CODE_RENEW_MS - now);
+  return Math.min(
+    until(Date.parse(data.expiresAt), CODE_PERIOD_MS + CODE_GRACE_MS),
+    renew,
+  );
 }
 
-/** How long a replacement may take before the number it replaces hides. */
-export const CODE_SLOW_READ_MS = 5000;
+/**
+ * A number is asked again at most this long after it was asked for: within
+ * one code's life, leaving a replacement five seconds to arrive.
+ */
+export const CODE_RENEW_MS = 25_000;
 
 /**
- * Whether a number read at `readAt` (the device's time) may still be shown.
- * The server takes it for at least one code's life after the read (the
- * current number or the one before), so it shows that long, plus a slow
- * replacement's few seconds; only the device's own clock is compared, so a
- * clock ahead of or behind the server's changes nothing.
+ * Whether a number asked for at `requestedAt` may still be shown. Read just
+ * before a change, it is the previous code within 30 seconds and refused
+ * after that, so it shows for one code's life from the moment it was asked
+ * for, never longer, whatever the network did. Only the device's own clock
+ * is compared, so a clock ahead of or behind the server's changes nothing.
  */
 export function codeStillGiven(
-  readAt: number,
+  requestedAt: number,
   now: number = Date.now(),
 ): boolean {
-  return now - readAt < CODE_PERIOD_MS + CODE_SLOW_READ_MS;
+  return now - requestedAt < CODE_PERIOD_MS;
 }
 
 /**

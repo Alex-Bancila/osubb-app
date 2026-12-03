@@ -167,6 +167,8 @@ describe('the Presence Code screen (R67, #1241)', () => {
   it('shows the QR and the six digits, counts down, and asks again when they expire', async () => {
     mock.rpc
       .mockResolvedValueOnce(code('482913', '2031-06-10T15:10:30Z'))
+      // Asked again at 25 s, before it may stop being taken: the same one.
+      .mockResolvedValueOnce(code('482913', '2031-06-10T15:10:30Z'))
       .mockResolvedValueOnce(code('105267', '2031-06-10T15:11:00Z'));
     show();
     expect(await screen.findByText('482 913')).toBeVisible();
@@ -180,9 +182,13 @@ describe('the Presence Code screen (R67, #1241)', () => {
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(screen.getByText('Se schimbă în 20 s')).toBeVisible();
 
-    await act(() => vi.advanceTimersByTimeAsync(20_500));
-    expect(await screen.findByText('105 267')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(16_000));
     expect(mock.rpc).toHaveBeenCalledTimes(2);
+    // Never off the wall between the two numbers.
+    expect(screen.getByText('482 913')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(4_500));
+    expect(await screen.findByText('105 267')).toBeVisible();
+    expect(mock.rpc).toHaveBeenCalledTimes(3);
     expect(screen.getByTestId('qr')).toHaveAttribute(
       'data-value',
       `${window.location.origin}/prezenta/31?cod=105267`,
@@ -276,18 +282,44 @@ describe('the Presence Code screen (R67, #1241)', () => {
     expect(mock.rpc).not.toHaveBeenCalled();
   });
 
-  it('takes a number down once its replacement hangs past what the server takes', async () => {
+  it('takes a number down 30 s after it was asked for when its replacement hangs, and lets the screen sleep', async () => {
+    const lock = sentinel();
+    mock.request.mockResolvedValueOnce(lock);
     mock.rpc
       .mockResolvedValueOnce(code('482913', '2031-06-10T15:10:30Z'))
       .mockImplementation(() => new Promise(() => undefined));
     show();
     expect(await screen.findByText('482 913')).toBeVisible();
-    // The replacement is asked for at 30 s and never answers.
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    // The replacement is asked for at 25 s and never answers.
+    await act(() => vi.advanceTimersByTimeAsync(29_000));
     expect(screen.getByText('482 913')).toBeVisible();
-    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
     expect(screen.queryByText('482 913')).not.toBeInTheDocument();
     expect(screen.getByText('Se încarcă codul…')).toBeVisible();
+    expect(lock.release).toHaveBeenCalled();
+  });
+
+  it('counts a slow first answer from when it was asked for, near the end of a code', async () => {
+    // Asked at 15:10:00 for the code ending 15:10:01; the answer takes 4 s.
+    // The server takes it until 15:10:31, so the screen holds it to 15:10:30.
+    mock.rpc
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(
+              () => resolve(code('482913', '2031-06-10T15:10:01Z')),
+              4000,
+            ),
+          ),
+      )
+      .mockImplementation(() => new Promise(() => undefined));
+    show();
+    await act(() => vi.advanceTimersByTimeAsync(4_100));
+    expect(await screen.findByText('482 913')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(25_700));
+    expect(screen.getByText('482 913')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(screen.queryByText('482 913')).not.toBeInTheDocument();
   });
 
   it('keeps the six digits when the QR cannot load', async () => {

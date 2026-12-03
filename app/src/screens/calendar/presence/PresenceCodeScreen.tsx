@@ -103,7 +103,9 @@ export default function PresenceCodeScreen() {
   const read = code.status === 'success' && unavailable === null;
   const now = useNow(read);
   const shown =
-    read && codeStillGiven(code.dataUpdatedAt, now) ? code.data : undefined;
+    read && code.data && codeStillGiven(code.data.requestedAt, now)
+      ? code.data
+      : undefined;
   useWakeLock(shown !== undefined);
 
   let body;

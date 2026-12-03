@@ -5,6 +5,7 @@ vi.mock('../lib/supabase', () => ({ supabase: {} }));
 import {
   awardsPresencePoints,
   CODE_GRACE_MS,
+  CODE_RENEW_MS,
   CODE_RETRY_MS,
   codeStillGiven,
   formClosed,
@@ -144,12 +145,13 @@ describe('Presence for an Event’s managers (R67, #1241)', () => {
 
   it('reads a code and a points preview, defaulting what is missing', () => {
     expect(
-      readPresenceCode({ event_id: 31, code: '482913', expires_at: 'x' }),
-    ).toEqual({ eventId: 31, code: '482913', expiresAt: 'x' });
-    expect(readPresenceCode(null)).toEqual({
+      readPresenceCode({ event_id: 31, code: '482913', expires_at: 'x' }, 7),
+    ).toEqual({ eventId: 31, code: '482913', expiresAt: 'x', requestedAt: 7 });
+    expect(readPresenceCode(null, 7)).toEqual({
       eventId: 0,
       code: '',
       expiresAt: '',
+      requestedAt: 7,
     });
     expect(
       readPresencePointsPreview({
@@ -176,18 +178,24 @@ describe('Presence for an Event’s managers (R67, #1241)', () => {
     });
   });
 
-  it('shows a number while the server still takes it, by the device clock alone', () => {
-    const readAt = Date.parse('2031-06-10T15:10:00Z');
-    expect(codeStillGiven(readAt, readAt + 34_000)).toBe(true);
-    expect(codeStillGiven(readAt, readAt + 35_000)).toBe(false);
+  it('shows a number one code’s life from the moment it was asked for, never longer', () => {
+    const requestedAt = Date.parse('2031-06-10T15:10:00Z');
+    expect(codeStillGiven(requestedAt, requestedAt + 29_999)).toBe(true);
+    // Asked for just before a change, it is refused from here on.
+    expect(codeStillGiven(requestedAt, requestedAt + 30_000)).toBe(false);
   });
 
   describe('when the code is asked again', () => {
     const NOW = Date.parse('2031-06-10T15:10:00Z');
-    const shown = (expiresAt: string) => ({
+    const shown = (expiresAt: string, requestedAt = NOW) => ({
       state: {
         status: 'success',
-        data: { eventId: 31, code: '1', expiresAt } as PresenceCode,
+        data: {
+          eventId: 31,
+          code: '1',
+          expiresAt,
+          requestedAt,
+        } as PresenceCode,
         error: null,
       },
     });
@@ -202,11 +210,20 @@ describe('Presence for an Event’s managers (R67, #1241)', () => {
       nextCodeRead(query as Parameters<typeof nextCodeRead>[0], opensAt, NOW);
 
     it('just after the number on show expires', () => {
-      expect(ask(shown('2031-06-10T15:10:30Z'))).toBe(30_000 + CODE_GRACE_MS);
-      // A device clock behind the server's waits no longer than a code's life.
-      expect(ask(shown('2031-06-10T15:13:00Z'))).toBe(30_000 + CODE_GRACE_MS);
+      expect(ask(shown('2031-06-10T15:10:12Z'))).toBe(12_000 + CODE_GRACE_MS);
       // Never sooner than a second, whatever the device clock says.
       expect(ask(shown('2031-06-10T15:09:00Z'))).toBe(1000);
+    });
+
+    it('before the number may stop being taken, so its replacement lands first', () => {
+      // A fresh number expiring in 30 s: asked again at 25 s.
+      expect(ask(shown('2031-06-10T15:10:30Z'))).toBe(CODE_RENEW_MS);
+      // A device clock behind the server's waits no longer either.
+      expect(ask(shown('2031-06-10T15:13:00Z'))).toBe(CODE_RENEW_MS);
+      // Asked for 20 s ago: 5 s left.
+      expect(ask(shown('2031-06-10T15:10:30Z', NOW - 20_000))).toBe(
+        CODE_RENEW_MS - 20_000,
+      );
     });
 
     it('when the window opens, and never after another refusal', () => {
