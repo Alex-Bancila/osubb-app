@@ -290,10 +290,6 @@ export const keys = {
     /* #1242: every entry of the Member's own, taken off the list included. */
     presenceMine: (memberId: string | undefined) =>
       ['events', 'presence', 'mine', { memberId }] as const,
-    /* #1242: one Event's Presence (`event_presence`), read by the card while
-       its code may be given. */
-    presenceOfEvent: (eventId: number, memberId: string | undefined) =>
-      ['events', 'presence', 'event', { eventId, memberId }] as const,
     /* Every readable Event's Group and Campaign, any date: the Calendar's
        Work Filter offers only those (Rule W, #845). */
     work: (memberId: string | undefined) =>

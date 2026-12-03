@@ -193,12 +193,18 @@ describe('live change signals (#961)', () => {
   it('a change of the points moves the points a Presence Task gave (#1242)', () => {
     // Under `points`, which `points_ledger` and `task_evaluations` refresh.
     expect(keys.points.presence('me', [7])[0]).toBe(keys.points.all[0]);
-    // The Member's Presence reads sit under the entries' family.
+    // The Member's own entries sit under the entries' family.
+    expect(keys.events.presenceMine('me').slice(0, 2)).toEqual(
+      keys.events.presenceAll,
+    );
+    // An Event's Presence comes with the Event (#1256): every Event read sits
+    // under `events`, which a change of `event_presence` refreshes, so a
+    // stopped Presence reaches an open card.
     for (const key of [
-      keys.events.presenceMine('me'),
-      keys.events.presenceOfEvent(12, 'me'),
+      keys.events.range('me', { from: 'a', to: 'b' }),
+      keys.events.detail(12, 'me'),
     ])
-      expect(key.slice(0, 2)).toEqual(keys.events.presenceAll);
+      expect(key[0]).toBe(keys.events.all[0]);
   });
 
   it('a change of any Form table refreshes the Forms family, and Resurse where a row shows it (R67)', async () => {
