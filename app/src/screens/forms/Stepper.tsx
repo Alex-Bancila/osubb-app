@@ -30,8 +30,8 @@ export function Stepper<T extends { id: number }>({
   const previous = items[index - 1];
   const next = items[index + 1];
   return (
-    <SheetCard data-slot="stepper" className="grid gap-2">
-      <div className="flex items-center gap-2">
+    <SheetCard data-slot="stepper" className="grid grid-cols-1 gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <Button
           type="button"
           variant="outline"

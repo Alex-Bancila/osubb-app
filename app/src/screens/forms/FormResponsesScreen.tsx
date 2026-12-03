@@ -72,9 +72,13 @@ function locMeta(loc: FormInstanceSummary): string {
 
 function LocOption({ loc }: { loc: FormInstanceSummary }) {
   return (
-    <span className="flex min-w-0 items-baseline gap-2">
-      <span className="truncate">{locName(loc)}</span>
-      <span className="shrink-0 truncate text-xs text-muted-foreground">
+    // Stacked in the list; one line in the closed picker, where the name
+    // wins the room and a phone leaves the rest to the heading above.
+    <span className="grid min-w-0 gap-0.5 in-data-[slot=select]:flex in-data-[slot=select]:items-baseline in-data-[slot=select]:gap-2">
+      <span className="[overflow-wrap:anywhere] in-data-[slot=select]:max-w-full in-data-[slot=select]:shrink-0 in-data-[slot=select]:truncate">
+        {locName(loc)}
+      </span>
+      <span className="text-xs text-muted-foreground in-data-[slot=select]:min-w-0 in-data-[slot=select]:truncate in-data-[slot=select]:max-sm:hidden">
         {locMeta(loc)}
       </span>
     </span>
