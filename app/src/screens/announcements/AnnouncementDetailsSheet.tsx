@@ -229,6 +229,16 @@ function AnnouncementFormSection({
   announcementId: number;
 }) {
   const placed = useAnnouncementForm(announcementId);
+  // A failed first read is not "no Form": the reader may still answer it.
+  if (placed.isError && placed.data === undefined)
+    return (
+      <ErrorState
+        error={placed.error}
+        text="Nu am putut încărca formularul anunțului."
+        onRetry={() => void placed.refetch()}
+        retrying={placed.isFetching}
+      />
+    );
   if (!placed.data) return null;
   return (
     <ItemFormBlock

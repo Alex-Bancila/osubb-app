@@ -55,12 +55,17 @@ vi.mock('../../queries/notifications', async (importOriginal) => ({
 // block itself is ItemFormBlock's suite.
 const carried = vi.hoisted(() => ({
   form: null as { formId: number; instanceId: number } | null,
+  failed: false,
+  refetch: vi.fn(),
 }));
 vi.mock('../../queries/form-answers', () => ({
   useAnnouncementForm: () => ({
-    data: carried.form,
+    data: carried.failed ? undefined : carried.form,
     isPending: false,
-    isError: false,
+    isError: carried.failed,
+    error: carried.failed ? new Error('boom') : null,
+    isFetching: false,
+    refetch: carried.refetch,
   }),
   useFormInstanceView: () => ({ data: undefined, isPending: false }),
 }));
@@ -98,6 +103,8 @@ beforeEach(() => {
   viewer.managesAnyGroup = false;
   viewer.groups = [];
   carried.form = null;
+  carried.failed = false;
+  carried.refetch.mockReset();
 });
 import type { AnnouncementPresentation } from './announcements-presentation';
 
@@ -151,6 +158,29 @@ describe('AnnouncementDetailsSheet', () => {
       />,
     );
     expect(document.querySelector('[data-slot="item-form"]')).toBeNull();
+  });
+
+  it('offers a retry when the placed Form cannot be read, never hiding it as if there were none (R67)', async () => {
+    const user = userEvent.setup();
+    carried.failed = true;
+    renderSheet(
+      <AnnouncementDetailsSheet
+        announcement={presentation({ id: 4 })}
+        onClose={vi.fn()}
+      />,
+    );
+    const failed = screen
+      .getAllByRole('alert')
+      .find((each) =>
+        each.textContent?.includes('Nu am putut încărca formularul anunțului.'),
+      );
+    expect(failed).toBeDefined();
+    await user.click(
+      within(failed as HTMLElement).getByRole('button', {
+        name: 'Încearcă din nou',
+      }),
+    );
+    expect(carried.refetch).toHaveBeenCalled();
   });
 
   it("reads the Announcement's notifications when it opens, even one read before (R53)", () => {

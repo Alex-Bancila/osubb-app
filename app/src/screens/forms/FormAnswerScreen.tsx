@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { CheckCircle2, Lock } from 'lucide-react';
 import { BackLink, Page, PageHeader } from '../../components/layout';
+import { MemberName } from '../../components/member/MemberName';
 import { usePageTitleId } from '../../components/layout/page-context';
 import { ErrorState, Loading } from '../../components/states';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
@@ -31,9 +32,8 @@ import {
   dropDraft,
   fitDraft,
   loadDraft,
-  REQUIRED_MESSAGE,
+  questionReasonMessage,
   saveDraft,
-  tooLongMessage,
   type AnswerDraft,
   type AnswerValue,
 } from './answer-draft';
@@ -47,13 +47,21 @@ function defaultBack(via: FormVia | null) {
     : { to: '/anunturi', label: 'Anunțuri' };
 }
 
-/** Answering ... as whom: the name the Response will carry, and the Role. */
-function useAnsweringAs(roleId: string | null) {
+/** Answering ... as whom: the Member the Response will carry, and the Role. */
+function useAnsweringAs(memberId: string | null, roleId: string | null) {
   const profile = useMyProfile();
   const roles = useRoles();
   const role = roleId ?? profile.data?.role ?? null;
   return {
-    name: profile.data?.full_name ?? null,
+    identity:
+      memberId && profile.data
+        ? {
+            memberId,
+            fullName: profile.data.full_name,
+            nickname: profile.data.nickname ?? null,
+            avatarColor: profile.data.avatar_color ?? null,
+          }
+        : null,
     role: role ? (roles.data?.get(role)?.name ?? null) : null,
   };
 }
@@ -62,18 +70,20 @@ function useAnsweringAs(roleId: string | null) {
 function FormHeader({
   view,
   via,
+  memberId,
   roleId,
   answering,
 }: {
   view: FormInstanceView;
   via: FormVia | null;
+  memberId: string;
   /** The Role a sent Response recorded; the Member's own Role otherwise. */
   roleId: string | null;
   answering: boolean;
 }) {
   const titleId = usePageTitleId();
   const groups = useGroups();
-  const { name, role } = useAnsweringAs(roleId);
+  const { identity, role } = useAnsweringAs(memberId, roleId);
   const item = via
     ? view.items.find((each) => each.kind === via.kind && each.id === via.id)
     : undefined;
@@ -108,7 +118,12 @@ function FormHeader({
             className="size-3.5 shrink-0 text-muted-foreground"
           />
           {answering ? 'Răspunzi ca' : 'Ai răspuns ca'}{' '}
-          <strong>{name ?? '…'}</strong>
+          {identity ? (
+            // The full name too: it is what the Response records.
+            <MemberName {...identity} size="sm" showFullName wrap />
+          ) : (
+            <span>…</span>
+          )}
           {role && (
             <>
               {' '}
@@ -130,13 +145,7 @@ function questionMessage(
   reason: string | undefined,
   message: string,
 ): string {
-  if (reason === 'answer_required') return REQUIRED_MESSAGE;
-  if (
-    reason === 'answer_too_long' &&
-    (question?.type === 'short_text' || question?.type === 'long_text')
-  )
-    return tooLongMessage(question.type);
-  return message;
+  return questionReasonMessage(question, reason) ?? message;
 }
 
 type Failure = {
@@ -177,8 +186,12 @@ function AnswerForm({
   const questions = view.questions;
   const formRef = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState<AnswerDraft>(() =>
-    fitDraft(questions, loadDraft(memberId, instanceId)),
+    loadDraft(memberId, instanceId),
   );
+  // Fitted to the Form as it is now, on every read of it: an option BC
+  // removed since (allowed before the first Response) is never checked or
+  // sent, even if the draft was made before.
+  const fitted = useMemo(() => fitDraft(questions, draft), [questions, draft]);
   const [checked, setChecked] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const send = useSendFormResponse();
@@ -189,7 +202,7 @@ function AnswerForm({
     if (touched.current) saveDraft(memberId, instanceId, draft);
   }, [draft, memberId, instanceId]);
 
-  const errors = checked ? answerErrors(questions, draft) : new Map();
+  const errors = checked ? answerErrors(questions, fitted) : new Map();
   const failedQuestion =
     failure?.questionId != null
       ? questions.find((question) => question.id === failure.questionId)
@@ -209,7 +222,7 @@ function AnswerForm({
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (send.isPending) return;
-    const found = answerErrors(questions, draft);
+    const found = answerErrors(questions, fitted);
     setChecked(true);
     setFailure(null);
     const first = questions.find((question) => found.has(question.id));
@@ -218,7 +231,7 @@ function AnswerForm({
       return;
     }
     send.mutate(
-      { instanceId, answers: answersPayload(questions, draft), via },
+      { instanceId, answers: answersPayload(questions, fitted), via },
       {
         onSuccess: () => dropDraft(memberId, instanceId),
         onError: (error) => {
@@ -246,7 +259,7 @@ function AnswerForm({
         <QuestionField
           key={question.id}
           question={question}
-          value={draft[question.id]}
+          value={fitted[question.id]}
           onChange={(value) => update(question.id, value)}
           error={errors.get(question.id) ?? null}
         />
@@ -397,6 +410,7 @@ export default function FormAnswerScreen() {
       <FormHeader
         view={data}
         via={via ?? wanted}
+        memberId={memberId}
         roleId={own?.roleAt ?? null}
         answering={state === 'open'}
       />

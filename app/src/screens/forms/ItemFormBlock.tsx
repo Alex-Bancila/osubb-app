@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { CheckCircle2, ClipboardList, MessageSquareText } from 'lucide-react';
 import { cn } from 'cn';
 import { backLinkState, focusRingClass } from '../../components/layout';
+import { ErrorState } from '../../components/states';
 import { buttonVariants } from '../../components/ui/button';
 import { SwitchRow } from '../../components/ui/switch';
 import { formatBucharestShort } from '../../lib/calendar-time';
@@ -115,6 +116,16 @@ export function ItemFormBlock({
 }) {
   const location = useLocation();
   const view = useFormInstanceView(instanceId);
+  // A failed first read is not a loc out of reach: the Member may answer it.
+  if (view.isError && view.data === undefined)
+    return (
+      <ErrorState
+        error={view.error}
+        text="Nu am putut încărca formularul."
+        onRetry={() => void view.refetch()}
+        retrying={view.isFetching}
+      />
+    );
   if (!view.data) return null;
   const data = view.data;
   return (

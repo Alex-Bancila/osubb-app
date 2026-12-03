@@ -27,12 +27,17 @@ vi.mock('../../lib/capabilities', () => ({
 const placed = vi.hoisted(() => ({
   form: null as { formId: number; instanceId: number } | null,
   mode: 'separate' as 'separate' | 'single',
+  /** A background refresh that failed: the earlier data stays. */
+  refreshFailed: false,
 }));
 vi.mock('../../queries/form-answers', () => ({
   useAnnouncementForm: () => ({
     data: placed.form,
     isPending: false,
-    isError: false,
+    isError: placed.refreshFailed,
+    error: placed.refreshFailed ? new Error('boom') : null,
+    isFetching: false,
+    refetch: vi.fn(),
   }),
   useFormInstanceView: (instanceId: number | null) => ({
     data:
@@ -124,6 +129,7 @@ beforeEach(() => {
   resetSupabaseMock();
   placed.form = null;
   placed.mode = 'separate';
+  placed.refreshFailed = false;
 });
 
 describe('AnnouncementEditSheet and its Form (R67, #1235)', () => {
@@ -182,6 +188,40 @@ describe('AnnouncementEditSheet and its Form (R67, #1235)', () => {
     await chooseOption(user, picker, /^Chestionar anual/);
     expect(sheet).toHaveTextContent('Răspunsurile merg la BC.');
     expect(sheet).toHaveTextContent('le citesc doar BC și Moderatorul');
+  });
+
+  it('keeps what the Member wrote when a later refresh of the placed Form fails', async () => {
+    const user = userEvent.setup();
+    placed.form = { formId: 7, instanceId: 31 };
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const sheetUi = () => (
+      <QueryClientProvider client={client}>
+        <AnnouncementEditSheet
+          announcement={{ ...pending(), approvalStatus: 'approved' }}
+          open
+          onOpenChange={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(sheetUi());
+    const title = within(
+      screen.getByRole('dialog', { name: 'Editează anunțul' }),
+    ).getByLabelText('Titlu');
+    await user.clear(title);
+    await user.type(title, 'Burse, termen nou');
+
+    placed.refreshFailed = true;
+    rerender(sheetUi());
+    const sheet = screen.getByRole('dialog', { name: 'Editează anunțul' });
+    expect(
+      within(sheet).queryByText('Nu am putut încărca anunțul.'),
+    ).toBeNull();
+    expect(within(sheet).getByLabelText('Titlu')).toHaveValue(
+      'Burse, termen nou',
+    );
   });
 });
 

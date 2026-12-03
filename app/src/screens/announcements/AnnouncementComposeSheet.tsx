@@ -84,6 +84,9 @@ export default function AnnouncementComposeSheet({
       : undefined;
   const managesAnyGroup = capabilities.data?.managesAnyGroup;
   const placeable = forms.data;
+  // The Forms could not be read: Anunț nou still opens, and its picker says
+  // why it has nothing to offer.
+  const formsFailed = forms.isError && placeable === undefined;
   // The preset already acted on: a later read of the Forms must not reset
   // what the Member has written since.
   const usedPreset = useRef<number | null>(null);
@@ -95,7 +98,7 @@ export default function AnnouncementComposeSheet({
     if (
       usedPreset.current === presetFormId ||
       managesAnyGroup === undefined ||
-      placeable === undefined
+      (placeable === undefined && !formsFailed)
     )
       return;
     usedPreset.current = presetFormId;
@@ -103,15 +106,20 @@ export default function AnnouncementComposeSheet({
     if (!managesAnyGroup) return;
     // An old link to a Form archived since, or one this Member may not
     // place: the picker would not show it, so nothing is chosen for them.
-    if (!placeable.some((each) => each.id === presetFormId && !each.archivedAt))
-      return;
-    setDraft({ ...EMPTY_ANNOUNCEMENT_DRAFT, formId: presetFormId });
-    setPreset(presetFormId);
+    const onOffer = (placeable ?? []).some(
+      (each) => each.id === presetFormId && !each.archivedAt,
+    );
+    if (!onOffer && !formsFailed) return;
+    // Whatever was written while the Forms loaded stays; only the Form is set.
+    if (onOffer) {
+      setDraft((current) => ({ ...current, formId: presetFormId }));
+      setPreset(presetFormId);
+    }
     setPublished(null);
     setOpen(true);
     // Once per preset: the page drops the parameter as soon as it is used.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetFormId, managesAnyGroup, placeable]);
+  }, [presetFormId, managesAnyGroup, placeable, formsFailed]);
   // Ruling R8: the same limits `announcements_guard_text` enforces, checked
   // on blur and on publish; the guard's 23514 reason lands under its field.
   const form = useFormValidation(

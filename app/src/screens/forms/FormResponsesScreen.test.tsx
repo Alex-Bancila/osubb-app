@@ -23,6 +23,8 @@ const api = vi.hoisted(() => ({
   answers: new Map<number, GivenAnswer[]>(),
   open: [] as string[],
   openAsked: vi.fn(),
+  /** The next page's read fails; the first stays shown. */
+  nextFails: false,
   remove: vi.fn(),
 }));
 
@@ -77,6 +79,7 @@ vi.mock('../../queries/form-answers', async (importOriginal) => {
       search: string,
     ) => {
       const [pages, setPages] = useState(1);
+      const [nextFailed, setNextFailed] = useState(false);
       api.openAsked(instanceId, questionId, search);
       const all = api.open
         .map((text, index) => ({ id: index + 1, text }))
@@ -88,7 +91,9 @@ vi.mock('../../queries/form-answers', async (importOriginal) => {
         isError: false,
         hasNextPage: shown.length < all.length,
         isFetchingNextPage: false,
-        fetchNextPage: () => setPages((count) => count + 1),
+        isFetchNextPageError: nextFailed,
+        fetchNextPage: () =>
+          api.nextFails ? setNextFailed(true) : setPages((count) => count + 1),
       };
     },
     useDeleteFormInstanceResponses: () => ({
@@ -314,6 +319,7 @@ const resultCard = (text: string) =>
 
 beforeEach(() => {
   api.readsEverything = false;
+  api.nextFails = false;
   api.locs = [loc(41), loc(40, { closedAt: '2026-12-02T08:00:00Z' })];
   api.views = new Map([
     [41, view(41)],
@@ -461,6 +467,23 @@ describe('Răspunsuri by question (R67 §D page 3, #1235)', () => {
     expect(
       within(ideas).queryByRole('button', { name: /Arată încă/ }),
     ).toBeNull();
+  });
+
+  it('keeps the answers read and says so when the next 20 cannot be read', async () => {
+    const user = userEvent.setup();
+    api.nextFails = true;
+    show('/administrare/formulare/raspunsuri/41');
+    const ideas = resultCard('Ce ai schimba?');
+    await user.click(
+      within(ideas).getByRole('button', { name: 'Arată încă 20' }),
+    );
+    expect(within(ideas).getByRole('alert')).toHaveTextContent(
+      'Nu am putut încărca restul răspunsurilor. Reîncearcă.',
+    );
+    expect(within(ideas).getAllByRole('listitem')).toHaveLength(20);
+    expect(
+      within(ideas).getByRole('button', { name: 'Arată încă 20' }),
+    ).toBeEnabled();
   });
 
   it('draws no search over 20 answers or fewer', () => {

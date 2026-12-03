@@ -224,6 +224,13 @@ export function OpenAnswers({
         </p>
       )}
       {list}
+      {/* The answers already read stay; the next read failed, and the
+          button below tries it again. */}
+      {answers.isFetchNextPageError && texts.length > 0 && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          Nu am putut încărca restul răspunsurilor. Reîncearcă.
+        </p>
+      )}
       {answers.hasNextPage && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="m-0 text-sm text-muted-foreground">

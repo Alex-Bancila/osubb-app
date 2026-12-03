@@ -8,12 +8,20 @@ import { Where } from '../../test/where';
 
 const api = vi.hoisted(() => ({
   view: undefined as FormInstanceView | null | undefined,
+  failed: false,
+  refetch: vi.fn(),
   switch: vi.fn(),
   switching: false,
 }));
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 vi.mock('../../queries/form-answers', () => ({
-  useFormInstanceView: () => ({ data: api.view }),
+  useFormInstanceView: () => ({
+    data: api.failed ? undefined : api.view,
+    isError: api.failed,
+    error: api.failed ? new Error('boom') : null,
+    isFetching: false,
+    refetch: api.refetch,
+  }),
   useSwitchFormAnswers: () => ({
     mutate: api.switch,
     isPending: api.switching,
@@ -82,6 +90,8 @@ const block = () =>
 
 beforeEach(() => {
   api.view = view();
+  api.failed = false;
+  api.refetch.mockReset();
   api.switch.mockReset();
   api.switching = false;
 });
@@ -241,6 +251,17 @@ describe('The Form on an item (R67 §D, #1235)', () => {
         'Nu poți opri sau relua răspunsurile la acest formular.',
       ),
     );
+  });
+
+  it('offers a retry when the Form cannot be read, rather than hiding it', async () => {
+    const user = userEvent.setup();
+    api.failed = true;
+    show();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Nu am putut încărca formularul.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Încearcă din nou' }));
+    expect(api.refetch).toHaveBeenCalled();
   });
 
   it('draws nothing for a loc the viewer may not open', () => {

@@ -121,9 +121,26 @@ type EditFormProps = {
 function EditFormWithPlacedForm(props: EditFormProps) {
   const placed = useAnnouncementForm(props.announcement.id);
   const loc = useFormInstanceView(placed.data?.instanceId ?? null);
-  if (placed.isPending || (placed.data && loc.isPending))
-    return <Loading label="Se încarcă anunțul…" />;
-  if (placed.isError)
+  // Read once, when the fields are prefilled: a later refresh of it (a
+  // failed one, or a live change) never takes the Member's edits away.
+  const [initialForm, setInitialForm] = useState<PlacedForm | null | undefined>(
+    undefined,
+  );
+  const ready =
+    placed.data !== undefined && (placed.data === null || !loc.isPending);
+  if (initialForm === undefined && ready)
+    setInitialForm(
+      placed.data
+        ? {
+            formId: placed.data.formId,
+            title: loc.data?.form.title ?? 'Formularul de acum',
+            mode: loc.data?.form.instanceMode ?? null,
+          }
+        : null,
+    );
+  if (initialForm !== undefined)
+    return <EditForm {...props} initialForm={initialForm} />;
+  if (placed.isError && placed.data === undefined)
     return (
       <ErrorState
         error={placed.error}
@@ -132,14 +149,7 @@ function EditFormWithPlacedForm(props: EditFormProps) {
         retrying={placed.isFetching}
       />
     );
-  const initialForm: PlacedForm | null = placed.data
-    ? {
-        formId: placed.data.formId,
-        title: loc.data?.form.title ?? 'Formularul de acum',
-        mode: loc.data?.form.instanceMode ?? null,
-      }
-    : null;
-  return <EditForm {...props} initialForm={initialForm} />;
+  return <Loading label="Se încarcă anunțul…" />;
 }
 
 function EditForm({

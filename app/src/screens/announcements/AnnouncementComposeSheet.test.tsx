@@ -13,6 +13,7 @@ const mock = vi.hoisted(() => ({
   groups: vi.fn(),
   create: vi.fn(),
   readsEverything: false,
+  formsLoad: 'ready' as 'ready' | 'loading' | 'failed',
 }));
 vi.mock('../../lib/auth', () => ({
   useAuth: () => ({
@@ -27,44 +28,50 @@ vi.mock('../../lib/capabilities', () => ({
   }),
 }));
 // R67 (#1235): the Forms a Group Manager may put on the Announcement.
-vi.mock('../../queries/forms', () => ({
-  useForms: () => ({
-    data: [
-      {
-        id: 7,
-        title: 'Feedback după eveniment',
-        description: null,
-        instanceMode: 'separate',
-        minLevel: 0,
-        archivedAt: null,
-        updatedAt: '2026-12-01T10:00:00Z',
-        questionCount: 3,
-      },
-      {
-        id: 9,
-        title: 'Chestionar anual',
-        description: null,
-        instanceMode: 'single',
-        minLevel: 0,
-        archivedAt: null,
-        updatedAt: '2026-12-01T10:00:00Z',
-        questionCount: 5,
-      },
-      {
-        id: 11,
-        title: 'Formular vechi',
-        description: null,
-        instanceMode: 'separate',
-        minLevel: 0,
-        archivedAt: '2026-11-01T10:00:00Z',
-        updatedAt: '2026-11-01T10:00:00Z',
-        questionCount: 2,
-      },
-    ],
-    isPending: false,
-    isError: false,
-  }),
-}));
+vi.mock('../../queries/forms', () => {
+  const forms = [
+    {
+      id: 7,
+      title: 'Feedback după eveniment',
+      description: null,
+      instanceMode: 'separate',
+      minLevel: 0,
+      archivedAt: null,
+      updatedAt: '2026-12-01T10:00:00Z',
+      questionCount: 3,
+    },
+    {
+      id: 9,
+      title: 'Chestionar anual',
+      description: null,
+      instanceMode: 'single',
+      minLevel: 0,
+      archivedAt: null,
+      updatedAt: '2026-12-01T10:00:00Z',
+      questionCount: 5,
+    },
+    {
+      id: 11,
+      title: 'Formular vechi',
+      description: null,
+      instanceMode: 'separate',
+      minLevel: 0,
+      archivedAt: '2026-11-01T10:00:00Z',
+      updatedAt: '2026-11-01T10:00:00Z',
+      questionCount: 2,
+    },
+  ];
+  return {
+    useForms: () =>
+      mock.formsLoad === 'ready'
+        ? { data: forms, isPending: false, isError: false }
+        : {
+            data: undefined,
+            isPending: mock.formsLoad === 'loading',
+            isError: mock.formsLoad === 'failed',
+          },
+  };
+});
 vi.mock('../../queries/my-groups', () => ({ useMyGroupRoles: mock.roles }));
 vi.mock('../../queries/reference', () => ({ useGroups: mock.groups }));
 vi.mock('../../queries/announcements', () => ({
@@ -145,6 +152,7 @@ describe('Announcement composer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mock.readsEverything = false;
+    mock.formsLoad = 'ready';
     mock.capabilities.mockReturnValue({
       data: { managesAnyGroup: true, createTopLevelGroups: false },
     });
@@ -646,6 +654,7 @@ describe('Announcement composer and its Form (R67, #1235)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mock.readsEverything = false;
+    mock.formsLoad = 'ready';
     mock.capabilities.mockReturnValue({
       data: { managesAnyGroup: true, createTopLevelGroups: false },
     });
@@ -761,6 +770,39 @@ describe('Announcement composer and its Form (R67, #1235)', () => {
     expect(mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ form_id: 7 }),
     );
+  });
+
+  it('still opens Anunț nou when the Forms cannot be read, and says why none is chosen', async () => {
+    mock.formsLoad = 'failed';
+    const used = vi.fn();
+    render(<AnnouncementComposeSheet presetFormId={7} onPresetUsed={used} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Anunț nou' });
+    expect(used).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveTextContent('Nu am putut încărca formularele.');
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Formular (opțional)' }),
+    ).toHaveTextContent('Fără formular');
+  });
+
+  it('keeps what was written while the Forms loaded, and only sets the Form', async () => {
+    const user = userEvent.setup();
+    mock.formsLoad = 'loading';
+    const used = vi.fn();
+    const { rerender } = render(
+      <AnnouncementComposeSheet presetFormId={7} onPresetUsed={used} />,
+    );
+    expect(used).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    await user.type(within(dialog).getByLabelText('Titlu'), 'Feedback Gala');
+
+    mock.formsLoad = 'ready';
+    rerender(<AnnouncementComposeSheet presetFormId={7} onPresetUsed={used} />);
+    await waitFor(() => expect(used).toHaveBeenCalledTimes(1));
+    expect(within(dialog).getByLabelText('Titlu')).toHaveValue('Feedback Gala');
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Formular (opțional)' }),
+    ).toHaveTextContent('Feedback după eveniment');
   });
 
   it('chooses nothing from a link to a Form no longer on offer', () => {

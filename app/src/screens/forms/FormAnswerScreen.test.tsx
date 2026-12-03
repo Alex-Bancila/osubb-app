@@ -31,7 +31,12 @@ vi.mock('../../queries/form-answers', async (importOriginal) => ({
 }));
 vi.mock('../../queries/profile', () => ({
   useMyProfile: () => ({
-    data: { full_name: 'Ana Pop', role: 'voluntar' },
+    data: {
+      full_name: 'Ana Pop',
+      nickname: 'Anuța',
+      avatar_color: null,
+      role: 'voluntar',
+    },
   }),
 }));
 vi.mock('../../queries/reference', () => ({
@@ -159,9 +164,19 @@ describe('Answering a Form (R67 §D page 4, #1235)', () => {
       }),
     ).toBeVisible();
     expect(screen.getByText('Anunț · IT')).toBeVisible();
+    // The name opens the Member Card; the full name the Response records
+    // shows beside the Nickname.
+    const answeringAs = document.querySelector(
+      '[data-slot="answering-as"]',
+    ) as HTMLElement;
+    expect(answeringAs).toHaveTextContent(
+      /^Răspunzi ca.*Anuța.*Ana Pop.*· Voluntar$/,
+    );
     expect(
-      document.querySelector('[data-slot="answering-as"]'),
-    ).toHaveTextContent('Răspunzi ca Ana Pop · Voluntar');
+      within(answeringAs).getByRole('button', {
+        name: 'Profilul membrului Anuța',
+      }),
+    ).toHaveAttribute('aria-haspopup', 'dialog');
     expect(screen.getByText('* Obligatoriu')).toBeVisible();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5);
     expect(
@@ -334,6 +349,49 @@ describe('Answering a Form (R67 §D page 4, #1235)', () => {
       expect(screen.getByRole('checkbox', { name: 'Cod' })).toBeChecked();
     });
 
+    it('never sends an option removed while the page is open', async () => {
+      const user = userEvent.setup();
+      const page = show();
+      await user.type(
+        within(card('Cum te cheamă')).getByRole('textbox'),
+        'ana',
+      );
+      await user.click(screen.getByRole('radio', { name: 'Marți' }));
+      await user.click(screen.getByRole('checkbox', { name: 'Design' }));
+      await user.click(screen.getByRole('checkbox', { name: 'Marketing' }));
+
+      // A live refresh brings the Form back without Marketing.
+      state.view = view({
+        questions: [
+          NAME,
+          IDEAS,
+          DAY,
+          { ...TOPICS, options: TOPICS.options.slice(0, 2) },
+          RATING,
+        ],
+      });
+      page.rerender(
+        <MemoryRouter initialEntries={['/formular/31?anunt=4']}>
+          <Routes>
+            <Route
+              path="/formular/:instanceId"
+              element={<FormAnswerScreen />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+      expect(screen.queryByRole('checkbox', { name: 'Marketing' })).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: 'Trimite' }));
+      expect(state.send.mock.calls[0]?.[0]).toMatchObject({
+        answers: [
+          { question_id: 1, text: 'ana' },
+          { question_id: 3, option_ids: [32] },
+          { question_id: 4, option_ids: [41] },
+        ],
+      });
+    });
+
     it('is dropped once the Response is sent', async () => {
       const user = userEvent.setup();
       state.send.mockImplementation(
@@ -405,7 +463,7 @@ describe('Answering a Form (R67 §D page 4, #1235)', () => {
     );
     expect(
       document.querySelector('[data-slot="answering-as"]'),
-    ).toHaveTextContent('Ai răspuns ca Ana Pop · Recrut');
+    ).toHaveTextContent(/^Ai răspuns ca.*Ana Pop.*· Recrut$/);
     expect(card('Cum te cheamă')).toHaveTextContent('ana.pop');
     expect(card('Ce ai schimba')).toHaveTextContent('Fără răspuns');
     expect(screen.getByRole('radio', { name: 'Marți' })).toBeChecked();

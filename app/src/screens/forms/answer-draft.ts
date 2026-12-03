@@ -1,8 +1,21 @@
+import {
+  ANSWER_LIMITS,
+  formResponseIssues,
+  hasAnswer,
+  type AnswerValue,
+} from '../../lib/schemas/form-response';
 import type {
   AnswerPayload,
   GivenAnswer,
   InstanceQuestion,
 } from '../../queries/form-answers';
+
+export {
+  ANSWER_LIMITS,
+  hasAnswer,
+  textLength,
+  type AnswerValue,
+} from '../../lib/schemas/form-response';
 
 /**
  * The Member's answers while they write them (R67 §D page 4): one value per
@@ -10,22 +23,7 @@ import type {
  * closes (decided 2026-12-02) — never on the server, never carried to
  * another device.
  */
-export type AnswerValue = {
-  text?: string;
-  optionIds?: number[];
-  scale?: number;
-};
-
-/** By question id. */
 export type AnswerDraft = Record<number, AnswerValue>;
-
-/** The server's limits on a text answer, measured trimmed (#1233). */
-export const ANSWER_LIMITS = { short_text: 400, long_text: 4000 } as const;
-
-/** Characters as Postgres counts them (`char_length`): code points. */
-export function textLength(text: string): number {
-  return [...text.trim()].length;
-}
 
 /**
  * Where a draft lives: per Member and loc, so another account on the same
@@ -72,16 +70,6 @@ export function loadDraft(memberId: string, instanceId: number): AnswerDraft {
   } catch {
     return {};
   }
-}
-
-/** Whether a value holds anything worth keeping or sending. */
-export function hasAnswer(value: AnswerValue | undefined): boolean {
-  if (!value) return false;
-  return (
-    (value.text !== undefined && value.text.trim() !== '') ||
-    (value.optionIds?.length ?? 0) > 0 ||
-    value.scale !== undefined
-  );
 }
 
 export function saveDraft(
@@ -140,26 +128,36 @@ export function tooLongMessage(type: 'short_text' | 'long_text'): string {
   return `Cel mult ${ANSWER_LIMITS[type]} de caractere.`;
 }
 
+/** A reason under one question, in the page's own words. */
+export function questionReasonMessage(
+  question: Pick<InstanceQuestion, 'type'> | undefined,
+  reason: string | undefined,
+): string | null {
+  if (reason === 'answer_required') return REQUIRED_MESSAGE;
+  if (
+    reason === 'answer_too_long' &&
+    (question?.type === 'short_text' || question?.type === 'long_text')
+  )
+    return tooLongMessage(question.type);
+  return null;
+}
+
 /**
  * What the server would refuse, per question, before anything is sent: a
- * required question unanswered, a text above its limit.
+ * required question unanswered, a text above its limit — checked by the
+ * Response schema (`lib/schemas/form-response`), in the page's words.
  */
 export function answerErrors(
   questions: readonly InstanceQuestion[],
   draft: AnswerDraft,
 ): Map<number, string> {
   const errors = new Map<number, string>();
-  for (const question of questions) {
-    const value = draft[question.id];
-    if (question.type === 'short_text' || question.type === 'long_text') {
-      const text = value?.text ?? '';
-      if (textLength(text) > ANSWER_LIMITS[question.type]) {
-        errors.set(question.id, tooLongMessage(question.type));
-        continue;
-      }
-    }
-    if (question.required && !hasAnswer(value))
-      errors.set(question.id, REQUIRED_MESSAGE);
+  for (const [questionId, reason] of formResponseIssues(questions, draft)) {
+    const question = questions.find((each) => each.id === questionId);
+    errors.set(
+      questionId,
+      questionReasonMessage(question, reason) ?? REQUIRED_MESSAGE,
+    );
   }
   return errors;
 }
