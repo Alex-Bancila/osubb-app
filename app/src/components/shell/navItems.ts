@@ -1,6 +1,7 @@
 import {
   Bell,
   CalendarDays,
+  FolderOpen,
   Trophy,
   House,
   ListTodo,
@@ -54,6 +55,9 @@ export const TRACKER_PATH = '/tracker';
 export const PROFILE_PATH = '/profil';
 export const ADMIN_PATH = '/administrare';
 
+/** Resurse (R67, #1238), a Group's links and Forms to keep. */
+export const RESOURCES_PATH = '/resurse';
+
 /**
  * One list drives the sidebar, the mobile tab bar and the page title, so those
  * three can never disagree about what exists or what it is called.
@@ -87,6 +91,9 @@ export const NAV_ITEMS: NavItem[] = [
   },
   // Its own icon, not Voluntari's: side by side the two must read apart (#972).
   { path: '/grupuri', label: 'Grupuri', icon: Network },
+  // R67 §B (#1238): every Member's, so with Grupuri it makes the phone's
+  // fifth place Mai mult for everyone.
+  { path: RESOURCES_PATH, label: 'Resurse', icon: FolderOpen },
   {
     path: '/administrare/campanii',
     label: 'Campanii',

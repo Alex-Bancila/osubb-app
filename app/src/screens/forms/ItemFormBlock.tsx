@@ -12,9 +12,16 @@ import {
   useFormInstanceView,
   useSwitchFormAnswers,
   type FormInstanceView,
+  type FormItemKind,
   type FormVia,
 } from '../../queries/form-answers';
-import { formAnswerPath, ITEM_PAGE, responsesPath } from './form-paths';
+import {
+  formAnswerPath,
+  ITEM_PAGE,
+  itemTakesAnswers,
+  responsesPath,
+} from './form-paths';
+import { ITEM_WORDS } from './forms-text';
 
 /** What the Member can do with the Form on this item now. */
 function MemberLine({ view, via }: { view: FormInstanceView; via: FormVia }) {
@@ -51,14 +58,20 @@ function MemberLine({ view, via }: { view: FormInstanceView; via: FormVia }) {
     ? 'Formularul nu mai primește răspunsuri.'
     : view.instance.answersStoppedAt
       ? 'Răspunsurile sunt oprite deocamdată.'
-      : item && item.approvalStatus !== 'approved'
+      : item && !itemTakesAnswers(item)
         ? 'Formularul se completează după ce BC aprobă anunțul.'
         : 'Formularul nu se poate completa acum.';
   return <p className="m-0 text-sm text-muted-foreground">{text}</p>;
 }
 
 /** Primește răspunsuri: stopping and resuming a loc's answers (decision 22). */
-function AnswersSwitch({ view }: { view: FormInstanceView }) {
+function AnswersSwitch({
+  view,
+  kind,
+}: {
+  view: FormInstanceView;
+  kind: FormItemKind;
+}) {
   const switching = useSwitchFormAnswers();
   const [error, setError] = useState<string | null>(null);
   const receiving = !view.instance.answersStoppedAt;
@@ -69,7 +82,7 @@ function AnswersSwitch({ view }: { view: FormInstanceView }) {
         description={
           view.form.instanceMode === 'single'
             ? 'Oprite, formularul nu mai primește răspunsuri de nicăieri, până le reiei.'
-            : 'Oprite, formularul rămâne pe anunț, dar nimeni nu mai trimite.'
+            : `Oprite, formularul rămâne ${ITEM_WORDS[kind].onIt}, dar nimeni nu mai trimite.`
         }
         checked={receiving}
         disabled={switching.isPending}
@@ -161,7 +174,7 @@ export function ItemFormBlock({
           Răspunsuri ({data.responseCount ?? 0})
         </Link>
       )}
-      {data.canManageAnswers && <AnswersSwitch view={data} />}
+      {data.canManageAnswers && <AnswersSwitch view={data} kind={via.kind} />}
     </section>
   );
 }
