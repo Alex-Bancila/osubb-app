@@ -773,7 +773,6 @@ declare
   v_members  uuid[];
   v_row      record;
   v_task_id  bigint;
-  v_member   uuid;
   v_taken    bigint[] := '{}'::bigint[];
   v_points   integer;
   v_phrase   text;
