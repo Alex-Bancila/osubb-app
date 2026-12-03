@@ -165,6 +165,50 @@ describe('live change signals (#961)', () => {
     );
   });
 
+  it('a change of any Form table refreshes the Forms family and nothing else (R67)', async () => {
+    const tables = [
+      'forms',
+      'form_questions',
+      'form_question_options',
+      'form_wording_changes',
+      'form_instances',
+      'form_responses',
+      'form_answers',
+    ];
+    for (const table of tables) {
+      resetSupabaseMock();
+      const { invalidate, unmount } = setup();
+      const { onChange } = await joined();
+      act(() => onChange({ payload: { table, op: 'UPDATE' } }));
+      await waitFor(() =>
+        expect(invalidate, table).toHaveBeenCalledWith(
+          { queryKey: keys.forms.all },
+          LIVE,
+        ),
+      );
+      expect(invalidate, table).toHaveBeenCalledTimes(1);
+      unmount();
+    }
+  });
+
+  // forms_read reads the caller's Group Roles and live level: a change of
+  // either changes which Forms the list shows.
+  it('a Group Role or a Role change refreshes the Forms family (R67)', async () => {
+    for (const table of ['group_members', 'profiles']) {
+      resetSupabaseMock();
+      const { invalidate, unmount } = setup();
+      const { onChange } = await joined();
+      act(() => onChange({ payload: { table, op: 'UPDATE' } }));
+      await waitFor(() =>
+        expect(invalidate, table).toHaveBeenCalledWith(
+          { queryKey: keys.forms.all },
+          LIVE,
+        ),
+      );
+      unmount();
+    }
+  });
+
   // R58 dropped the Promotion Rules: their table is no longer a signal.
   it('no longer watches promotion_rules', async () => {
     const { invalidate } = setup();

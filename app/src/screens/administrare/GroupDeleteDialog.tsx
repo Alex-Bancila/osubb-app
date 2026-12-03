@@ -5,7 +5,10 @@ import {
   DeleteForGoodDialog,
   type DeleteDialogControls,
 } from '../../components/delete-for-good/DeleteForGoodDialog';
-import { NO_UNDO } from '../../components/delete-for-good/delete-text';
+import {
+  countLabel,
+  NO_UNDO,
+} from '../../components/delete-for-good/delete-text';
 import { Button } from '../../components/ui/button';
 import { DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
@@ -25,6 +28,9 @@ import { unfinishedTasksPath } from './group-tree';
 
 const FAILED = 'Nu am putut șterge grupul. Încearcă din nou.';
 const ARCHIVE_FAILED = 'Nu am putut arhiva grupul. Reîncearcă.';
+/** #1149: what archiving costs, said wherever it is offered instead. */
+const ARCHIVE_COST =
+  ' Arhivarea păstrează istoricul, dar anulează evenimentele viitoare ale grupului și respinge cererile de înscriere în așteptare; dezarhivarea nu le readuce.';
 
 /**
  * **Șterge definitiv** on a Group's page (#1017, ruling R38), for whoever may
@@ -100,7 +106,11 @@ function GroupDeleteBody({
       controls.setBusy(false);
       const { reason, message } = describeFailure(failure, FAILED);
       // Content arrived since the preview: read it again before deciding.
-      if (reason === 'group_not_empty' || reason === 'group_protected')
+      if (
+        reason === 'group_not_empty' ||
+        reason === 'group_protected' ||
+        reason === 'group_has_form_instances'
+      )
         void preview.refetch();
       setError({ text: message, openWork: false });
     }
@@ -201,6 +211,24 @@ function GroupDeleteBody({
       </>
     );
 
+  // #1232: a Form placed on the subtree's items keeps the Group, in either
+  // mode (`group_has_form_instances`): its Responses outlive the item
+  // (R67 decision 11). Archiving is still allowed.
+  if (preview.data.formInstances > 0)
+    return (
+      <>
+        <DialogDescription>
+          {`${group.name} nu poate fi șters definitiv: pe anunțurile, evenimentele sau resursele lui a fost pus un formular în ${countLabel(preview.data.formInstances, 'loc', 'locuri')}, iar răspunsurile rămân.`}
+          {onArchive ? ' Îl poți arhiva.' + ARCHIVE_COST : ''}
+        </DialogDescription>
+        {errorLine}
+        <DialogFooter>
+          {keepButton}
+          {archiveButton}
+        </DialogFooter>
+      </>
+    );
+
   const items = groupDeleteItems(preview.data);
   const nameMatches = typed.trim() === group.name;
   return (
@@ -217,9 +245,7 @@ function GroupDeleteBody({
           <p className="m-0 text-sm text-muted-foreground">
             {NO_UNDO}
             {/* #1149: the alternative is never understated. */}
-            {onArchive
-              ? ' Arhivarea păstrează istoricul, dar anulează evenimentele viitoare ale grupului și respinge cererile de înscriere în așteptare; dezarhivarea nu le readuce.'
-              : ''}
+            {onArchive ? ARCHIVE_COST : ''}
           </p>
         </>
       )}

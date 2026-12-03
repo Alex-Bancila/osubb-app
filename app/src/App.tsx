@@ -78,6 +78,12 @@ const AdminSettingsTab = lazy(
   () => import('./screens/administrare/AdminSettingsTab'),
 );
 const AdminDealsTab = lazy(() => import('./screens/deals/DealsAdminTab'));
+const FormulareTab = lazy(
+  () => import('./screens/administrare/formulare/FormulareTab'),
+);
+const FormEditorScreen = lazy(
+  () => import('./screens/administrare/formulare/FormEditorScreen'),
+);
 const MemberScreen = lazy(() => import('./screens/administrare/MemberScreen'));
 const GroupScreen = lazy(() => import('./screens/administrare/GroupScreen'));
 
@@ -447,6 +453,14 @@ export default function App() {
               }
             />
             <Route
+              path="formulare"
+              element={
+                <AdministrareTabRoute path="/administrare/formulare">
+                  <FormulareTab />
+                </AdministrareTabRoute>
+              }
+            />
+            <Route
               path="portofoliu-interne"
               element={
                 <AdministrareTabRoute path="/administrare/portofoliu-interne">
@@ -512,6 +526,28 @@ export default function App() {
               <RequireCapability capability="managesAnyGroup">
                 <DeferredRoute>
                   <GroupRoute />
+                </DeferredRoute>
+              </RequireCapability>
+            }
+          />
+          {/* R67: writing a Form, BC and the Moderator only (live level
+                ≥ 6, as `create_form` and `update_form` ask). */}
+          <Route
+            path="/administrare/formulare/nou"
+            element={
+              <RequireCapability capability="manageRoles">
+                <DeferredRoute>
+                  <FormEditorScreen />
+                </DeferredRoute>
+              </RequireCapability>
+            }
+          />
+          <Route
+            path="/administrare/formulare/:formId"
+            element={
+              <RequireCapability capability="manageRoles">
+                <DeferredRoute>
+                  <FormEditorScreen />
                 </DeferredRoute>
               </RequireCapability>
             }

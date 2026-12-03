@@ -120,6 +120,12 @@ vi.mock('./screens/administrare/GroupScreen', async () => {
 vi.mock('./screens/administrare/portofoliu/PortofoliuInterneScreen', () => ({
   default: () => <h2>Portofoliu Interne tab</h2>,
 }));
+vi.mock('./screens/administrare/formulare/FormulareTab', () => ({
+  default: () => <h2>Formulare tab</h2>,
+}));
+vi.mock('./screens/administrare/formulare/FormEditorScreen', () => ({
+  default: () => <h1>Form editor screen</h1>,
+}));
 vi.mock('./screens/dashboard/DashboardScreen', () => ({
   default: () => <h1>Dashboard</h1>,
 }));
@@ -352,6 +358,7 @@ describe('route guards', () => {
     ['/administrare/grupuri', 'Grupuri tab', []],
     ['/administrare/roluri', 'Roluri tab', ['manageRoles']],
     ['/administrare/cereri', 'Cereri de aderare tab', []],
+    ['/administrare/formulare', 'Formulare tab', []],
     [
       '/administrare/portofoliu-interne',
       'Portofoliu Interne tab',
@@ -386,6 +393,55 @@ describe('route guards', () => {
       expect(screen.queryByRole('heading', { name: page })).toBeNull();
     },
   );
+
+  it('opens Formulare to BC and to a Group Role, and writing a Form to BC and the Moderator only (R67, #1234)', async () => {
+    auth.useAuth.mockReturnValue(member);
+    // BC (or the Moderator): the tab and the editor, new or saved.
+    grant('administer', 'manageRoles');
+    for (const path of [
+      '/administrare/formulare',
+      '/administrare/formulare/nou',
+      '/administrare/formulare/7',
+    ]) {
+      window.history.pushState({}, '', path);
+      const view = render(<App />);
+      expect(
+        await screen.findByRole('heading', {
+          name:
+            path === '/administrare/formulare'
+              ? 'Formulare tab'
+              : 'Form editor screen',
+        }),
+      ).toBeVisible();
+      expect(window.location.pathname).toBe(path);
+      view.unmount();
+    }
+
+    // A Group Manager sees the list but writes nothing: the editor sends
+    // them home, even typed into the address bar.
+    grant('administer', 'managesAnyGroup');
+    for (const path of [
+      '/administrare/formulare/nou',
+      '/administrare/formulare/7',
+    ]) {
+      window.history.pushState({}, '', path);
+      const refused = render(<App />);
+      await waitFor(() => expect(window.location.pathname).toBe('/'));
+      expect(
+        screen.queryByRole('heading', { name: 'Form editor screen' }),
+      ).toBeNull();
+      refused.unmount();
+    }
+
+    // The OSUBB Deals team, with no Group Role: no Formulare at all.
+    grant('administer', 'manageDeals');
+    window.history.pushState({}, '', '/administrare/formulare');
+    render(<App />);
+    await waitFor(() =>
+      expect(window.location.pathname).not.toBe('/administrare/formulare'),
+    );
+    expect(screen.queryByRole('heading', { name: 'Formulare tab' })).toBeNull();
+  });
 
   describe('Atribuții BC and OSUBB Deals (R44)', () => {
     it('opens Administrare to a Responsabil with nothing else, on OSUBB Deals alone', async () => {

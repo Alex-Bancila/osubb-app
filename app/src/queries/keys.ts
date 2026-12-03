@@ -421,6 +421,19 @@ export const keys = {
     status: (viewerId: string | undefined) =>
       ['adherence', 'status', { viewerId }] as const,
   },
+  /* Forms (R67): the Forms the viewer may place (Formulare), BC's lock and
+     use of each, and one Form with its questions for the editor. One
+     `['forms']` prefix, so any Form command or answer refreshes all three.
+     Keyed by viewer: what a Form list holds depends on who reads it. */
+  forms: {
+    all: ['forms'] as const,
+    list: (viewerId: string | undefined) =>
+      ['forms', 'list', { viewerId }] as const,
+    states: (viewerId: string | undefined) =>
+      ['forms', 'states', { viewerId }] as const,
+    detail: (formId: number, viewerId: string | undefined) =>
+      ['forms', 'detail', formId, { viewerId }] as const,
+  },
   /* The organization settings (#681): every row, read by every Member. */
   orgSettings: {
     all: ['org-settings'] as const,
