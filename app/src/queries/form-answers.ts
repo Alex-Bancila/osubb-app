@@ -31,12 +31,15 @@ import { readAllRows } from './read-all';
 
 /**
  * The kinds of item a Form sits on that this page knows. #1238 adds
- * `resource` and #1241 `event`, with their own address parameter in
- * `screens/forms/form-paths.ts`.
+ * `resource`; an Event carries its Form through Presence (#1241), with their
+ * own address parameter in `screens/forms/form-paths.ts`.
  */
-export type FormItemKind = 'announcement';
+export type FormItemKind = 'announcement' | 'event';
 
-export const FORM_ITEM_KINDS: readonly FormItemKind[] = ['announcement'];
+export const FORM_ITEM_KINDS: readonly FormItemKind[] = [
+  'announcement',
+  'event',
+];
 
 /** The item a Member opened the Form from (`p_via_kind`, `p_via_id`). */
 export type FormVia = { kind: FormItemKind; id: number };
@@ -725,11 +728,14 @@ export async function sendFormResponse({
   answers: readonly AnswerPayload[];
   via: FormVia;
 }): Promise<void> {
+  // An Event's loc has its one item and takes no via (#1239's
+  // `invalid_via`); PostgreSQL takes the NULLs the generated type omits.
+  const named = via.kind !== 'event';
   const { error } = await supabase.rpc('send_form_response', {
     p_instance_id: instanceId,
     p_answers: answers as unknown as Json,
-    p_via_kind: via.kind,
-    p_via_id: via.id,
+    p_via_kind: (named ? via.kind : null) as string,
+    p_via_id: (named ? via.id : null) as number,
   });
   if (error) throw new FormAnswerError(error, SEND_FAILED);
 }

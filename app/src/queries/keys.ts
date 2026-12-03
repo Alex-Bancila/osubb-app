@@ -291,6 +291,21 @@ export const keys = {
        pressed button, and the "Vin" set an Other OSUBB Event turns to colour
        by. */
     answers: (memberId: string) => ['events', 'answers', { memberId }] as const,
+    /* R67 Presence (#1241, #1242): every read of who gave the code, under
+       one prefix the live channel refreshes when anyone gives it. */
+    presenceAll: ['events', 'presence'] as const,
+    presenceEntries: (eventId: number, memberId: string | undefined) =>
+      ['events', 'presence', 'entries', { eventId, memberId }] as const,
+    /* The confirmation's numbers for a change of the points. */
+    presencePreview: (
+      eventId: number,
+      memberId: string | undefined,
+      points: { difficulty: number | null; rating: number | null },
+    ) => ['events', 'presence', 'preview', { eventId, memberId }, points] as const,
+    /* The number on show: outside `presenceAll`, so a code given elsewhere
+       does not ask for it again; the screen asks at its `expires_at`. */
+    presenceCode: (eventId: number, memberId: string | undefined) =>
+      ['events', 'presence-code', { eventId, memberId }] as const,
   },
   announcements: {
     all: ['announcements'] as const,

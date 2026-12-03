@@ -134,6 +134,15 @@ export async function createEvent(draft: EventDraft) {
     p_campaign_id: draft.campaignId,
     p_announce: draft.announce,
     p_all_day: draft.allDay,
+    // R67 (#1239): Presence in the same transaction; a refusal there leaves
+    // no Event behind.
+    ...(draft.presence
+      ? {
+          p_presence_form_id: draft.presence.formId,
+          p_presence_difficulty: draft.presence.difficulty,
+          p_presence_rating: draft.presence.rating,
+        }
+      : {}),
   };
   // PostgreSQL accepts NULL for optional values while generated optional RPC
   // properties omit nullability. Keep that generated-type mismatch local.

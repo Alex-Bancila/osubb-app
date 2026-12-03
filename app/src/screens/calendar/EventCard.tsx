@@ -20,6 +20,7 @@ import {
 import { EventAttendance } from './EventAttendance';
 import { EventManageControls } from './EventManageControls';
 import EventRsvpControls from './EventRsvpControls';
+import { EventPresenceLinks } from './presence/EventPresenceLinks';
 
 type EventCardProps = {
   event: EventPresentation;
@@ -213,6 +214,8 @@ export default function EventCard({
           above read every answer — history too, on a past or cancelled
           Event. A deadline takes none. */}
       {manageable && takesRsvp && <EventAttendance event={event} />}
+
+      {manageable && <EventPresenceLinks event={event} />}
 
       {manageable && <EventManageControls event={event} groups={groups} />}
     </article>

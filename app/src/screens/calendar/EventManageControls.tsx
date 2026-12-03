@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { CalendarX, Pencil } from 'lucide-react';
 
+import { ErrorState, Loading } from '../../components/states';
 import { Button } from '../../components/ui/button';
 import { FormSheet } from '../../components/ui/form-sheet';
 import { useAuth } from '../../lib/auth';
@@ -27,7 +28,12 @@ import {
   useCancelEvent,
   useUpdateEvent,
 } from '../../queries/event-edit';
+import {
+  presenceSetupChanged,
+  useSetEventPresence,
+} from '../../queries/event-presence';
 import type { EventPresentation } from '../../queries/events';
+import { useFormInstanceView } from '../../queries/form-answers';
 import type { Group } from '../../queries/reference';
 import { TaskReasonDialog } from '../tracker/TaskReasonDialog';
 import { EventDeleteDialog } from './EventDeleteDialog';
@@ -43,6 +49,7 @@ import {
   type EventFormOptions,
   type EventFormValues,
 } from './event-form-model';
+import type { StoredPresence } from './presence/PresenceFields';
 
 /**
  * **Editează** and **Anulează evenimentul** on a Calendar card (#849), for the
@@ -220,7 +227,12 @@ export function EditEventSheet({
   const update = useUpdateEvent();
   const approve = useApproveEvent();
   const reject = useRejectEvent();
-  const busy = update.isPending || approve.isPending || reject.isPending;
+  const presence = useSetEventPresence();
+  const busy =
+    update.isPending ||
+    approve.isPending ||
+    reject.isPending ||
+    presence.isPending;
 
   return (
     <FormSheet
@@ -256,15 +268,26 @@ export function EditEventSheet({
           ) : undefined
         }
         onCancel={() => onOpenChange(false)}
-        onSubmit={async (draft, changed) => {
+        onSubmit={async (draft, changed, presenceChanged) => {
+          // R67 (#1241): Presence is its own command, after the Event's
+          // fields (its Group decides who may set the points).
+          const savePresence = () =>
+            presenceChanged
+              ? presence.mutateAsync({
+                  eventId: event.id,
+                  presence: draft.presence ?? null,
+                })
+              : undefined;
           if (review) {
             // The edit lands first, so the organisation hears of the Event as
             // BC corrected it; an untouched form approves it as it stands.
             if (changed) await update.mutateAsync({ eventId: event.id, draft });
+            await savePresence();
             await approve.mutateAsync({ id: event.id });
             review.onDecided('approved');
           } else {
             await update.mutateAsync({ eventId: event.id, draft });
+            await savePresence();
             onSaved();
           }
         }}
@@ -273,14 +296,83 @@ export function EditEventSheet({
   );
 }
 
-/** Whether the form still shows what it opened with; every value is a primitive. */
+/** The Presence fields: their own command, so not the Event's change. */
+const PRESENCE_KEYS: ReadonlySet<keyof EventFormValues> = new Set([
+  'presence',
+  'presenceFormId',
+  'presencePoints',
+  'presenceDifficulty',
+  'presenceRating',
+]);
+
+/**
+ * Whether the form still shows the Event's own fields as it opened with
+ * them; every value is a primitive.
+ */
 function sameValues(a: EventFormValues, b: EventFormValues): boolean {
   return (Object.keys(a) as (keyof EventFormValues)[]).every(
-    (key) => a[key] === b[key],
+    (key) => PRESENCE_KEYS.has(key) || a[key] === b[key],
   );
 }
 
-function EditEventForm({
+type EditEventFormProps = {
+  event: EventPresentation;
+  groups: ReadonlyMap<number, Group> | undefined;
+  options: EventFormOptions;
+  mode: 'edit' | 'review';
+  pending: boolean;
+  secondary?: ReactNode;
+  onCancel: () => void;
+  /**
+   * `changed`: whether any of the Event's own fields differs from the
+   * stored Event; `presenceChanged`: whether its Presence does.
+   */
+  onSubmit: (
+    draft: EventDraft,
+    changed: boolean,
+    presenceChanged: boolean,
+  ) => Promise<void>;
+};
+
+/**
+ * The Form on the Event's Presence loc (R67, #1241), read before the fields
+ * are prefilled: the Calendar read names only the loc, and a picker that
+ * opened empty would read as if Presence had no Form.
+ */
+function EditEventForm(props: EditEventFormProps) {
+  const presence = props.event.presence ?? null;
+  const loc = useFormInstanceView(presence?.formInstanceId ?? null);
+  // Read once: a later refresh of it never takes the Member's edits away.
+  const [stored, setStored] = useState<StoredPresence | null | undefined>(
+    presence === null ? null : undefined,
+  );
+  if (stored === undefined && presence !== null && loc.data)
+    setStored({
+      placed: {
+        formId: loc.data.form.id,
+        title: loc.data.form.title,
+        mode: loc.data.form.instanceMode,
+      },
+      difficulty: presence.difficulty,
+      rating: presence.rating,
+      pointsSetBy: presence.pointsSetBy,
+      started: presence.startedAt !== null,
+    });
+  if (stored !== undefined)
+    return <EditEventFields {...props} storedPresence={stored} />;
+  if (loc.isError || loc.data === null)
+    return (
+      <ErrorState
+        error={loc.error}
+        text="Nu am putut încărca prezența evenimentului."
+        onRetry={() => void loc.refetch()}
+        retrying={loc.isFetching}
+      />
+    );
+  return <Loading label="Se încarcă evenimentul…" />;
+}
+
+function EditEventFields({
   event,
   groups,
   options,
@@ -289,17 +381,8 @@ function EditEventForm({
   secondary,
   onCancel,
   onSubmit,
-}: {
-  event: EventPresentation;
-  groups: ReadonlyMap<number, Group> | undefined;
-  options: EventFormOptions;
-  mode: 'edit' | 'review';
-  pending: boolean;
-  secondary?: ReactNode;
-  onCancel: () => void;
-  /** `changed`: whether any field differs from the stored Event. */
-  onSubmit: (draft: EventDraft, changed: boolean) => Promise<void>;
-}) {
+  storedPresence,
+}: EditEventFormProps & { storedPresence: StoredPresence | null }) {
   const { claims } = useAuth();
   const actorLevel = claims?.member_level ?? 0;
   // Only to name a Campaign the Event keeps after it went inactive.
@@ -312,7 +395,9 @@ function EditEventForm({
     return editEventFormOptions(available, event, groups, campaigns.data);
   }, [options, actorLevel, event, groups, campaigns.data]);
   // Read once, when the sheet opens: a refetch must not reset what is typed.
-  const [initialValues] = useState(() => eventFormValuesFor(event));
+  const [initialValues] = useState(() =>
+    eventFormValuesFor(event, storedPresence?.placed.formId ?? null),
+  );
 
   return (
     <EventForm
@@ -322,11 +407,17 @@ function EditEventForm({
       actorLevel={actorLevel}
       pending={pending}
       secondary={secondary}
+      storedPresence={storedPresence}
       onCancel={onCancel}
       onSubmit={(draft, values) =>
         onSubmit(
           keepUntouchedTimes(draft, values, initialValues, event),
           !sameValues(values, initialValues),
+          presenceSetupChanged(draft.presence ?? null, {
+            formId: storedPresence?.placed.formId ?? null,
+            difficulty: storedPresence?.difficulty ?? null,
+            rating: storedPresence?.rating ?? null,
+          }),
         )
       }
     />

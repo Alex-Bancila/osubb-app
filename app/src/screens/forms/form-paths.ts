@@ -19,6 +19,7 @@ export const RESPONSES_PATH = '/administrare/formulare/raspunsuri';
 /** The address parameter naming the item a Form was opened from. */
 export const VIA_PARAM: Record<FormItemKind, string> = {
   announcement: 'anunt',
+  event: 'eveniment',
 };
 
 export function formAnswerPath(instanceId: number, via?: FormVia): string {
@@ -72,6 +73,12 @@ export const ITEM_PAGE: Record<
     label: 'Anunțuri',
     noun: 'Anunț',
     to: (id) => `/anunturi?anunt=${id}`,
+  },
+  // R67 §C: an Event's Presence Form; its card opens from `?event=<id>`.
+  event: {
+    label: 'Calendar',
+    noun: 'Eveniment',
+    to: (id) => `/calendar?event=${id}`,
   },
 };
 

@@ -47,6 +47,7 @@ import {
   type EventFormOptions,
   type EventFormValues,
 } from './event-form-model';
+import { PresenceFields, type StoredPresence } from './presence/PresenceFields';
 
 /** Most of the organization's meetings are in the evening. */
 const DEFAULT_START_TIME = '18:00';
@@ -101,6 +102,7 @@ export function EventForm({
   onCancel,
   onSubmit,
   secondary,
+  storedPresence = null,
 }: {
   mode?: 'create' | 'edit' | 'review';
   initialValues?: EventFormValues;
@@ -111,6 +113,8 @@ export function EventForm({
   onSubmit: (draft: EventDraft, values: EventFormValues) => Promise<void>;
   /** In place of Renunță: a review's Respinge (spec 2026-10-11). */
   secondary?: ReactNode;
+  /** Editing: the Presence the Event carries now (R67, #1241). */
+  storedPresence?: StoredPresence | null;
 }) {
   const copy = COPY[mode];
   const note = 'note' in copy ? copy.note : null;
@@ -491,6 +495,18 @@ export function EventForm({
           />
           <FieldError {...form.errorProps('description')} />
         </div>
+
+        <PresenceFields
+          id={id}
+          values={values}
+          onChange={update}
+          form={form}
+          group={selectedGroup}
+          options={options}
+          stored={storedPresence}
+          approving={mode === 'review'}
+          disabled={pending}
+        />
 
         {offersAnnouncement && (
           <div className="flex items-center justify-between gap-2">

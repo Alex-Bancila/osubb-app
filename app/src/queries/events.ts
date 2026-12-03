@@ -20,9 +20,11 @@ import { keys } from './keys';
  * instead of as a dangling id.
  */
 // One string literal, not a concatenation: supabase-js parses this at the type
-// level to give `data` its shape, and a `+` defeats that.
+// level to give `data` its shape, and a `+` defeats that. R67: the Event's
+// Presence setup rides along (`event_presence_read`: whoever reads the Event),
+// so no card asks for it on its own.
 const EVENT_FIELDS =
-  'id, title, type, group_id, campaign_id, starts_at, ends_at, all_day, location, capacity, description, min_level, created_by, cancelled_at, cancel_reason, approval_status, rejection_reason, group:groups(name, short, color, category, path, is_organization)';
+  'id, title, type, group_id, campaign_id, starts_at, ends_at, all_day, location, capacity, description, min_level, created_by, cancelled_at, cancel_reason, approval_status, rejection_reason, group:groups(name, short, color, category, path, is_organization), presence:event_presence(form_instance_id, difficulty, rating, points_set_by, started_at, stopped_at, form_open_until, form_reopened_at)';
 
 type EventTableRow = Database['public']['Tables']['events']['Row'];
 type GroupRow = Database['public']['Tables']['groups']['Row'];
@@ -57,7 +59,54 @@ type EventRow = Pick<
   approval_status?: EventTableRow['approval_status'];
   rejection_reason?: EventTableRow['rejection_reason'];
   group: EventGroup | null;
+  /** Optional so a row read before R67 still maps; absent means none. */
+  presence?: EventPresenceRow | null;
 };
+
+type EventPresenceRow = Pick<
+  Database['public']['Tables']['event_presence']['Row'],
+  | 'form_instance_id'
+  | 'difficulty'
+  | 'rating'
+  | 'points_set_by'
+  | 'started_at'
+  | 'stopped_at'
+  | 'form_open_until'
+  | 'form_reopened_at'
+>;
+
+/**
+ * An Event's Presence (R67 §C): its Form's loc, the points set in advance
+ * for everyone (both null for none), who set them, the first code given
+ * (after which the Form is fixed), an early stop, and the last day the Form
+ * may be sent.
+ */
+export type EventPresenceSummary = {
+  formInstanceId: number;
+  difficulty: number | null;
+  rating: number | null;
+  pointsSetBy: string | null;
+  startedAt: string | null;
+  stoppedAt: string | null;
+  formOpenUntil: string;
+  formReopenedAt: string | null;
+};
+
+export function toEventPresenceSummary(
+  row: EventPresenceRow | null | undefined,
+): EventPresenceSummary | null {
+  if (!row) return null;
+  return {
+    formInstanceId: row.form_instance_id,
+    difficulty: row.difficulty,
+    rating: row.rating,
+    pointsSetBy: row.points_set_by,
+    startedAt: row.started_at,
+    stoppedAt: row.stopped_at,
+    formOpenUntil: row.form_open_until,
+    formReopenedAt: row.form_reopened_at,
+  };
+}
 
 export type EventPresentation = {
   id: number;
@@ -105,6 +154,11 @@ export type EventPresentation = {
    */
   approvalStatus: ApprovalStatus;
   rejectionReason: string | null;
+  /**
+   * Its Presence (R67), or null when it records none. Optional so a card
+   * built without it (a test's, Acasă's preview) reads as none.
+   */
+  presence?: EventPresenceSummary | null;
 };
 
 /** Convert database naming and instants once, before any calendar UI sees it. */
@@ -140,6 +194,7 @@ export function toEventPresentation(row: EventRow): EventPresentation | null {
     cancelReason: row.cancel_reason,
     approvalStatus: approvalStatusOf(row.approval_status),
     rejectionReason: row.rejection_reason ?? null,
+    presence: toEventPresenceSummary(row.presence),
   };
 }
 

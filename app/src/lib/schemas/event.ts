@@ -56,6 +56,11 @@ export function eventSchema(
       allDay: z.boolean(),
       allDayTouched: z.boolean(),
       announce: z.boolean(),
+      presence: z.boolean(),
+      presenceFormId: z.number().nullable(),
+      presencePoints: z.boolean(),
+      presenceDifficulty: z.string(),
+      presenceRating: z.string(),
     })
     .superRefine((values, ctx) => {
       const issue = (path: keyof EventFormValues, message: string) =>
@@ -119,6 +124,19 @@ export function eventSchema(
         )
       )
         issue('campaignId', 'invalid_campaign');
+
+      // R67 §C: Presence needs its Form; ticked points need both, as an
+      // Evaluation's do (the server's `presence_points_incomplete`).
+      if (values.presence) {
+        if (values.presenceFormId === null)
+          issue('presenceFormId', 'presence_form_required');
+        if (values.presencePoints) {
+          if (values.presenceDifficulty === '')
+            issue('presenceDifficulty', 'invalid_difficulty');
+          if (values.presenceRating === '')
+            issue('presenceRating', 'invalid_rating');
+        }
+      }
     })
     .transform((values): EventDraft => ({
       title: values.title,
@@ -140,6 +158,18 @@ export function eventSchema(
           options,
           options.groups.find((item) => item.id === values.groupId) ?? null,
         ),
+      presence:
+        values.presence && values.presenceFormId !== null
+          ? {
+              formId: values.presenceFormId,
+              difficulty: values.presencePoints
+                ? Number(values.presenceDifficulty)
+                : null,
+              rating: values.presencePoints
+                ? Number(values.presenceRating)
+                : null,
+            }
+          : null,
     }));
 }
 
@@ -192,4 +222,13 @@ export const fieldForReason: Readonly<Record<string, keyof EventFormValues>> = {
   event_min_level_below_group: 'minLevel',
   event_min_level_above_actor: 'minLevel',
   invalid_campaign: 'campaignId',
+  // R67 §C: Presence, from `create_event` and `set_event_presence`.
+  presence_form_required: 'presenceFormId',
+  single_form_not_allowed_for_event: 'presenceFormId',
+  form_not_found: 'presenceFormId',
+  form_archived: 'presenceFormId',
+  presence_points_incomplete: 'presenceDifficulty',
+  invalid_difficulty: 'presenceDifficulty',
+  invalid_rating: 'presenceRating',
+  presence_points_forbidden: 'presenceDifficulty',
 };
