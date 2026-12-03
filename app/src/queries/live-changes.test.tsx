@@ -165,6 +165,42 @@ describe('live change signals (#961)', () => {
     );
   });
 
+  it.each([
+    ['event_presence', keys.events.all],
+    ['event_presence_entries', keys.events.presenceAll],
+  ])(
+    'a change of %s refreshes the Presence reads and the Event’s Form (R67, #1242)',
+    async (table, family) => {
+      resetSupabaseMock();
+      const { invalidate, unmount } = setup();
+      const { onChange } = await joined();
+      act(() => onChange({ payload: { table, op: 'UPDATE' } }));
+      await waitFor(() =>
+        expect(invalidate, table).toHaveBeenCalledWith(
+          { queryKey: family },
+          LIVE,
+        ),
+      );
+      expect(invalidate, table).toHaveBeenCalledWith(
+        { queryKey: keys.forms.all },
+        LIVE,
+      );
+      expect(invalidate, table).toHaveBeenCalledTimes(2);
+      unmount();
+    },
+  );
+
+  it('a change of the points moves the points a Presence Task gave (#1242)', () => {
+    // Under `points`, which `points_ledger` and `task_evaluations` refresh.
+    expect(keys.points.presence('me', [7])[0]).toBe(keys.points.all[0]);
+    // The Member's Presence reads sit under the entries' family.
+    for (const key of [
+      keys.events.presenceMine('me'),
+      keys.events.presenceOfEvent(12, 'me'),
+    ])
+      expect(key.slice(0, 2)).toEqual(keys.events.presenceAll);
+  });
+
   it('a change of any Form table refreshes the Forms family, and Resurse where a row shows it (R67)', async () => {
     // A Resource's row carries its Form's title, whether its answers are
     // stopped and whether the viewer answered (#1238).
