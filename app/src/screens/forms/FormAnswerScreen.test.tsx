@@ -2,10 +2,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NO_POINTS_REASON_TEXT } from '../../lib/presence-reasons';
 import type {
   FormInstanceView,
   InstanceQuestion,
 } from '../../queries/form-answers';
+import type { MyPresenceEntry } from '../../queries/my-presence';
 import { draftStorageKey } from './answer-draft';
 
 const state = vi.hoisted(() => ({
@@ -13,6 +15,9 @@ const state = vi.hoisted(() => ({
   view: undefined as FormInstanceView | null | undefined,
   send: vi.fn(),
   pending: false,
+  // #1242: the Member's own Presence at the Event a loc sits on.
+  presence: null as MyPresenceEntry | null,
+  points: undefined as number | undefined,
 }));
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
@@ -28,6 +33,13 @@ vi.mock('../../queries/form-answers', async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useSendFormResponse: () => ({ mutate: state.send, isPending: state.pending }),
+}));
+vi.mock('../../queries/my-presence', () => ({
+  useMyPresenceEntry: () => ({ data: state.presence }),
+  usePresencePoints: (taskId: number | null) => ({
+    data: taskId === null ? undefined : state.points,
+    isError: false,
+  }),
 }));
 vi.mock('../../queries/profile', () => ({
   useMyProfile: () => ({
@@ -152,6 +164,8 @@ beforeEach(() => {
   state.view = view();
   state.send.mockReset();
   state.pending = false;
+  state.presence = null;
+  state.points = undefined;
 });
 
 describe('Answering a Form (R67 §D page 4, #1235)', () => {
@@ -546,5 +560,121 @@ describe('Answering a Form (R67 §D page 4, #1235)', () => {
     expect(state.send.mock.calls[0]?.[0]).toMatchObject({
       via: { kind: 'announcement', id: 4 },
     });
+  });
+});
+
+describe('an Event’s Form, after the code (R67 §D page 8, #1242)', () => {
+  const EVENT_ITEM = {
+    kind: 'event' as const,
+    id: 12,
+    title: 'Training IT',
+    groupId: 5,
+    approvalStatus: 'approved',
+    formOpenUntil: '2099-12-04T22:00:00Z',
+    present: true,
+  };
+  const present = (extra: Partial<MyPresenceEntry> = {}): MyPresenceEntry => ({
+    eventId: 12,
+    codeGivenAt: '2099-12-03T16:10:00Z',
+    formSentAt: null,
+    taskId: null,
+    noPointsReason: null,
+    removedAt: null,
+    formInstanceId: 31,
+    formOpenUntil: '2099-12-04T22:00:00Z',
+    ...extra,
+  });
+  const SENT = {
+    id: 90,
+    sentAt: '2099-12-03T17:00:00Z',
+    roleAt: 'voluntar',
+    answers: [{ questionId: 1, text: 'ana', scale: null, optionIds: [] }],
+  };
+
+  it('says the Presence is recorded, with the day the Form closes, above the Form', async () => {
+    const user = userEvent.setup();
+    state.view = view({ items: [EVENT_ITEM] });
+    state.presence = present();
+    show('/formular/31?eveniment=12');
+    expect(screen.getByText('Eveniment · IT')).toBeVisible();
+    expect(screen.getByText('Prezența ta este înregistrată.')).toBeVisible();
+    expect(
+      document.querySelector('[data-slot="presence-status"]'),
+    ).toHaveTextContent(
+      'Trimite formularul până la sfârșitul zilei de vineri, 4 decembrie 2099.',
+    );
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
+      'href',
+      '/calendar?event=12',
+    );
+
+    await user.type(within(card('Cum te cheamă')).getByRole('textbox'), 'ana');
+    await user.click(screen.getByRole('radio', { name: 'Luni' }));
+    await user.click(screen.getByRole('button', { name: 'Trimite' }));
+    await waitFor(() => expect(state.send).toHaveBeenCalled());
+    expect(state.send.mock.calls[0]?.[0]).toMatchObject({
+      instanceId: 31,
+      via: { kind: 'event', id: 12 },
+    });
+  });
+
+  it('shows the points received once the Form is sent', () => {
+    state.view = view({ items: [EVENT_ITEM], ownResponse: SENT });
+    state.presence = present({ formSentAt: SENT.sentAt, taskId: 77 });
+    state.points = 12;
+    show('/formular/31?eveniment=12');
+    expect(screen.getByText('Prezența ta este înregistrată.')).toBeVisible();
+    expect(
+      screen.getByText('Ai primit 12 puncte pentru prezență.'),
+    ).toBeVisible();
+    // And the Response itself, to reread.
+    expect(document.querySelector('[data-slot="form-sent"]')).not.toBeNull();
+  });
+
+  it.each(Object.entries(NO_POINTS_REASON_TEXT))(
+    'shows present without points, and why, for %s',
+    (reason, sentence) => {
+      state.view = view({ items: [EVENT_ITEM], ownResponse: SENT });
+      state.presence = present({
+        formSentAt: SENT.sentAt,
+        noPointsReason: reason as MyPresenceEntry['noPointsReason'],
+      });
+      show('/formular/31?eveniment=12');
+      expect(screen.getByText(sentence)).toBeVisible();
+      expect(screen.queryByText(/Ai primit/)).toBeNull();
+    },
+  );
+
+  it('sends a Member who gave no code to give it, in Presence’s words', () => {
+    state.view = view({
+      items: [{ ...EVENT_ITEM, present: false }],
+      canAnswer: false,
+    });
+    state.presence = null;
+    show('/formular/31?eveniment=12');
+    const why = document.querySelector('[data-slot="form-closed"]');
+    expect(why).toHaveTextContent(
+      'Formularul se trimite după codul de prezență',
+    );
+    expect(why).not.toHaveTextContent('anunț');
+    expect(
+      screen.getByRole('link', { name: 'Dă codul de prezență' }),
+    ).toHaveAttribute('href', '/prezenta/12');
+    expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
+  });
+
+  it('says the Form has closed for a Member present who never sent it', () => {
+    state.view = view({
+      items: [{ ...EVENT_ITEM, formOpenUntil: '2020-12-04T22:00:00Z' }],
+      canAnswer: false,
+    });
+    state.presence = present({ formOpenUntil: '2020-12-04T22:00:00Z' });
+    show('/formular/31?eveniment=12');
+    expect(
+      document.querySelector('[data-slot="presence-status"]'),
+    ).toHaveTextContent(
+      'Formularul s-a închis la sfârșitul zilei de vineri, 4 decembrie 2020, fără răspunsul tău.',
+    );
+    expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
   });
 });

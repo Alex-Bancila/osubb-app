@@ -23,6 +23,7 @@ import {
   readFormInstanceResults,
   readFormInstanceView,
   SEND_FAILED,
+  sendFormResponse,
 } from './form-answers';
 import { keys } from './keys';
 
@@ -113,7 +114,7 @@ describe('form_instance_view, read (R67, #1235)', () => {
           group_id: 5,
           approval_status: 'approved',
         },
-        { kind: 'event', id: 9, title: 'Nu încă', group_id: 5 },
+        { kind: 'poll', id: 9, title: 'Nu încă', group_id: 5 },
       ],
       can_answer: false,
       can_read_responses: true,
@@ -141,7 +142,7 @@ describe('form_instance_view, read (R67, #1235)', () => {
     expect(
       view.questions[1]?.reworded.map((change) => change.previousText),
     ).toEqual(['A doua', 'Prima']);
-    // An item kind this page does not know yet (#1238, #1241) is left out.
+    // An item kind this page does not know is left out.
     expect(view.items).toEqual([
       {
         kind: 'announcement',
@@ -408,6 +409,68 @@ describe('a refused Response', () => {
     expect(
       new FormAnswerError({ message: 'form_closed' }, SEND_FAILED).questionId,
     ).toBeNull();
+  });
+});
+
+describe('an Event’s loc (R67 §C, #1242)', () => {
+  it('reads the Event as an item, with the Form’s window and the viewer’s Presence', () => {
+    const view = readFormInstanceView({
+      instance: { id: 31, form_id: 7, group_id: 5 },
+      form: { id: 7, title: 'Feedback', instance_mode: 'separate' },
+      questions: [],
+      items: [
+        {
+          kind: 'event',
+          id: 12,
+          title: 'Training IT',
+          group_id: 5,
+          approval_status: 'approved',
+          form_open_until: '2026-12-04T22:00:00Z',
+          present: true,
+        },
+      ],
+      can_answer: true,
+      own_response: null,
+    });
+    expect(view.items).toEqual([
+      {
+        kind: 'event',
+        id: 12,
+        title: 'Training IT',
+        groupId: 5,
+        approvalStatus: 'approved',
+        formOpenUntil: '2026-12-04T22:00:00Z',
+        present: true,
+      },
+    ]);
+  });
+
+  it('sends an Event’s Form with no item: the command takes none for it', async () => {
+    supabaseMock.rpc.mockResolvedValue({ data: {}, error: null });
+    await sendFormResponse({
+      instanceId: 31,
+      answers: [{ question_id: 1, text: 'da' }],
+      via: { kind: 'event', id: 12 },
+    });
+    expect(supabaseMock.rpc).toHaveBeenCalledWith('send_form_response', {
+      p_instance_id: 31,
+      p_answers: [{ question_id: 1, text: 'da' }],
+      p_via_kind: null,
+      p_via_id: null,
+    });
+  });
+
+  it('still names an Announcement it is sent through', async () => {
+    supabaseMock.rpc.mockResolvedValue({ data: {}, error: null });
+    await sendFormResponse({
+      instanceId: 31,
+      answers: [],
+      via: { kind: 'announcement', id: 4 },
+    });
+    expect(supabaseMock.rpc).toHaveBeenCalledWith(
+      'send_form_response',
+      expect.objectContaining({ p_via_kind: 'announcement', p_via_id: 4 }),
+    );
   });
 });
 

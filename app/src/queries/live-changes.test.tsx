@@ -165,6 +165,34 @@ describe('live change signals (#961)', () => {
     );
   });
 
+  it('a change of Presence refreshes the Presence family and the Event’s Form (R67, #1242)', async () => {
+    for (const table of ['event_presence', 'event_presence_entries']) {
+      resetSupabaseMock();
+      const { invalidate, unmount } = setup();
+      const { onChange } = await joined();
+      act(() => onChange({ payload: { table, op: 'UPDATE' } }));
+      await waitFor(() =>
+        expect(invalidate, table).toHaveBeenCalledWith(
+          { queryKey: keys.presence.all },
+          LIVE,
+        ),
+      );
+      expect(invalidate, table).toHaveBeenCalledWith(
+        { queryKey: keys.forms.all },
+        LIVE,
+      );
+      expect(invalidate, table).toHaveBeenCalledTimes(2);
+      unmount();
+    }
+  });
+
+  it('a change of the points moves the points a Presence Task gave (#1242)', () => {
+    // Under `points`, which `points_ledger` and `task_evaluations` refresh.
+    expect(keys.points.presence('me', [7])[0]).toBe(keys.points.all[0]);
+    expect(keys.presence.mine('me')[0]).toBe(keys.presence.all[0]);
+    expect(keys.presence.event(12, 'me')[0]).toBe(keys.presence.all[0]);
+  });
+
   it('a change of any Form table refreshes the Forms family and nothing else (R67)', async () => {
     const tables = [
       'forms',

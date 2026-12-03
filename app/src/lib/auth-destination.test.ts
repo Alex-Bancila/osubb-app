@@ -84,6 +84,47 @@ describe('safe authentication destinations', () => {
   });
 });
 
+describe('the Presence Code through sign-in (R67, #1242)', () => {
+  it('lets the QR’s address survive sign-in without its stale number', () => {
+    expect(safeAuthDestination('/prezenta/12?cod=123456')).toBe(
+      '/prezenta/12',
+    );
+    expect(loginDestination('/prezenta/12?cod=123456')).toBe(
+      `/login?${new URLSearchParams({ next: '/prezenta/12' })}`,
+    );
+    expect(safeAuthDestination('/prezenta/12?cod=123456&x=1#top')).toBe(
+      '/prezenta/12?x=1#top',
+    );
+  });
+
+  it('drops the number on every leg of the emailed link', () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/login?${new URLSearchParams({ next: '/prezenta/12?cod=123456' })}`,
+    );
+    const callback = new URL(authCallbackUrl());
+    expect(callback.searchParams.get('next')).toBe('/prezenta/12');
+    window.history.replaceState(
+      {},
+      '',
+      `/auth/confirm?${new URLSearchParams({
+        token_hash: 'h',
+        type: 'email',
+        redirect_to: `http://localhost:5173/auth/callback?next=${encodeURIComponent('/prezenta/12?cod=654321')}`,
+      })}`,
+    );
+    expect(confirmDestination()).toBe('/prezenta/12');
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('keeps the number on every other page', () => {
+    expect(safeAuthDestination('/calendar?cod=123456')).toBe(
+      '/calendar?cod=123456',
+    );
+  });
+});
+
 describe('click-to-confirm destinations (#768)', () => {
   const at = (search: string) => {
     window.history.replaceState({}, '', `/auth/confirm${search}`);
