@@ -47,6 +47,8 @@ export function groupDeleteItems(preview: GroupDeletePreview): string[] {
         'cereri de activitate realizată',
       ),
     );
+  if (preview.resources > 0)
+    items.push(countLabel(preview.resources, 'resursă', 'resurse'));
   if (preview.members > 0)
     items.push(
       `${formatMemberCount(preview.members)} din grup (conturile lor rămân)`,

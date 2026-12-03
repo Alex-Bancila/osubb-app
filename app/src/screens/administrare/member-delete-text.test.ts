@@ -40,6 +40,15 @@ it('names every column the server can hold an account by', () => {
   );
 });
 
+it('names a Resource the Member added (R67, #1237)', () => {
+  expect(
+    memberHeldSentence({
+      'resources.created_by': 1,
+      'form_responses.member_id': 2,
+    }),
+  ).toBe('Contul are istoric în formulare și resurse.');
+});
+
 it('still refuses a column it has no name for, in general words', () => {
   expect(memberHeldSentence({ 'a_future_table.member_id': 3 })).toBe(
     'Contul are istoric în alte date ale aplicației.',

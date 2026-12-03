@@ -878,7 +878,29 @@ const REASON_COPY = new Map<string, string>([
   ['form_answers_not_stopped', 'Formularul primește deja răspunsuri.'],
   [
     'form_instance_not_closed',
-    'Răspunsurile se șterg doar după ce locul s-a închis: formularul a fost scos de acolo sau anunțul a fost șters.',
+    'Răspunsurile se șterg doar după ce locul s-a închis: formularul a fost scos de acolo, ori anunțul sau resursa au fost șterse.',
+  ],
+  /* ---- Resurse (R67, #1237): a Group's Resources ---- */
+  [
+    'resource_manage_forbidden',
+    'Nu ai permisiunea să gestionezi resursele acestui grup. Reîncarcă pagina și încearcă din nou.',
+  ],
+  ['resource_not_found', 'Resursa nu mai este disponibilă. Reîncarcă pagina.'],
+  ['invalid_resource', 'Resursa nu mai este disponibilă. Reîncarcă pagina.'],
+  ['invalid_resource_target', 'Alege fie o adresă, fie un formular.'],
+  ['invalid_resource_min_level', 'Alege nivelul minim din listă.'],
+  ['resource_group_required', 'Alege grupul resursei.'],
+  [
+    'resource_description_too_long',
+    'Descrierea are cel mult 600 de caractere.',
+  ],
+  [
+    'resource_min_level_below_group',
+    'Nivelul ales este sub nivelul minim al grupului.',
+  ],
+  [
+    'resource_min_level_above_actor',
+    'Nu poți alege un nivel minim peste nivelul tău.',
   ],
   /* ---- Presence (R67, #1239): adding it, the Presence Code, giving it ---- */
   [

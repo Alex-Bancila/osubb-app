@@ -1190,6 +1190,7 @@ export type Database = {
           sent_at: string
           via_announcement_id: number | null
           via_label: string | null
+          via_resource_id: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1202,6 +1203,7 @@ export type Database = {
           sent_at?: string
           via_announcement_id?: number | null
           via_label?: string | null
+          via_resource_id?: number | null
         }
         Update: {
           created_at?: string
@@ -1213,6 +1215,7 @@ export type Database = {
           sent_at?: string
           via_announcement_id?: number | null
           via_label?: string | null
+          via_resource_id?: number | null
         }
         Relationships: [
           {
@@ -1248,6 +1251,13 @@ export type Database = {
             columns: ["via_announcement_id"]
             isOneToOne: false
             referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_responses_via_resource_id_fkey"
+            columns: ["via_resource_id"]
+            isOneToOne: false
+            referencedRelation: "resources"
             referencedColumns: ["id"]
           },
         ]
@@ -2554,6 +2564,82 @@ export type Database = {
           rating?: number
         }
         Relationships: []
+      }
+      resources: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string | null
+          form_instance_id: number | null
+          group_id: number
+          id: number
+          min_level: number
+          title: string
+          updated_at: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string | null
+          form_instance_id?: number | null
+          group_id: number
+          id?: never
+          min_level?: number
+          title: string
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          form_instance_id?: number | null
+          group_id?: number
+          id?: never
+          min_level?: number
+          title?: string
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "my_points"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "resources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resources_form_instance_id_fkey"
+            columns: ["form_instance_id"]
+            isOneToOne: false
+            referencedRelation: "form_instances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resources_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       retention_signals: {
         Row: {
@@ -4375,6 +4461,34 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_resource: {
+        Args: {
+          p_description?: string
+          p_form_id?: number
+          p_group_id: number
+          p_min_level?: number
+          p_title: string
+          p_url?: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string
+          description: string | null
+          form_instance_id: number | null
+          group_id: number
+          id: number
+          min_level: number
+          title: string
+          updated_at: string
+          url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "resources"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_task: {
         Args: {
           p_assignment_mode: string
@@ -4566,6 +4680,27 @@ export type Database = {
         Returns: Json
       }
       delete_member: { Args: { p_member_id: string }; Returns: Json }
+      delete_resource: {
+        Args: { p_resource_id: number }
+        Returns: {
+          created_at: string
+          created_by: string
+          description: string | null
+          form_instance_id: number | null
+          group_id: number
+          id: number
+          min_level: number
+          title: string
+          updated_at: string
+          url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "resources"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       delete_task: {
         Args: { p_task_id: number; p_with_points?: boolean }
         Returns: Json
@@ -5306,6 +5441,28 @@ export type Database = {
           path: number[]
         }[]
       }
+      resource_list: {
+        Args: { p_group_id?: number; p_preferred?: boolean }
+        Returns: {
+          answered: boolean
+          answers_stopped_at: string
+          can_manage: boolean
+          can_read_responses: boolean
+          created_at: string
+          created_by: string
+          description: string
+          form_id: number
+          form_instance_id: number
+          form_title: string
+          group_id: number
+          id: number
+          instance_mode: string
+          min_level: number
+          title: string
+          updated_at: string
+          url: string
+        }[]
+      }
       resume_form_answers: {
         Args: { p_instance_id: number }
         Returns: {
@@ -5466,6 +5623,7 @@ export type Database = {
           sent_at: string
           via_announcement_id: number | null
           via_label: string | null
+          via_resource_id: number | null
         }
         SetofOptions: {
           from: "*"
@@ -6294,6 +6452,35 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "groups"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      update_resource: {
+        Args: {
+          p_description: string
+          p_form_id: number
+          p_group_id: number
+          p_min_level: number
+          p_resource_id: number
+          p_title: string
+          p_url: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string
+          description: string | null
+          form_instance_id: number | null
+          group_id: number
+          id: number
+          min_level: number
+          title: string
+          updated_at: string
+          url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "resources"
           isOneToOne: true
           isSetofReturn: false
         }

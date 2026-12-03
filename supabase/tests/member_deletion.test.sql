@@ -28,7 +28,7 @@ set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
 
-select plan(55);
+select plan(56);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('10870000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -267,6 +267,9 @@ select event.id, instance.id, 3, 3, pg_temp.u(40), now() + interval '6 days'
  where event.title = 'Eveniment #1087' and instance.label = 'Prezență #1087';
 insert into public.event_presence_entries (event_id, member_id)
 select id, pg_temp.u(39) from public.events where title = 'Eveniment #1087';
+-- R67 (#1237): a Resource the Member added to a Group.
+insert into public.resources (group_id, title, url, created_by)
+values (pg_temp.g('Grup #1087'), 'Resursă #1087', 'https://example.org/1087', pg_temp.u(39));
 -- A table created after the R59 migration, naming Members with a cascade:
 -- nobody has decided it goes with an account, so it holds one.
 create table public.test_1087_future (member_id uuid not null references public.profiles (id) on delete cascade);
@@ -470,6 +473,8 @@ select is(pg_temp.held(pg_temp.u(39), 'event_presence_entries.member_id'), pg_te
   'a Presence the Member gave holds the account (R67, #1239)');
 select is(pg_temp.held(pg_temp.u(40), 'event_presence.points_set_by'), pg_temp.expect_held(),
   'Presence points the Member set hold the account (R67, #1239)');
+select is(pg_temp.held(pg_temp.u(39), 'resources.created_by'), pg_temp.expect_held(),
+  'a Resource the Member added holds the account (R67, #1237)');
 select is(pg_temp.held(pg_temp.u(33), 'test_1087_future.member_id'), pg_temp.expect_held(),
   'a table added later holds the account until someone decides its rows go with it');
 select is(pg_temp.held(pg_temp.u(34), 'profiles.test_1087_mentor'), pg_temp.expect_held(),
@@ -486,7 +491,7 @@ reset role;
 select is((select count(*) from public.profiles where id = any (array[
             pg_temp.u(20), pg_temp.u(21), pg_temp.u(22), pg_temp.u(23), pg_temp.u(24), pg_temp.u(25),
             pg_temp.u(26), pg_temp.u(28), pg_temp.u(29), pg_temp.u(30), pg_temp.u(31), pg_temp.u(32),
-            pg_temp.u(33), pg_temp.u(34), pg_temp.u(36), pg_temp.u(37), pg_temp.u(38)])), 17::bigint,
+            pg_temp.u(33), pg_temp.u(34), pg_temp.u(36), pg_temp.u(37), pg_temp.u(38), pg_temp.u(39)])), 18::bigint,
   'every refused Member is still there');
 
 -- ==================== 6. The last active BC member and Moderator ====================

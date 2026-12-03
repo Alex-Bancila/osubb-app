@@ -1624,9 +1624,8 @@ grant execute on function public.stop_event_presence(bigint) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 7. The Event's Form. Every body below is rebuilt from
--- 20261202162022_form_answers.sql, its latest definition, and changes only in
--- the blocks marked #1239 (so #1237, which rebuilds the same bodies, merges
--- them line for line).
+-- 20261203011143_resources.sql (#1237), its latest definition, and changes
+-- only in the blocks marked #1239.
 -- ---------------------------------------------------------------------------
 
 -- 7a. Answering an Event's instance: present, and within the Form's window.
@@ -1687,8 +1686,11 @@ declare
   v_answers   jsonb;
   v_role      public.member_role;
   v_instance  public.form_instances%rowtype;
+  v_item_kind text;
   v_item_id   bigint;
   v_item      public.announcements%rowtype;
+  v_resource  public.resources%rowtype;
+  v_label     text;
   v_single    boolean;
   v_answer    jsonb;
   v_question  public.form_questions%rowtype;
@@ -1703,7 +1705,7 @@ begin
     raise sqlstate 'PT400' using message = 'invalid_form_instance';
   end if;
   if (p_via_kind is null) <> (p_via_id is null)
-     or (p_via_kind is not null and p_via_kind <> 'announcement') then
+     or (p_via_kind is not null and p_via_kind not in ('announcement', 'resource')) then
     raise sqlstate 'PT400' using message = 'invalid_via';
   end if;
   v_answers := private.normalize_form_answers(p_answers);
@@ -1724,39 +1726,51 @@ begin
   end if;
 
   -- 3. The instance and the item it is answered through: a separate
-  -- instance's one Announcement (p_via, when given, must be it), a single
-  -- instance's p_via.
+  -- instance's one item, an Announcement or a Resource (p_via, when given,
+  -- must be it); a single instance's p_via.
   select * into v_instance from public.form_instances where id = p_instance_id;
   if not found then
     raise sqlstate 'PT404' using message = 'form_instance_not_found';
   end if;
   v_single := v_instance.group_id is null;
-  -- #1239: a separate instance may be an Event's, which takes no p_via.
-  if not v_single then
+  if v_single then
+    v_item_kind := p_via_kind;
+    v_item_id := p_via_id;
+  else
+    -- #1239: a separate instance may be an Event's, which takes no p_via.
     select presence.event_id into v_event_id
       from public.event_presence as presence
      where presence.form_instance_id = v_instance.id;
-    if v_event_id is not null and p_via_id is not null then
-      raise sqlstate 'PT404' using message = 'form_instance_not_found';
-    end if;
-  end if;
-  if v_single then
-    v_item_id := p_via_id;
-  elsif v_event_id is null then
-    select announcement.id into v_item_id
-      from public.announcements as announcement
-     where announcement.form_instance_id = v_instance.id;
-    if v_item_id is null and v_instance.closed_at is null then
-      raise sqlstate 'PT404' using message = 'form_instance_not_found';
-    end if;
-    if p_via_id is not null and p_via_id is distinct from v_item_id then
-      raise sqlstate 'PT404' using message = 'form_instance_not_found';
+    if v_event_id is not null then
+      if p_via_id is not null then
+        raise sqlstate 'PT404' using message = 'form_instance_not_found';
+      end if;
+    else
+      select 'announcement', announcement.id into v_item_kind, v_item_id
+        from public.announcements as announcement
+       where announcement.form_instance_id = v_instance.id;
+      if v_item_id is null then
+        select 'resource', resource.id into v_item_kind, v_item_id
+          from public.resources as resource
+         where resource.form_instance_id = v_instance.id;
+      end if;
+      if v_item_id is null and v_instance.closed_at is null then
+        raise sqlstate 'PT404' using message = 'form_instance_not_found';
+      end if;
+      if p_via_id is not null
+         and (p_via_id is distinct from v_item_id or p_via_kind is distinct from v_item_kind) then
+        raise sqlstate 'PT404' using message = 'form_instance_not_found';
+      end if;
     end if;
   end if;
 
   -- 4. The locks, in placing's order: the item, the Form, the instance.
   if v_item_id is not null then
-    select * into v_item from public.announcements where id = v_item_id for share;
+    if v_item_kind = 'resource' then
+      select * into v_resource from public.resources where id = v_item_id for share;
+    else
+      select * into v_item from public.announcements where id = v_item_id for share;
+    end if;
   end if;
   -- #1239: an Event's instance locks the Event (Presence's lock order).
   if v_event_id is not null then
@@ -1766,26 +1780,42 @@ begin
   select * into v_instance from public.form_instances where id = p_instance_id for share;
 
   -- 5. State and reach, under the locks. A closed instance takes no answer;
-  -- the item must carry this instance and the caller read it
-  -- (announcements_read's rule); a Cerere de aprobare not yet approved, or
-  -- answers stopped by its managers, take none either.
+  -- the item must carry this instance and the caller read it; a Cerere de
+  -- aprobare not yet approved, or answers stopped by its managers, take
+  -- none either. A Resource has no approval state.
   if v_instance.closed_at is not null then
     raise sqlstate 'PT409' using message = 'form_closed';
   end if;
   -- #1239: an Event's instance answers to Presence instead.
   if v_event_id is not null then
     perform private.require_presence_form_open(v_event_id, v_instance.id, v_actor);
-  elsif v_item.id is null
-     or v_item.form_instance_id is distinct from v_instance.id
-     or not coalesce(private.can_read_announcement(v_item.group_id, v_item.audience, v_item.min_level,
-                                                   v_item.created_by, v_item.kind, v_item.deadline), false)
-     or not (v_item.approval_status = 'approved'
-             or v_item.created_by = v_actor
-             or private.caller_level() >= 6) then
-    raise sqlstate 'PT404' using message = 'form_instance_not_found';
-  end if;
-  if v_item.approval_status <> 'approved' or v_instance.answers_stopped_at is not null then
-    raise sqlstate 'PT409' using message = 'form_closed';
+    if v_instance.answers_stopped_at is not null then
+      raise sqlstate 'PT409' using message = 'form_closed';
+    end if;
+  elsif v_item_kind = 'resource' then
+    if v_resource.id is null
+       or v_resource.form_instance_id is distinct from v_instance.id
+       or not coalesce(private.can_read_resource(v_resource.group_id, v_resource.min_level, v_actor), false) then
+      raise sqlstate 'PT404' using message = 'form_instance_not_found';
+    end if;
+    if v_instance.answers_stopped_at is not null then
+      raise sqlstate 'PT409' using message = 'form_closed';
+    end if;
+    v_label := v_resource.title;
+  else
+    if v_item.id is null
+       or v_item.form_instance_id is distinct from v_instance.id
+       or not coalesce(private.can_read_announcement(v_item.group_id, v_item.audience, v_item.min_level,
+                                                     v_item.created_by, v_item.kind, v_item.deadline), false)
+       or not (v_item.approval_status = 'approved'
+               or v_item.created_by = v_actor
+               or private.caller_level() >= 6) then
+      raise sqlstate 'PT404' using message = 'form_instance_not_found';
+    end if;
+    if v_item.approval_status <> 'approved' or v_instance.answers_stopped_at is not null then
+      raise sqlstate 'PT409' using message = 'form_closed';
+    end if;
+    v_label := v_item.title;
   end if;
 
   -- 6. Once (decision 3).
@@ -1837,12 +1867,13 @@ begin
   -- Member that passed step 6 meets the unique key and hears the same reason.
   begin
     insert into public.form_responses
-      (instance_id, member_id, role_at, groups_at, via_announcement_id, via_label)
+      (instance_id, member_id, role_at, groups_at, via_announcement_id, via_resource_id, via_label)
     values
       (v_instance.id, v_actor, v_role,
        case when v_single then private.form_response_groups(v_actor) end,
-       case when v_single then v_item.id end,
-       case when v_single then left(v_item.title, 240) end)
+       case when v_single and v_item_kind = 'announcement' then v_item.id end,
+       case when v_single and v_item_kind = 'resource' then v_resource.id end,
+       case when v_single then left(v_label, 240) end)
     returning * into v_response;
   exception when unique_violation then
     raise sqlstate 'PT409' using message = 'form_already_answered';
@@ -1875,7 +1906,7 @@ begin
   execute format('comment on function %s is %L',
     'private.send_form_response_impl(bigint, jsonb, text, bigint)',
     obj_description('private.send_form_response_impl(bigint, jsonb, text, bigint)'::regprocedure, 'pg_proc')
-      || ' #1239 (R67 decision 17): a separate instance carried by an Event''s Presence takes no p_via (PT404 form_instance_not_found when given); step 4 holds the Event FOR SHARE before the Form; step 5 asks private.require_presence_form_open instead of the Announcement rule -- PT404 form_instance_not_found unless the caller reads the Event and it still carries the instance, PT409 presence_required without their own Presence entry, PT409 form_closed after form_open_until; the Response sets the entry''s form_sent_at.');
+      || ' #1239 (R67 decision 17): a separate instance carried by an Event''s Presence takes no p_via (PT404 form_instance_not_found when given); step 4 holds the Event FOR SHARE before the Form; step 5 asks private.require_presence_form_open instead of the item''s rule -- PT404 form_instance_not_found unless the caller reads the Event and it still carries the instance, PT409 presence_required without their own Presence entry, PT409 form_closed after form_open_until or with answers stopped; the Response sets the entry''s form_sent_at.');
   execute format('comment on function %s is %L',
     'public.send_form_response(bigint, jsonb, text, bigint)',
     obj_description('public.send_form_response(bigint, jsonb, text, bigint)'::regprocedure, 'pg_proc')
@@ -1892,7 +1923,9 @@ security definer
 set search_path = ''
 as $$
   -- The open separate instances on an Announcement the caller manages
-  -- (private.can_manage_announcement), whatever the Form's Minimum Level
+  -- (private.can_manage_announcement), on a Resource they manage
+  -- (private.can_manage_resource) or on an Event's Presence they manage
+  -- (private.can_manage_event, #1239), whatever the Form's Minimum Level
   -- (decision 6). Decided once per Group, never once per instance or
   -- Response (R54): can_manage_group_work runs once for each Group that has
   -- such an instance. A Deal carries no Form, so its branch is absent.
@@ -1906,6 +1939,14 @@ as $$
       join public.groups as grp on grp.id = announcement.group_id
      where announcement.kind = 'announcement'
        and instance.group_id is not null
+       and instance.closed_at is null
+  ), resource_item as materialized (
+    select resource.form_instance_id as instance_id,
+           resource.group_id,
+           resource.min_level
+      from public.resources as resource
+      join public.form_instances as instance on instance.id = resource.form_instance_id
+     where instance.group_id is not null
        and instance.closed_at is null
   ), event_item as materialized (
     -- #1239: the open instance of an Event's Presence, read by whoever
@@ -1921,9 +1962,13 @@ as $$
       join public.groups as grp on grp.id = event.group_id
      where instance.closed_at is null
   ), decided as materialized (
+    -- An Organization Group Announcement or Event is decided by its author
+    -- below; a Resource there goes through the Group rule like any other.
     select listed.group_id,
            coalesce(private.can_manage_group_work(listed.group_id), false) as manages
       from (select item.group_id from item where not item.is_organization
+            union
+            select resource_item.group_id from resource_item
             -- #1239
             union
             select event_item.group_id from event_item where not event_item.is_organization) as listed
@@ -1948,7 +1993,18 @@ as $$
                   then item.created_by = caller.uid or caller.level >= 6
                   else coalesce(decided.manages, false)
              end
-      -- #1239
+      union all
+      -- A Resource's managers also read it: at or above its Minimum Level
+      -- (private.can_manage_resource; a Group's work managers read every
+      -- Group whose work they manage).
+      select resource_item.instance_id
+        from resource_item
+        cross join caller
+        join decided on decided.group_id = resource_item.group_id
+       where caller.live
+         and decided.manages
+         and caller.level >= resource_item.min_level
+      -- #1239: an Event's managers, on an Event they read.
       union all
       select event_item.instance_id
         from event_item
@@ -1966,7 +2022,7 @@ as $$
 $$;
 
 comment on function private.form_instance_reader_ids() is
-  'R67 decision 4 and 6 (#1233, #1239): the open separate Form Instances whose item the caller manages, whatever the Form''s Minimum Level -- an Announcement (private.can_manage_announcement''s rule) or an Event''s Presence (private.can_manage_event''s rule: the Event read, then its creator or level >= 6 on the Organization Group, else can_manage_group_work) -- each decided once per Group (R54). Empty for a caller without organization claims or an activ Profile. A closed instance, a single one and another Group''s are never in it. BC and the Moderator read every instance through their level, not through this set. Read by the policies through (select ...) as one InitPlan, and by the read bodies.';
+  'R67 decisions 4 and 6 (#1233, #1237, #1239): the open separate Form Instances whose item the caller manages -- an Announcement (private.can_manage_announcement''s rule), a Resource (private.can_manage_resource''s) or an Event''s Presence (private.can_manage_event''s rule: the Event read, then its creator or level >= 6 on the Organization Group, else can_manage_group_work) --, each decided once per Group (R54), whatever the Form''s Minimum Level. Empty for a caller without organization claims or an activ Profile. A closed instance, a single one and another Group''s are never in it. BC and the Moderator read every instance through their level, not through this set. Read by the policies through (select ...) as one InitPlan, and by the read bodies.';
 
 -- 7c. The instances list names the Event as its item.
 CREATE OR REPLACE FUNCTION private.form_instance_list_impl(p_group_id bigint, p_form_id bigint)
@@ -2000,40 +2056,47 @@ as $$
          instance.created_at,
          (select count(*)::integer from public.form_responses as response
            where response.instance_id = instance.id),
-         -- #1239: the item is an Announcement or an Event.
          item.kind,
          item.id
     from public.form_instances as instance
     join public.forms as form on form.id = instance.form_id
     left join lateral (
-      select 'announcement' as kind, announcement.id
-        from public.announcements as announcement
-       where announcement.form_instance_id = instance.id
-         and instance.group_id is not null
-      -- #1239
-      union all
-      select 'event', presence.event_id
-        from public.event_presence as presence
-       where presence.form_instance_id = instance.id
-      limit 1
+      select carrier.kind, carrier.id
+        from (select 'announcement'::text as kind, announcement.id
+                from public.announcements as announcement
+               where announcement.form_instance_id = instance.id
+              union all
+              select 'resource'::text, resource.id
+                from public.resources as resource
+               where resource.form_instance_id = instance.id
+              -- #1239
+              union all
+              select 'event'::text, presence.event_id
+                from public.event_presence as presence
+               where presence.form_instance_id = instance.id) as carrier
+       where instance.group_id is not null
+       limit 1
     ) as item on true
    where (select coalesce(public.auth_is_member(), false))
      and ((select private.caller_level()) >= 6
           or instance.id = any ((select private.form_instance_reader_ids())::bigint[]))
      and (p_form_id is null or instance.form_id = p_form_id)
      -- The Group filter: a separate instance by its own Group; a single one
-     -- under each Group whose Announcement carries it now.
+     -- under each Group whose Announcement or Resource carries it now.
      and (p_group_id is null
           or instance.group_id = p_group_id
           or (instance.group_id is null
-              and exists (select 1 from public.announcements as carrier
-                           where carrier.form_instance_id = instance.id
-                             and carrier.group_id = p_group_id)))
+              and (exists (select 1 from public.announcements as carrier
+                            where carrier.form_instance_id = instance.id
+                              and carrier.group_id = p_group_id)
+                   or exists (select 1 from public.resources as carrier
+                               where carrier.form_instance_id = instance.id
+                                 and carrier.group_id = p_group_id))))
    order by instance.created_at desc, instance.id desc;
 $$;
 
 comment on function private.form_instance_list_impl(bigint, bigint) is
-  'R67 (#1233, #1239): body of public.form_instance_list. Authority once per statement: live level >= 6 reads every instance, anyone else the managers'' set (private.form_instance_reader_ids). No row without organization claims and an activ Profile. item_kind is announcement or event (#1239).';
+  'R67 (#1233, #1237, #1239): body of public.form_instance_list. Authority once per statement: live level >= 6 reads every instance, anyone else the managers'' set (private.form_instance_reader_ids). No row without organization claims and an activ Profile. item_kind is announcement, resource or event (#1239).';
 
 do $$
 begin
@@ -2053,15 +2116,19 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_actor    uuid := (select auth.uid());
-  v_live     boolean;
-  v_instance public.form_instances%rowtype;
-  v_form     public.forms%rowtype;
-  v_reads    boolean;
-  v_items    jsonb;
-  v_open     boolean;
-  v_own      jsonb;
-  v_can      boolean;
+  v_actor      uuid := (select auth.uid());
+  v_live       boolean;
+  v_instance   public.form_instances%rowtype;
+  v_form       public.forms%rowtype;
+  v_reads      boolean;
+  v_items      jsonb;
+  v_open       boolean;
+  v_resources  jsonb;
+  -- #1239
+  v_events     jsonb;
+  v_event_open boolean;
+  v_own        jsonb;
+  v_can        boolean;
 begin
   v_live := v_actor is not null
             and coalesce(public.auth_is_member(), false)
@@ -2076,54 +2143,66 @@ begin
 
   -- The items carrying it now that the caller reads (announcements_read's
   -- rule), and whether one of them takes answers: approved.
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'kind',            'announcement',
+           'id',              announcement.id,
+           'title',           announcement.title,
+           'group_id',        announcement.group_id,
+           'approval_status', announcement.approval_status)
+         order by announcement.id), '[]'::jsonb),
+         coalesce(bool_or(announcement.approval_status = 'approved'), false)
+    into v_items, v_open
+    from public.announcements as announcement
+   where announcement.form_instance_id = v_instance.id
+     and private.can_read_announcement(announcement.group_id, announcement.audience, announcement.min_level,
+                                       announcement.created_by, announcement.kind, announcement.deadline)
+     and (announcement.approval_status = 'approved'
+          or announcement.created_by = v_actor
+          or private.caller_level() >= 6);
+
+  -- #1237: the Resources carrying it that the caller reads; a Resource has
+  -- no approval state (approval_status null) and takes answers while read.
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'kind',            'resource',
+           'id',              resource.id,
+           'title',           resource.title,
+           'group_id',        resource.group_id,
+           'approval_status', null)
+         order by resource.id), '[]'::jsonb)
+    into v_resources
+    from public.resources as resource
+   where resource.form_instance_id = v_instance.id
+     and private.can_read_resource(resource.group_id, resource.min_level, v_actor);
+  v_open := v_open or v_resources <> '[]'::jsonb;
+  v_items := v_items || v_resources;
+
   -- #1239: an Event carrying it through Presence is an item too (events_read's
   -- rule); it takes the caller's answers once they are present, while the
   -- Form's window lasts.
-  select coalesce(jsonb_agg(carrier.item order by carrier.kind, carrier.id), '[]'::jsonb),
-         coalesce(bool_or(carrier.open), false)
-    into v_items, v_open
-    from (
-      select 'announcement' as kind,
-             announcement.id,
-             jsonb_build_object(
-               'kind',            'announcement',
-               'id',              announcement.id,
-               'title',           announcement.title,
-               'group_id',        announcement.group_id,
-               'approval_status', announcement.approval_status) as item,
-             announcement.approval_status = 'approved' as open
-        from public.announcements as announcement
-       where announcement.form_instance_id = v_instance.id
-         and private.can_read_announcement(announcement.group_id, announcement.audience, announcement.min_level,
-                                           announcement.created_by, announcement.kind, announcement.deadline)
-         and (announcement.approval_status = 'approved'
-              or announcement.created_by = v_actor
-              or private.caller_level() >= 6)
-      -- #1239
-      union all
-      select 'event',
-             event.id,
-             jsonb_build_object(
-               'kind',            'event',
-               'id',              event.id,
-               'title',           event.title,
-               'group_id',        event.group_id,
-               'approval_status', event.approval_status,
-               'form_open_until', presence.form_open_until,
-               'present',         entry.member_id is not null),
-             event.approval_status = 'approved'
-               and entry.member_id is not null
-               and now() <= presence.form_open_until
-        from public.event_presence as presence
-        join public.events as event on event.id = presence.event_id
-        left join public.event_presence_entries as entry
-          on entry.event_id = presence.event_id and entry.member_id = v_actor
-       where presence.form_instance_id = v_instance.id
-         and private.can_read_event(event.group_id, event.min_level, v_actor)
-         and (event.approval_status = 'approved'
-              or event.created_by = v_actor
-              or private.caller_level() >= 6)
-    ) as carrier;
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'kind',            'event',
+           'id',              event.id,
+           'title',           event.title,
+           'group_id',        event.group_id,
+           'approval_status', event.approval_status,
+           'form_open_until', presence.form_open_until,
+           'present',         entry.member_id is not null)
+         order by event.id), '[]'::jsonb),
+         coalesce(bool_or(event.approval_status = 'approved'
+                          and entry.member_id is not null
+                          and now() <= presence.form_open_until), false)
+    into v_events, v_event_open
+    from public.event_presence as presence
+    join public.events as event on event.id = presence.event_id
+    left join public.event_presence_entries as entry
+      on entry.event_id = presence.event_id and entry.member_id = v_actor
+   where presence.form_instance_id = v_instance.id
+     and private.can_read_event(event.group_id, event.min_level, v_actor)
+     and (event.approval_status = 'approved'
+          or event.created_by = v_actor
+          or private.caller_level() >= 6);
+  v_open := v_open or v_event_open;
+  v_items := v_items || v_events;
 
   select jsonb_build_object(
            'id',      response.id,
@@ -2218,14 +2297,14 @@ end;
 $$;
 
 comment on function private.form_instance_view_impl(bigint) is
-  'R67 (#1233, #1239): body of public.form_instance_view. PT404 form_instance_not_found unless the caller is a live Member who reads its Responses (private.can_read_form_responses), sent one of them, or reads an Announcement or an Event carrying it. #1239: an Event item (kind event) carries form_open_until and present (whether the caller gave its code), and takes the caller''s answers only once present, while the Form''s window lasts and the Event stands approved.';
+  'R67 (#1233, #1237, #1239): body of public.form_instance_view. PT404 form_instance_not_found unless the caller is a live Member who reads its Responses (private.can_read_form_responses), sent one of them, or reads an Announcement, a Resource or an Event carrying it. #1239: an Event item (kind event) carries form_open_until and present (whether the caller gave its code), and takes the caller''s answers only once present, while the Form''s window lasts and the Event stands approved.';
 
 do $$
 begin
   execute format('comment on function %s is %L',
     'public.form_instance_view(bigint)',
     obj_description('public.form_instance_view(bigint)'::regprocedure, 'pg_proc')
-      || ' #1239: an Event carrying the instance through Presence is an item of kind event, with form_open_until and present (whether the caller gave its code); can_answer then needs that Presence and the Form''s window.');
+      || ' #1239: after them, an Event carrying the instance through Presence is an item of kind event, with form_open_until and present (whether the caller gave its code); can_answer then needs that Presence and the Form''s window.');
 end;
 $$;
 

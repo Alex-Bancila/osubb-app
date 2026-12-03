@@ -276,6 +276,11 @@ insert into event_presence_entries (event_id, member_id)
          (values ('ffffffff-0000-0000-0000-000000000006'::uuid),
                  ('eeeeeeee-0000-0000-0000-000000000156'::uuid)) as member (id)
    where event.title = 'rls-event';
+-- R67 (#1237): a Resource of an ordinary Group, at Minimum Level 0, the
+-- widest one a policy could hand out.
+insert into resources (group_id, title, url, created_by)
+  values (pg_temp.dept_group('edu'), 'rls-resource', 'https://example.org/rls',
+          'ffffffff-0000-0000-0000-000000000006');
 
 -- ==================== The claimless sweep (AC) ====================
 -- `set role authenticated` with no JWT has no caller identity at all:
