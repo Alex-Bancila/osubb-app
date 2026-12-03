@@ -1,5 +1,5 @@
 import { Toast } from '../../components/ui/toast';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Info, Plus } from 'lucide-react';
 import { FabAction } from '../../components/layout';
 import { Button } from '../../components/ui/button';
@@ -83,17 +83,35 @@ export default function AnnouncementComposeSheet({
       ? forms.data?.find((each) => each.id === preset)?.title
       : undefined;
   const managesAnyGroup = capabilities.data?.managesAnyGroup;
+  const placeable = forms.data;
+  // The preset already acted on: a later read of the Forms must not reset
+  // what the Member has written since.
+  const usedPreset = useRef<number | null>(null);
   useEffect(() => {
-    if (presetFormId === null || managesAnyGroup === undefined) return;
+    if (presetFormId === null) {
+      usedPreset.current = null;
+      return;
+    }
+    if (
+      usedPreset.current === presetFormId ||
+      managesAnyGroup === undefined ||
+      placeable === undefined
+    )
+      return;
+    usedPreset.current = presetFormId;
     onPresetUsed?.();
     if (!managesAnyGroup) return;
+    // An old link to a Form archived since, or one this Member may not
+    // place: the picker would not show it, so nothing is chosen for them.
+    if (!placeable.some((each) => each.id === presetFormId && !each.archivedAt))
+      return;
     setDraft({ ...EMPTY_ANNOUNCEMENT_DRAFT, formId: presetFormId });
     setPreset(presetFormId);
     setPublished(null);
     setOpen(true);
     // Once per preset: the page drops the parameter as soon as it is used.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetFormId, managesAnyGroup]);
+  }, [presetFormId, managesAnyGroup, placeable]);
   // Ruling R8: the same limits `announcements_guard_text` enforces, checked
   // on blur and on publish; the guard's 23514 reason lands under its field.
   const form = useFormValidation(

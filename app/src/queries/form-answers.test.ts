@@ -19,6 +19,7 @@ import {
   FormAnswerError,
   groupAnswers,
   likePattern,
+  nextOpenAnswersPage,
   readFormInstanceResults,
   readFormInstanceView,
   SEND_FAILED,
@@ -343,7 +344,7 @@ describe('Responses and open answers', () => {
         instanceId: 41,
         questionId: 4,
         search: ' pauze ',
-        offset: 20,
+        before: 57,
       }),
     ).resolves.toEqual({
       texts: [
@@ -358,22 +359,37 @@ describe('Responses and open answers', () => {
         { method: 'eq', args: ['question_id', 4] },
         { method: 'eq', args: ['form_responses.instance_id', 41] },
         { method: 'ilike', args: ['text', '%pauze%'] },
+        // Below the last answer shown, not at an offset: an answer sent
+        // meanwhile cannot push one already shown into this page.
+        { method: 'lt', args: ['id', 57] },
         { method: 'order', args: ['id', { ascending: false }] },
-        { method: 'range', args: [20, 39] },
+        { method: 'limit', args: [20] },
       ]),
     );
+    expect(calls.some((call) => call.method === 'range')).toBe(false);
   });
 
-  it('reads without a filter when nothing is searched', async () => {
+  it('reads the first page from the newest, without a filter when nothing is searched', async () => {
     const { chain, calls } = recording({ data: [], error: null, count: 0 });
     supabaseMock.from.mockReturnValue(chain);
     await fetchOpenAnswers({
       instanceId: 41,
       questionId: 4,
       search: '  ',
-      offset: 0,
+      before: null,
     });
     expect(calls.some((call) => call.method === 'ilike')).toBe(false);
+    expect(calls.some((call) => call.method === 'lt')).toBe(false);
+  });
+
+  it('starts the next page below the last answer shown, while any remain', () => {
+    const page = (ids: number[], total: number) => ({
+      texts: ids.map((id) => ({ id, text: `r${id}` })),
+      total,
+    });
+    expect(nextOpenAnswersPage(page([90, 84, 71], 45))).toBe(71);
+    expect(nextOpenAnswersPage(page([12, 4], 2))).toBeUndefined();
+    expect(nextOpenAnswersPage(page([], 0))).toBeUndefined();
   });
 });
 

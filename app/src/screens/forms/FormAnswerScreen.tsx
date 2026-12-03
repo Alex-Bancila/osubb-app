@@ -280,10 +280,20 @@ function closedText(view: FormInstanceView): { title: string; text: string } {
       title: 'Răspunsurile sunt oprite deocamdată',
       text: 'Cine gestionează locul le poate relua. Ce ai completat rămâne pe acest dispozitiv până atunci.',
     };
-  if (view.items.length > 0)
+  // Waiting for BC only while no item carrying it is approved yet: on an
+  // approved one, `canAnswer` false means this Member does not answer here.
+  if (
+    view.items.length > 0 &&
+    view.items.every((item) => item.approvalStatus !== 'approved')
+  )
     return {
       title: 'Formularul se completează după aprobare',
       text: 'Anunțul așteaptă aprobarea BC. Ce ai completat rămâne pe acest dispozitiv.',
+    };
+  if (view.items.length > 0)
+    return {
+      title: 'Nu răspunzi la acest formular',
+      text: 'Îl completează cei cărora le e adresat anunțul pe care e pus.',
     };
   return {
     title: 'Formularul nu se poate completa de aici',

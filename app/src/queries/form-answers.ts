@@ -606,7 +606,10 @@ export const OPEN_ANSWERS_PAGE = 20;
 
 export type OpenAnswersPage = {
   texts: { id: number; text: string }[];
-  /** How many match the search in all. */
+  /**
+   * How many match the search from this page on: on the first page, all of
+   * them; on a later one, those older than the page before.
+   */
   total: number;
 };
 
@@ -618,18 +621,20 @@ export function likePattern(search: string): string {
 /**
  * One page of a question's open answers on one loc, newest first, with the
  * search applied by the server: no name beside them (who wrote what is read
- * by person).
+ * by person). A later page starts below the last answer already shown
+ * (`before`), so an answer sent meanwhile never pushes one into it twice.
  */
 export async function fetchOpenAnswers({
   instanceId,
   questionId,
   search,
-  offset,
+  before,
 }: {
   instanceId: number;
   questionId: number;
   search: string;
-  offset: number;
+  /** The id of the last answer shown; `null` for the first page. */
+  before: number | null;
 }): Promise<OpenAnswersPage> {
   let read = supabase
     .from('form_answers')
@@ -639,14 +644,21 @@ export async function fetchOpenAnswers({
     .not('text', 'is', null);
   const words = search.trim();
   if (words) read = read.ilike('text', likePattern(words));
+  if (before !== null) read = read.lt('id', before);
   const { data, error, count } = await read
     .order('id', { ascending: false })
-    .range(offset, offset + OPEN_ANSWERS_PAGE - 1);
+    .limit(OPEN_ANSWERS_PAGE);
   if (error) throw error;
   return {
     texts: (data ?? []).map((row) => ({ id: row.id, text: row.text ?? '' })),
     total: count ?? 0,
   };
+}
+
+/** Where the next page starts: below this page's last answer, if any remain. */
+export function nextOpenAnswersPage(last: OpenAnswersPage): number | undefined {
+  const oldest = last.texts.at(-1);
+  return oldest && last.texts.length < last.total ? oldest.id : undefined;
 }
 
 /** A question's open answers, 20 a page, searched on the server. */
@@ -668,13 +680,10 @@ export function useOpenAnswers(
         instanceId,
         questionId,
         search,
-        offset: pageParam,
+        before: pageParam,
       }),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) => {
-      const read = pages.reduce((sum, page) => sum + page.texts.length, 0);
-      return last.texts.length > 0 && read < last.total ? read : undefined;
-    },
+    initialPageParam: null as number | null,
+    getNextPageParam: nextOpenAnswersPage,
     enabled: Boolean(viewerId),
   });
 }

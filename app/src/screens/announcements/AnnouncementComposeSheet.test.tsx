@@ -763,6 +763,15 @@ describe('Announcement composer and its Form (R67, #1235)', () => {
     );
   });
 
+  it('chooses nothing from a link to a Form no longer on offer', () => {
+    const used = vi.fn();
+    render(<AnnouncementComposeSheet presetFormId={99} onPresetUsed={used} />);
+    expect(used).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('dialog', { name: 'Anunț nou' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('drops the preset quietly for someone who may not publish', () => {
     mock.capabilities.mockReturnValue({
       data: { managesAnyGroup: false, createTopLevelGroups: false },

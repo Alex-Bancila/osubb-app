@@ -448,6 +448,28 @@ describe('Answering a Form (R67 §D page 4, #1235)', () => {
     ).toHaveTextContent('Răspunsurile sunt oprite deocamdată');
   });
 
+  it('waits for BC only while no item carrying it is approved', () => {
+    state.view = view({
+      canAnswer: false,
+      items: view().items.map((item) => ({
+        ...item,
+        approvalStatus: 'pending',
+      })),
+    });
+    const pending = show();
+    expect(
+      document.querySelector('[data-slot="form-closed"]'),
+    ).toHaveTextContent('Anunțul așteaptă aprobarea BC.');
+    pending.unmount();
+
+    // Approved, but this Member does not answer it (not in its Audience).
+    state.view = view({ canAnswer: false });
+    show();
+    const why = document.querySelector('[data-slot="form-closed"]');
+    expect(why).toHaveTextContent('Nu răspunzi la acest formular');
+    expect(why).not.toHaveTextContent('aprobare');
+  });
+
   it('says so when the loc is gone or out of reach', () => {
     state.view = null;
     show();
