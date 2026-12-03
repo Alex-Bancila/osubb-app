@@ -9,9 +9,9 @@
 -- record private.presence_code_misses, 20261203011827_event_presence.sql, with
 -- the points of 20261203031559_event_presence_points.sql); section 4, Cine
 -- vede datele tale, says who reads them; section 6, Cât păstrăm datele, says
--- what happens to the answers once a Form is no longer in use. The version moves by migration, in
--- the change that ships the text: the server must never ask for a version the
--- app cannot display.
+-- what happens to the answers once a Form is no longer in use. The version
+-- moves by migration, in the change that ships the text: the server must never
+-- ask for a version the app cannot display.
 --
 -- Production asks for 1.5 (Released 2026-11-13). This migration must reach
 -- production in the same Release as the Forms and Presence migrations above,

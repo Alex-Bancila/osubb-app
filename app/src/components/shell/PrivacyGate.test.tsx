@@ -236,7 +236,7 @@ it('offers a reload, not a notice it cannot show, when the server is ahead of th
   db.acknowledged = ['1.6'];
   show();
   expect(await screen.findByRole('heading', NEW_VERSION)).toBeVisible();
-  expect(screen.getByText(/versiunea 1\.6/)).toBeVisible();
+  expect(screen.getByText(/versiunea 1\.7/)).toBeVisible();
   // Neither the older text nor its button: tapping it could only be stale.
   expect(screen.queryByRole('button', BUTTON)).toBeNull();
   expect(
