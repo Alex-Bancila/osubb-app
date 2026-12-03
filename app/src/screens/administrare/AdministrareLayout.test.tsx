@@ -26,6 +26,7 @@ vi.mock('./applications-tab', async (original) => ({
   usePendingApplicationCount: api.pending,
 }));
 import AdministrareLayout from './AdministrareLayout';
+import { administrareTab, tabAllowed } from './administrare-tabs';
 
 const NONE: Capabilities = {
   managesAnyGroup: false,
@@ -85,6 +86,7 @@ function show(path: string, capabilities: Capabilities | undefined) {
             'grupuri',
             'roluri',
             'cereri',
+            'formulare',
             'portofoliu-interne',
             'confidentialitate',
             'setari',
@@ -115,13 +117,14 @@ beforeEach(() => {
   api.pending.mockReturnValue(0);
 });
 
-it('shows BC the seven tabs in the order Alex listed, then OSUBB Deals (R44)', async () => {
+it('shows BC the seven tabs in the order Alex listed, Formulare after the Group tabs (R67), then OSUBB Deals (R44)', async () => {
   const { container } = show('/administrare/grupuri', BC);
   expect(tabNames()).toEqual([
     'Membri',
     'Grupuri',
     'Roluri',
     'Cereri de aderare',
+    'Formulare',
     'Portofoliu Interne',
     'Confidențialitate',
     'Setări',
@@ -150,18 +153,38 @@ it('shows a Responsabil OSUBB Deals with nothing else that one page, no tab stri
   ).toBeNull();
 });
 
-it('shows a Group Manager or Responsible Grupuri and Cereri de aderare only', () => {
+it('shows a Group Manager or Responsible Grupuri, Cereri de aderare and Formulare only', () => {
   show('/administrare/grupuri', MANAGER);
-  expect(tabNames()).toEqual(['Grupuri', 'Cereri de aderare']);
+  expect(tabNames()).toEqual(['Grupuri', 'Cereri de aderare', 'Formulare']);
+});
+
+it('opens Formulare to a Group Role or BC, and to nobody else (R67, #1234)', async () => {
+  const formulare = administrareTab('/administrare/formulare');
+  // Either capability opens it: a Group Role anywhere, or BC and the
+  // Moderator (who write Forms).
+  expect(tabAllowed(formulare, MANAGER)).toBe(true);
+  expect(tabAllowed(formulare, { ...NONE, manageRoles: true })).toBe(true);
+  // A volunteer with no Group Role, and the OSUBB Deals team.
+  expect(tabAllowed(formulare, NONE)).toBe(false);
+  expect(tabAllowed(formulare, DEALS_RESPONSABIL)).toBe(false);
+  expect(tabAllowed(formulare, undefined)).toBe(false);
+
+  const user = userEvent.setup();
+  const view = show('/administrare/grupuri', MANAGER);
+  await user.click(within(tabBar()).getByRole('link', { name: 'Formulare' }));
+  expect(screen.getByTestId('where')).toHaveTextContent(
+    '/administrare/formulare',
+  );
+  view.unmount();
+
+  show('/administrare/deals', DEALS_RESPONSABIL);
+  expect(screen.queryByRole('link', { name: 'Formulare' })).toBeNull();
 });
 
 it('hides Cereri de aderare while none of the viewer’s Groups takes Applications or has one pending (B55)', () => {
   api.applications.mockReturnValue(false);
   const view = show('/administrare/grupuri', MANAGER);
-  // One section needs no tab strip (F-24): the title and the page carry it.
-  expect(
-    screen.queryByRole('navigation', { name: 'Secțiunile administrării' }),
-  ).toBeNull();
+  expect(tabNames()).toEqual(['Grupuri', 'Formulare']);
   expect(screen.getByTestId('where')).toHaveTextContent(
     '/administrare/grupuri',
   );
@@ -170,15 +193,13 @@ it('hides Cereri de aderare while none of the viewer’s Groups takes Applicatio
   // Not known yet: not shown, so it never appears and then vanishes.
   api.applications.mockReturnValue(undefined);
   const loading = show('/administrare/grupuri', MANAGER);
-  expect(
-    screen.queryByRole('navigation', { name: 'Secțiunile administrării' }),
-  ).toBeNull();
+  expect(tabNames()).toEqual(['Grupuri', 'Formulare']);
   loading.unmount();
 
   // Opened by a link, the page keeps its tab.
   api.applications.mockReturnValue(false);
   show('/administrare/cereri', MANAGER);
-  expect(tabNames()).toEqual(['Grupuri', 'Cereri de aderare']);
+  expect(tabNames()).toEqual(['Grupuri', 'Cereri de aderare', 'Formulare']);
   expect(
     within(tabBar()).getByRole('link', { name: 'Cereri de aderare' }),
   ).toHaveAttribute('aria-current', 'page');
@@ -272,6 +293,7 @@ describe('on a phone', () => {
       '/administrare/grupuri',
       '/administrare/roluri',
       '/administrare/cereri',
+      '/administrare/formulare',
       '/administrare/portofoliu-interne',
       '/administrare/confidentialitate',
       '/administrare/setari',
@@ -337,11 +359,13 @@ describe('on a phone', () => {
     waiting.unmount();
 
     api.applications.mockReturnValue(false);
-    const one = show('/administrare', MANAGER);
-    expect(screen.getByTestId('where')).toHaveTextContent(
-      '/administrare/grupuri',
-    );
-    one.unmount();
+    const two = show('/administrare', MANAGER);
+    expect(
+      within(tabBar())
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Grupuri', 'Formulare']);
+    two.unmount();
 
     api.applications.mockReturnValue(true);
     show('/administrare', MANAGER);
@@ -349,6 +373,6 @@ describe('on a phone', () => {
       within(tabBar())
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Grupuri', 'Cereri de aderare']);
+    ).toEqual(['Grupuri', 'Cereri de aderare', 'Formulare']);
   });
 });
