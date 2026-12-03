@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   skipToken,
   useMutation,
   useQuery,
@@ -110,6 +111,8 @@ export function useResources(preferred: boolean) {
   return useQuery({
     queryKey: keys.resources.list(viewerId, preferred),
     queryFn: viewerId ? () => fetchResources(preferred) : skipToken,
+    // The star switches the list in place, never back to its loading rows.
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -103,11 +103,13 @@ function ResourcesContent() {
     [managesAnyGroup.data, groupsById, myGroups.data, everywhere],
   );
   // Known once the capability, the Groups and the viewer's Roles answered.
+  // A read that failed counts as answered: the preset is then dropped.
   const writeGroupsKnown =
     managesAnyGroup.data === false ||
+    managesAnyGroup.isError ||
     (managesAnyGroup.data === true &&
-      groupsById !== undefined &&
-      myGroups.data !== undefined);
+      (groupsById !== undefined || groupsQuery.isError) &&
+      (myGroups.data !== undefined || myGroups.isError));
 
   function openSheet(resource: Resource | null, presetFormId: number | null) {
     setSheet((current) => ({

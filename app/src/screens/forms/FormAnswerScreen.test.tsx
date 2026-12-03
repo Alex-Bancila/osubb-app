@@ -578,6 +578,15 @@ describe('Answering a Form (R67 §D page 4, #1235)', () => {
       });
     });
 
+    it('goes back to the Resource it is answered through when the address names none', () => {
+      state.view = view({ items: [RESOURCE] });
+      show('/formular/31');
+      expect(screen.getByRole('link', { name: /Resurse/ })).toHaveAttribute(
+        'href',
+        '/resurse?resursa=9',
+      );
+    });
+
     it('says who answers it when this Member does not, never that it waits for BC', () => {
       state.view = view({ canAnswer: false, items: [RESOURCE] });
       show('/formular/31?resursa=9');

@@ -364,7 +364,10 @@ export default function FormAnswerScreen() {
   const memberId = useAuth().session?.user.id ?? null;
   const view = useFormInstanceView(instanceId);
   const data = view.data;
-  const back = <BackLink {...defaultBack(wanted)} />;
+  // Without an item in the address, back to the item it is answered through.
+  const back = (
+    <BackLink {...defaultBack(wanted ?? (data ? pickVia(data, null) : null))} />
+  );
 
   // Sent or closed: nothing more is written, so the device keeps nothing.
   const finished = Boolean(data?.ownResponse || data?.instance.closedAt);
