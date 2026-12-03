@@ -12,7 +12,8 @@
 --      instance untouched; the former manager reads nothing, BC still does;
 --   5. BC deleting a closed instance's Responses for good;
 --   6. the Minimum Level: a manager below it reads the Responses on their
---      own Announcement and cannot place the Form.
+--      own Announcement and cannot place the Form;
+--   7. closing never before the instance was made (#1255).
 --
 -- Fixture prefix 12331000-0000-0000-0000-0000000000NN.
 begin;
@@ -21,7 +22,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(64);
+select plan(69);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12331000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -369,6 +370,40 @@ select throws_ok(
      values ('Înalt al meu #1233i', 'Text', pg_temp.g('Grup A #1233i'), pg_temp.f('Înalt #1233i')) $$,
   'PT404', 'form_not_found', 'and placing that Form themselves is refused');
 reset role;
+
+-- ==================== 7. Closing never before the instance was made ====================
+-- now() is when the closing transaction began. An instance another
+-- transaction placed and committed after that has a later created_at, and a
+-- closed_at of now() would break form_instances_closed_at_ck (23514). Here
+-- created_at moves to the wall clock: later than this transaction's now(),
+-- never later than the closing update's updated_at (form_instances_updated_at_ck,
+-- stamped with clock_timestamp()), as in the race itself.
+
+select pg_temp.as_member(3);
+insert into public.announcements (title, body, group_id, form_id) values
+  ('Șters târziu #1233i', 'Text', pg_temp.g('Grup A #1233i'), pg_temp.f('Separat #1233i')),
+  ('Scos târziu #1233i',  'Text', pg_temp.g('Grup A #1233i'), pg_temp.f('Separat #1233i'));
+reset role;
+select pg_temp.keep('Șters târziu', pg_temp.i('Șters târziu #1233i'));
+select pg_temp.keep('Scos târziu', pg_temp.i('Scos târziu #1233i'));
+update public.form_instances set created_at = clock_timestamp()
+ where id in (pg_temp.k('Șters târziu'), pg_temp.k('Scos târziu'));
+select ok((pg_temp.instance(pg_temp.k('Șters târziu'))).created_at > now()
+          and (pg_temp.instance(pg_temp.k('Scos târziu'))).created_at > now(),
+  'two separate instances made after this transaction began');
+
+select pg_temp.as_member(3);
+select lives_ok($$ delete from public.announcements where title = 'Șters târziu #1233i' $$,
+  'deleting an Announcement closes an instance made after the deleting transaction began');
+select lives_ok($$ update public.announcements set form_id = null where title = 'Scos târziu #1233i' $$,
+  'so does taking the Form off an Announcement');
+reset role;
+select is((pg_temp.instance(pg_temp.k('Șters târziu'))).closed_at,
+          (pg_temp.instance(pg_temp.k('Șters târziu'))).created_at,
+  'the deleted Announcement''s instance is closed when it was made, never before');
+select is((pg_temp.instance(pg_temp.k('Scos târziu'))).closed_at,
+          (pg_temp.instance(pg_temp.k('Scos târziu'))).created_at,
+  'and so is the one taken off');
 
 select * from finish();
 rollback;
