@@ -28,6 +28,9 @@ import { unfinishedTasksPath } from './group-tree';
 
 const FAILED = 'Nu am putut șterge grupul. Încearcă din nou.';
 const ARCHIVE_FAILED = 'Nu am putut arhiva grupul. Reîncearcă.';
+/** #1149: what archiving costs, said wherever it is offered instead. */
+const ARCHIVE_COST =
+  ' Arhivarea păstrează istoricul, dar anulează evenimentele viitoare ale grupului și respinge cererile de înscriere în așteptare; dezarhivarea nu le readuce.';
 
 /**
  * **Șterge definitiv** on a Group's page (#1017, ruling R38), for whoever may
@@ -216,7 +219,7 @@ function GroupDeleteBody({
       <>
         <DialogDescription>
           {`${group.name} nu poate fi șters definitiv: pe anunțurile, evenimentele sau resursele lui a fost pus un formular în ${countLabel(preview.data.formInstances, 'loc', 'locuri')}, iar răspunsurile rămân.`}
-          {onArchive ? ' Îl poți arhiva.' : ''}
+          {onArchive ? ' Îl poți arhiva.' + ARCHIVE_COST : ''}
         </DialogDescription>
         {errorLine}
         <DialogFooter>
@@ -242,9 +245,7 @@ function GroupDeleteBody({
           <p className="m-0 text-sm text-muted-foreground">
             {NO_UNDO}
             {/* #1149: the alternative is never understated. */}
-            {onArchive
-              ? ' Arhivarea păstrează istoricul, dar anulează evenimentele viitoare ale grupului și respinge cererile de înscriere în așteptare; dezarhivarea nu le readuce.'
-              : ''}
+            {onArchive ? ARCHIVE_COST : ''}
           </p>
         </>
       )}

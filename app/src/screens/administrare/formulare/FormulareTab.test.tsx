@@ -85,10 +85,12 @@ function show({
   canWrite,
   forms = [FEEDBACK, INSCRIERE, VECHI],
   states = new Map<number, FormState>(),
+  statesPending = false,
 }: {
   canWrite: boolean;
   forms?: FormSummary[];
   states?: Map<number, FormState>;
+  statesPending?: boolean;
 }) {
   api.canWrite = canWrite;
   api.forms.mockReturnValue({
@@ -96,7 +98,11 @@ function show({
     isPending: false,
     isError: false,
   });
-  api.states.mockReturnValue({ data: canWrite ? states : undefined });
+  api.states.mockReturnValue(
+    statesPending
+      ? { data: undefined, isPending: true }
+      : { data: canWrite ? states : undefined, isPending: false },
+  );
   return render(
     <MemoryRouter initialEntries={['/administrare/formulare']}>
       <Routes>
@@ -376,11 +382,27 @@ describe('Administrare › Formulare (R67, #1234)', () => {
       ),
     );
     const dialog = await screen.findByRole('dialog');
+    // Its state is not known: the dialog does not say nothing holds it.
+    expect(dialog).toHaveTextContent(
+      'Se șterg formularul și întrebările lui, dacă nimeni nu i-a răspuns și nu este pus nicăieri.',
+    );
     await user.click(
       within(dialog).getByRole('button', { name: 'Șterge definitiv' }),
     );
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Formularul are răspunsuri și nu poate fi șters definitiv.',
     );
+  });
+
+  it('waits for the Forms’ states before offering Șterge', async () => {
+    const user = userEvent.setup();
+    show({ canWrite: true, statesPending: true });
+    const menu = await openMenu(user, 'Feedback după eveniment');
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Șterge' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Duplică' }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
   });
 });

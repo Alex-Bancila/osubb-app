@@ -134,8 +134,12 @@ function FormDeleteBody({
   return (
     <>
       <DialogDescription>
-        Se șterg formularul și întrebările lui. Nimeni nu i-a răspuns și nu este
-        pus nicăieri. {NO_UNDO}
+        {state
+          ? 'Se șterg formularul și întrebările lui. Nimeni nu i-a răspuns și nu este pus nicăieri.'
+          : // Its state could not be read (or it is newer than the read): the
+            // server decides, and says so if the Form is held.
+            'Se șterg formularul și întrebările lui, dacă nimeni nu i-a răspuns și nu este pus nicăieri.'}{' '}
+        {NO_UNDO}
       </DialogDescription>
       {error && (
         <p role="alert" className="m-0 text-sm text-destructive">

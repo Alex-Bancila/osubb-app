@@ -249,7 +249,7 @@ it('keeps a Group holding a Form Instance: no delete in either mode, archiving o
   show();
   const dialog = await open(user);
   expect(dialog).toHaveAccessibleDescription(
-    'Logistică nu poate fi șters definitiv: pe anunțurile, evenimentele sau resursele lui a fost pus un formular în 3 locuri, iar răspunsurile rămân. Îl poți arhiva.',
+    'Logistică nu poate fi șters definitiv: pe anunțurile, evenimentele sau resursele lui a fost pus un formular în 3 locuri, iar răspunsurile rămân. Îl poți arhiva. Arhivarea păstrează istoricul, dar anulează evenimentele viitoare ale grupului și respinge cererile de înscriere în așteptare; dezarhivarea nu le readuce.',
   );
   expect(within(dialog).queryByRole('textbox')).toBeNull();
   expect(

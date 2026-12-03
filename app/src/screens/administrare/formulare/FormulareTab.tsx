@@ -63,6 +63,7 @@ function FormCard({
   state,
   canWrite,
   busy,
+  statesPending,
   onAction,
   onDelete,
 }: {
@@ -70,6 +71,8 @@ function FormCard({
   state: FormState | undefined;
   canWrite: boolean;
   busy: boolean;
+  /** Whether the Forms' states are still being read: Șterge waits for them. */
+  statesPending: boolean;
   onAction: (action: Exclude<FormAction, 'delete'>, form: FormSummary) => void;
   onDelete: (form: FormSummary, trigger: HTMLElement | null) => void;
 }) {
@@ -176,7 +179,7 @@ function FormCard({
                 label: 'Șterge',
                 icon: Trash2,
                 destructive: true,
-                disabled: busy,
+                disabled: busy || statesPending,
                 onSelect: () =>
                   onDelete(
                     form,
@@ -275,6 +278,7 @@ export default function FormulareTab() {
     states: states.data,
     canWrite,
     busy: act.isPending,
+    statesPending: canWrite && states.isPending === true,
     onAction: run,
     onDelete: (form: FormSummary, trigger: HTMLElement | null) => {
       setNotice(null);

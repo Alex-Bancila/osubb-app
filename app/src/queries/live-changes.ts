@@ -82,6 +82,8 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
       keys.requests.all,
       keys.points.all,
       keys.announcements.all,
+      // R67: a Group Role decides who reads Formulare (forms_read).
+      keys.forms.all,
       CAPABILITIES,
       MEMBER_ROLE_GROUPS,
     ],
@@ -97,6 +99,8 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
       keys.points.all,
       // R66: a Role or a Universitate decides who receives the message.
       keys.adherence.all,
+      // R67: the Role's level decides which Forms a Member reads.
+      keys.forms.all,
       CAPABILITIES,
     ],
   ],

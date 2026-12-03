@@ -1,6 +1,7 @@
 import {
   useId,
   useMemo,
+  useRef,
   useState,
   type DragEvent,
   type FormEvent,
@@ -161,7 +162,12 @@ export default function FormEditorScreen() {
       key={formId}
       form={form.data}
       locked={states.data?.get(formId)?.locked === true}
-      reload={async () => (await form.refetch()).data ?? null}
+      reload={async () => {
+        // A failed read keeps the last data it had: that is not what was
+        // stored, so it does not count as reading the save back.
+        const read = await form.refetch();
+        return read.isError ? null : (read.data ?? null);
+      }}
     />
   );
 }
@@ -200,13 +206,19 @@ function FormEditor({
   const validation = useFormValidation(formSchema, input, fieldForReason);
   const busy = save.isPending || action.isPending;
   const isNew = form === null;
+  // While a save runs the draft holds still: what is read back (or the page
+  // a new Form opens on) replaces it, and a change made meanwhile would be
+  // lost without the page asking.
+  const saving = useRef(false);
 
   function update(change: Partial<FormDraft>) {
+    if (saving.current) return;
     setReceipt(null);
     setDraft((current) => ({ ...current, ...change }));
   }
 
   function setQuestions(next: (questions: QuestionDraft[]) => QuestionDraft[]) {
+    if (saving.current) return;
     setReceipt(null);
     setDraft((current) => ({ ...current, questions: next(current.questions) }));
   }
@@ -217,8 +229,10 @@ function FormEditor({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     setFailure(null);
     if (!validation.validate()) return;
+    saving.current = true;
     try {
       const id = await save.mutateAsync(
         form
@@ -243,6 +257,8 @@ function FormEditor({
       // Under its field when the reason names one; over the save otherwise
       // (form_locked, a Form deleted meanwhile).
       validation.fail(error, isNew ? CREATE_FAILED : SAVE_FAILED);
+    } finally {
+      saving.current = false;
     }
   }
 

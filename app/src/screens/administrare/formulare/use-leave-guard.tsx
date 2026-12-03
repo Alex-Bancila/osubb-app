@@ -209,9 +209,10 @@ export function useLeaveGuard(
       return;
     }
     // The page opened first in its tab (a link from elsewhere): there is no
-    // entry before it to go back to, so back leads to the page's home.
+    // entry before it to go back to, so back leads to the page's home, in
+    // the page's place: the page left behind is not one back away.
     if (historyIndex() === 0) {
-      leave(home);
+      leave(home, { replace: true });
       return;
     }
     // Back, past the guard just put back and the page's own entry.

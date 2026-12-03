@@ -123,15 +123,19 @@ function Where() {
   const location = useLocation();
   return (
     <p data-testid="where" data-state={JSON.stringify(location.state)}>
-      {location.pathname}
+      {location.pathname + location.search}
     </p>
   );
 }
 
-/** The app's own router, over the window's history: back is the browser's. */
-function open(path: string) {
-  window.history.pushState({}, '', '/administrare/formulare');
-  window.history.pushState({}, '', path);
+/**
+ * The app's own router, over the window's history: back is the browser's.
+ * The editor is reached from `from` as by a link, each entry carrying the
+ * router's own place in the tab (`idx`).
+ */
+function open(path: string, from = '/administrare/formulare') {
+  window.history.pushState({ usr: null, key: 'from', idx: 0 }, '', from);
+  window.history.pushState({ usr: null, key: 'editor', idx: 1 }, '', path);
   return render(
     <BrowserRouter>
       <Routes>
@@ -204,7 +208,15 @@ beforeEach(() => {
 describe('writing a Form (R67, #1234)', () => {
   it('writes a Form with one question of each type and creates it', async () => {
     const user = userEvent.setup();
-    api.save.mockResolvedValue(8);
+    // Created as 8: what the server stored is read on its own page.
+    api.save.mockImplementation(() => {
+      api.forms.set(8, {
+        ...ANSWERED,
+        id: 8,
+        title: 'Înscriere la training',
+      });
+      return Promise.resolve(8);
+    });
     const { container } = open('/administrare/formulare/nou');
 
     expect(
@@ -341,6 +353,15 @@ describe('writing a Form (R67, #1234)', () => {
     await waitFor(() =>
       expect(window.location.pathname).toBe('/administrare/formulare/8'),
     );
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Înscriere la training',
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Formularul a fost creat.',
+    );
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -454,7 +475,7 @@ describe('writing a Form (R67, #1234)', () => {
 
   it('asks before leaving with unsaved changes, by a link or by back', async () => {
     const user = userEvent.setup();
-    open('/administrare/formulare/5');
+    open('/administrare/formulare/5', '/administrare/formulare?from=back-test');
     const title = await screen.findByRole('textbox', {
       name: 'Titlul formularului',
     });
@@ -495,10 +516,11 @@ describe('writing a Form (R67, #1234)', () => {
     await user.click(
       within(dialog).getByRole('button', { name: 'Pleacă fără să salvezi' }),
     );
+    // Back lands where the Member came from, as it was.
     expect(await screen.findByTestId('where')).toHaveTextContent(
-      '/administrare/formulare',
+      '/administrare/formulare?from=back-test',
     );
-    expect(window.location.pathname).toBe('/administrare/formulare');
+    expect(window.location.search).toBe('?from=back-test');
   });
 
   it('leaves by back to Formulare when the editor opened first in its tab', async () => {
@@ -529,6 +551,46 @@ describe('writing a Form (R67, #1234)', () => {
       '/administrare/formulare',
     );
     expect(window.location.pathname).toBe('/administrare/formulare');
+    // In the editor's place: one more back does not return to it.
+    expect((window.history.state as { idx?: number }).idx).toBe(0);
+  });
+
+  it('holds the draft still while a save runs, and keeps it when the read back fails', async () => {
+    const user = userEvent.setup();
+    let finish: (id: number) => void = () => undefined;
+    api.save.mockImplementation(
+      () =>
+        new Promise<number>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    // The read after the save fails: what the query still holds is the Form
+    // from before it.
+    api.refetch.mockResolvedValue({ isError: true, data: ANSWERED });
+    open('/administrare/formulare/5');
+    const title = await screen.findByRole('textbox', {
+      name: 'Titlul formularului',
+    });
+    await user.type(title, ' 2026');
+    await user.click(headerButton('Salvează'));
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+
+    // Typed while saving: not taken, so nothing is lost without asking.
+    await user.type(title, '!');
+    expect(title).toHaveValue('Feedback după eveniment 2026');
+
+    await act(async () => {
+      finish(5);
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Modificările au fost salvate.',
+    );
+    // What was saved stays, not the Form from before the save.
+    expect(title).toHaveValue('Feedback după eveniment 2026');
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
   });
 
   it('leaves by a link without asking once the changes are saved', async () => {
