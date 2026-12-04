@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Search } from 'lucide-react';
 import { countLabel } from '../../components/delete-for-good/delete-text';
 import { MemberName } from '../../components/member/MemberName';
@@ -16,8 +16,6 @@ import { SheetCard } from '../administrare/formulare/QuestionCard';
 import { QUESTION_TYPE_LABEL } from '../administrare/formulare/form-text';
 import { WordingHistory } from '../administrare/formulare/WordingHistory';
 import { answersLabel, percent } from './forms-text';
-import { PickedBy } from './PickedBy';
-import { useQuestionPickers, type QuestionPickers } from './question-pickers';
 
 const averageFormat = new Intl.NumberFormat('ro-RO', {
   minimumFractionDigits: 2,
@@ -30,14 +28,11 @@ function OptionBar({
   count,
   answered,
   reworded,
-  pickedBy,
 }: {
   label: string;
   count: number;
   answered: number;
   reworded: InstanceQuestion['options'][number]['reworded'];
-  /** Who picked it: the by-question view only, never Rezumat. */
-  pickedBy?: ReactNode;
 }) {
   const share = percent(count, answered);
   return (
@@ -57,7 +52,6 @@ function OptionBar({
           style={{ width: `${share}%` }}
         />
       </div>
-      {pickedBy}
       <WordingHistory
         changes={reworded}
         summary="Variantă reformulată"
@@ -72,13 +66,10 @@ function ScaleResult({
   question,
   counts,
   average,
-  pickers,
 }: {
   question: InstanceQuestion;
   counts: number[];
   average: number | null;
-  /** Who picked each number: the by-question view only. */
-  pickers?: QuestionPickers;
 }) {
   const highest = Math.max(1, ...counts);
   return (
@@ -126,27 +117,6 @@ function ScaleResult({
           ))}
         </ul>
       </div>
-      {pickers && (
-        <ul
-          aria-label="Cine a ales fiecare număr"
-          className="m-0 grid list-none gap-2 p-0"
-        >
-          {[1, 2, 3, 4, 5].map((step) => {
-            const ids = pickers.byScale.get(step) ?? [];
-            if (ids.length === 0) return null;
-            return (
-              <li key={step} className="grid gap-1">
-                <span className="text-sm font-semibold">{step}</span>
-                <PickedBy
-                  memberIds={ids}
-                  names={pickers.names}
-                  label={`Au ales ${step}`}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
       {(question.scaleMinLabel || question.scaleMaxLabel) && (
         <p className="m-0 flex justify-between gap-4 text-xs text-muted-foreground">
           <span>
@@ -301,33 +271,20 @@ export function OpenAnswers({
 /**
  * One question's answers on one loc (R67 §D page 3, by question): a count
  * and share per option, a count per number and the average for a scale, the
- * texts of an open question; the reworded mark on the question and on each
- * option (decision 10).
+ * texts of an open question, each with its author; the reworded mark on the
+ * question and on each option (decision 10). Options and numbers show only
+ * their counts, never who picked them: a list of names under each would grow
+ * with every answer (Alex, 2026-12-04). Who chose what is read by person.
  */
 export function QuestionResultCard({
   instanceId,
   question,
   result,
-  byQuestion = false,
 }: {
   instanceId: number;
   question: InstanceQuestion;
   result: QuestionResult | undefined;
-  /**
-   * One question at a time: under each option or number, the Members who
-   * picked it. Rezumat stays a summary, counts without names.
-   */
-  byQuestion?: boolean;
 }) {
-  const closed =
-    question.type === 'single_choice' ||
-    question.type === 'multiple_choice' ||
-    question.type === 'scale';
-  const pickers = useQuestionPickers(
-    instanceId,
-    question,
-    byQuestion && closed,
-  );
   const answered = result?.answered ?? 0;
   const counts = new Map(
     (result?.options ?? []).map((option) => [option.optionId, option.count]),
@@ -347,14 +304,6 @@ export function QuestionResultCard({
         </p>
       </header>
       <WordingHistory changes={question.reworded} />
-      {byQuestion && pickers.isError && (
-        <ErrorState
-          error={null}
-          text="Nu am putut încărca numele."
-          onRetry={pickers.retry}
-          retrying={false}
-        />
-      )}
       {question.type === 'single_choice' ||
       question.type === 'multiple_choice' ? (
         <>
@@ -366,15 +315,6 @@ export function QuestionResultCard({
                 count={counts.get(option.id) ?? 0}
                 answered={answered}
                 reworded={option.reworded}
-                pickedBy={
-                  byQuestion && (
-                    <PickedBy
-                      memberIds={pickers.byOption.get(option.id) ?? []}
-                      names={pickers.names}
-                      label={`Au ales ${option.label}`}
-                    />
-                  )
-                }
               />
             ))}
           </ul>
@@ -389,7 +329,6 @@ export function QuestionResultCard({
           question={question}
           counts={result?.scale?.counts ?? [0, 0, 0, 0, 0]}
           average={result?.scale?.average ?? null}
-          pickers={byQuestion ? pickers : undefined}
         />
       ) : (
         <OpenAnswers

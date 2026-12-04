@@ -725,60 +725,6 @@ export function useOpenAnswers(
   });
 }
 
-/** Who picked an option, or a step of a scale (one answer of one Member). */
-export type ChoicePick = {
-  /** The chosen option; null for a scale answer. */
-  optionId: number | null;
-  /** The chosen number 1 to 5; null for a choice answer. */
-  scale: number | null;
-  memberId: string;
-};
-
-/**
- * Every pick of one choice or scale question on one loc, with who made it,
- * through the read policy of `form_answers` (the same rows by person reads).
- * Read whole, a page of 500 at a time, so a big Form is never cut.
- */
-export async function fetchChoicePicks({
-  instanceId,
-  questionId,
-}: {
-  instanceId: number;
-  questionId: number;
-}): Promise<ChoicePick[]> {
-  const rows = await readAllRows((from, to) =>
-    supabase
-      .from('form_answers')
-      .select('id,option_id,scale,form_responses!inner(instance_id,member_id)')
-      .eq('question_id', questionId)
-      .eq('form_responses.instance_id', instanceId)
-      .or('option_id.not.is.null,scale.not.is.null')
-      .order('id')
-      .range(from, to),
-  );
-  return rows.map((row) => ({
-    optionId: row.option_id,
-    scale: row.scale,
-    memberId: row.form_responses.member_id,
-  }));
-}
-
-/** Asked by the by-question view only; Rezumat keeps its counts without names. */
-export function useChoicePicks(
-  instanceId: number,
-  questionId: number,
-  enabled = true,
-) {
-  const viewerId = useAuth().session?.user.id;
-  return useQuery({
-    queryKey: keys.forms.picks(instanceId, questionId, viewerId),
-    queryFn:
-      viewerId && enabled
-        ? () => fetchChoicePicks({ instanceId, questionId })
-        : skipToken,
-  });
-}
-
 /* ------------------------------------------------------------------------ */
 /* Sending a Response                                                         */
 /* ------------------------------------------------------------------------ */

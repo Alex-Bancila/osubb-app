@@ -351,7 +351,6 @@ function ByQuestion({
         key={question.id}
         instanceId={view.instance.id}
         question={question}
-        byQuestion
         result={results?.questions.find(
           (result) => result.questionId === question.id,
         )}

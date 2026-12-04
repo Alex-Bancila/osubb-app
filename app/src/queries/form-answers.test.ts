@@ -15,7 +15,6 @@ vi.mock('../lib/auth', () => ({
 import {
   fetchFormInstances,
   fetchFormInstanceView,
-  fetchChoicePicks,
   fetchFormResponses,
   fetchOpenAnswers,
   FormAnswerError,
@@ -434,56 +433,6 @@ describe('Responses and open answers', () => {
     expect(nextOpenAnswersPage(page([90, 84, 71], 45))).toBe(71);
     expect(nextOpenAnswersPage(page([12, 4], 2))).toBeUndefined();
     expect(nextOpenAnswersPage(page([], 0))).toBeUndefined();
-  });
-});
-
-describe('who picked what', () => {
-  it('reads every pick of one question on one loc with its Member, whole', async () => {
-    const { chain, calls } = recording({
-      data: [
-        {
-          id: 1,
-          option_id: 41,
-          scale: null,
-          form_responses: { member_id: 'ana' },
-        },
-        {
-          id: 2,
-          option_id: null,
-          scale: 4,
-          form_responses: { member_id: 'bob' },
-        },
-      ],
-      error: null,
-    });
-    supabaseMock.from.mockReturnValue(chain);
-    await expect(
-      fetchChoicePicks({ instanceId: 31, questionId: 4 }),
-    ).resolves.toEqual([
-      { optionId: 41, scale: null, memberId: 'ana' },
-      { optionId: null, scale: 4, memberId: 'bob' },
-    ]);
-    expect(supabaseMock.from).toHaveBeenCalledWith('form_answers');
-    expect(calls).toEqual(
-      expect.arrayContaining([
-        {
-          method: 'select',
-          args: [
-            'id,option_id,scale,form_responses!inner(instance_id,member_id)',
-          ],
-        },
-        { method: 'eq', args: ['question_id', 4] },
-        { method: 'eq', args: ['form_responses.instance_id', 31] },
-        { method: 'range', args: [0, 499] },
-      ]),
-    );
-  });
-
-  it('is keyed under the forms, so an arriving answer moves it', () => {
-    expect(keys.forms.picks(31, 4, 'me').slice(0, 2)).toEqual([
-      'forms',
-      'picks',
-    ]);
   });
 });
 

@@ -23,13 +23,6 @@ const api = vi.hoisted(() => ({
   answers: new Map<number, GivenAnswer[]>(),
   open: [] as string[],
   openAsked: vi.fn(),
-  /** Who picked what on the question asked (`useChoicePicks`). */
-  picks: [] as {
-    optionId: number | null;
-    scale: number | null;
-    memberId: string;
-  }[],
-  picksAsked: vi.fn(),
   /** The next page's read fails; the first stays shown. */
   nextFails: false,
   remove: vi.fn(),
@@ -113,19 +106,6 @@ vi.mock('../../queries/form-answers', async (importOriginal) => {
         isFetchNextPageError: nextFailed,
         fetchNextPage: () =>
           api.nextFails ? setNextFailed(true) : setPages((count) => count + 1),
-      };
-    },
-    useChoicePicks: (
-      instanceId: number,
-      questionId: number,
-      enabled: boolean,
-    ) => {
-      api.picksAsked(instanceId, questionId, enabled);
-      return {
-        data: enabled ? api.picks : undefined,
-        isPending: false,
-        isError: false,
-        refetch: vi.fn(),
       };
     },
     useDeleteFormInstanceResponses: () => ({
@@ -375,8 +355,6 @@ beforeEach(() => {
   api.answers = new Map();
   api.open = Array.from({ length: 45 }, (_, index) => `Răspuns ${index + 1}`);
   api.openAsked.mockReset();
-  api.picks = [];
-  api.picksAsked.mockReset();
   api.remove.mockReset();
 });
 
@@ -596,69 +574,26 @@ describe('Răspunsuri: who answered what', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('lists under each option who picked it, by question only, never in Rezumat', async () => {
+  it('shows only counts under options and numbers, never who picked them (Alex, 2026-12-04)', async () => {
     const user = userEvent.setup();
-    api.picks = [
-      { optionId: 11, scale: null, memberId: 'm-1' },
-      { optionId: 12, scale: null, memberId: 'm-2' },
-    ];
-    show('/administrare/formulare/raspunsuri/41');
-    expect(screen.queryByRole('list', { name: 'Au ales Luni' })).toBeNull();
-    expect(api.picksAsked).not.toHaveBeenCalledWith(41, 1, true);
-    await user.click(screen.getByRole('button', { name: 'Întrebare' }));
-    const luni = screen.getByRole('list', { name: 'Au ales Luni' });
-    expect(
-      within(luni).getByRole('button', { name: 'Profilul membrului Ana Pop' }),
-    ).toBeVisible();
-    const marti = screen.getByRole('list', { name: 'Au ales Marți' });
-    expect(
-      within(marti).getByRole('button', { name: 'Profilul membrului Rad' }),
-    ).toBeVisible();
-    expect(api.picksAsked).toHaveBeenCalledWith(41, 1, true);
-  });
-
-  it('lists who chose each number of a scale', async () => {
-    const user = userEvent.setup();
-    api.picks = [
-      { optionId: null, scale: 4, memberId: 'm-2' },
-      { optionId: null, scale: 2, memberId: 'm-1' },
-    ];
     show('/administrare/formulare/raspunsuri/41?vedere=intrebare');
+    const card = () =>
+      document.querySelector('[data-slot="question-result"]') as HTMLElement;
+    // A choice: the count and share of each option, no names.
+    expect(within(card()).getByText('15 · 75%')).toBeVisible();
+    expect(
+      within(card()).queryByRole('button', { name: /Profilul membrului/ }),
+    ).toBeNull();
     await user.click(
       screen.getByRole('button', { name: 'Întrebarea următoare' }),
     );
     await user.click(
       screen.getByRole('button', { name: 'Întrebarea următoare' }),
     );
+    // A scale: the counts and the average, no names.
+    expect(within(card()).getByText('3,75')).toBeVisible();
     expect(
-      within(screen.getByRole('list', { name: 'Au ales 4' })).getByRole(
-        'button',
-        { name: 'Profilul membrului Rad' },
-      ),
-    ).toBeVisible();
-    expect(
-      within(screen.getByRole('list', { name: 'Au ales 2' })).getByRole(
-        'button',
-        { name: 'Profilul membrului Ana Pop' },
-      ),
-    ).toBeVisible();
-    expect(screen.queryByRole('list', { name: 'Au ales 3' })).toBeNull();
-  });
-
-  it('folds names past five into “și încă n”, which opens the rest', async () => {
-    const user = userEvent.setup();
-    api.picks = Array.from({ length: 8 }, (_, index) => ({
-      optionId: 11,
-      scale: null,
-      memberId: index % 2 === 0 ? 'm-1' : 'm-2',
-    }));
-    show('/administrare/formulare/raspunsuri/41?vedere=intrebare');
-    const luni = () => screen.getByRole('list', { name: 'Au ales Luni' });
-    expect(within(luni()).getAllByRole('listitem')).toHaveLength(6);
-    await user.click(within(luni()).getByRole('button', { name: 'și încă 3' }));
-    expect(within(luni()).getAllByRole('listitem')).toHaveLength(8);
-    expect(
-      within(luni()).queryByRole('button', { name: /și încă/ }),
+      within(card()).queryByRole('button', { name: /Profilul membrului/ }),
     ).toBeNull();
   });
 });
