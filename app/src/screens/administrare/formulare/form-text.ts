@@ -106,6 +106,9 @@ export function wordingChangeText(change: WordingChange): string {
   return `${FIELD_LABEL[change.field]}: ${before}, până la ${formatBucharestShortDay(change.changedAt)}`;
 }
 
-/** The receipt a duplicate opens with: it names what to do next. */
+/**
+ * The receipt a duplicate opens with: it names what to do next, the kind
+ * included — a copy is placed nowhere, so its kind still changes (#1231).
+ */
 export const COPY_RECEIPT =
-  'Copia a fost creată. Schimb-o cum vrei, apoi salveaz-o.';
+  'Copia a fost creată. Schimb-o cum vrei, inclusiv unde ajung răspunsurile, apoi salveaz-o.';
