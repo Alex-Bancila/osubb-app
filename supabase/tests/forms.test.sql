@@ -69,6 +69,15 @@ create function pg_temp.form_id(p_title text) returns bigint
 language sql stable security definer set search_path = '' as $$
   select id from public.forms where title = p_title
 $$;
+-- The questions of this suite's own Forms, looked up as the owner: a seeded
+-- database's Forms (seed.sql's R67 demo) stay outside the counts below.
+create function pg_temp.suite_question_ids() returns bigint[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(question.id), '{}'::bigint[])
+    from public.form_questions as question
+    join public.forms as form on form.id = question.form_id
+   where form.title like '%#1232'
+$$;
 create function pg_temp.snap(p_form bigint) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select private.form_questions_snapshot(p_form, true)
@@ -237,10 +246,11 @@ select pg_temp.as_member(4);
 select is(pg_temp.visible_forms(), array['Feedback #1232'],
   'a Group Manager at level 1 reads the Forms at or below their Level, never one above it or an archived one');
 select is(
-  (select count(*)::integer from public.form_questions),
+  (select count(*)::integer from public.form_questions where id = any (pg_temp.suite_question_ids())),
   (select count(*)::integer from public.form_questions where form_id = pg_temp.form_id('Feedback #1232')),
   'the Group Manager reads the questions of that Form only');
-select is((select count(*)::integer from public.form_question_options), 5,
+select is((select count(*)::integer from public.form_question_options
+            where question_id = any (pg_temp.suite_question_ids())), 5,
   'and its five options, nothing of a Form above their Level');
 reset role;
 select pg_temp.as_member(5);

@@ -82,6 +82,15 @@ create function pg_temp.answers(p_form text) returns jsonb language sql stable s
     join public.form_question_options as option on option.question_id = question.id and option.position = 1
    where question.form_id = pg_temp.f(p_form) and question.position = 1
 $$;
+-- This suite's own instances, looked up as the owner: a seeded database's
+-- Forms (seed.sql's R67 demo, on Resources and Events too) stay outside the
+-- reader sets compared below.
+create function pg_temp.suite_instance_ids() returns bigint[] language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(instance.id), '{}'::bigint[])
+    from public.form_instances as instance
+    join public.forms as form on form.id = instance.form_id
+   where form.title like '%#1233a'
+$$;
 -- The open separate instances on Announcements the caller manages, by the
 -- Announcements' own manage rule; read as the owner with the caller's claims.
 create function pg_temp.managed_instances() returns bigint[] language sql stable security definer set search_path = '' as $$
@@ -92,9 +101,11 @@ create function pg_temp.managed_instances() returns bigint[] language sql stable
      and instance.group_id is not null
      and instance.closed_at is null
      and private.can_manage_announcement(announcement.group_id, announcement.kind, announcement.created_by)
+     and instance.id = any (pg_temp.suite_instance_ids())
 $$;
 create function pg_temp.readers() returns bigint[] language sql stable as $$
   select coalesce(array_agg(id order by id), '{}'::bigint[]) from unnest(private.form_instance_reader_ids()) as id
+   where id = any (pg_temp.suite_instance_ids())
 $$;
 
 create function pg_temp.question() returns jsonb language sql immutable as $$

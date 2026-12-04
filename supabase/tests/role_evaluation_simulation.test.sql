@@ -413,7 +413,10 @@ select is(
   'A, a Recrut inside the line, and E and F, Voluntars who joined after the cutoff, are neither Candidate nor Signal');
 select is(
   (select array_agg(distinct dedupe_key order by dedupe_key) from public.notifications
-    where dedupe_key like '%:' || (select role_evaluation_id from runs58 where label = 's1') || ':%'),
+    where dedupe_key like '%:' || (select role_evaluation_id from runs58 where label = 's1') || ':%'
+      -- An Event's key names the Event's id (event:<id>:presence_removed in
+      -- the seeded R67 demo), never a run, and may share the run's number.
+      and dedupe_key not like 'event:%'),
   (select array_agg(k order by k) from (
      select 'promotion_candidate:' || role_evaluation_id || ':' || member::text
        from runs58, unnest(array[pg_temp.r58('C'), pg_temp.r58('D')]) as member where label = 's1'
