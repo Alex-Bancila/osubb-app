@@ -635,7 +635,7 @@ export function useFormResponseAnswers(responseId: number | null) {
 export const OPEN_ANSWERS_PAGE = 20;
 
 export type OpenAnswersPage = {
-  texts: { id: number; text: string }[];
+  texts: { id: number; text: string; memberId: string }[];
   /**
    * How many match the search from this page on: on the first page, all of
    * them; on a later one, those older than the page before.
@@ -650,8 +650,9 @@ export function likePattern(search: string): string {
 
 /**
  * One page of a question's open answers on one loc, newest first, with the
- * search applied by the server: no name beside them (who wrote what is read
- * by person). A later page starts below the last answer already shown
+ * search applied by the server, each with the Member who wrote it (the
+ * readers of a loc already read its Responses by person, so no one sees more
+ * than before). A later page starts below the last answer already shown
  * (`before`), so an answer sent meanwhile never pushes one into it twice.
  */
 export async function fetchOpenAnswers({
@@ -668,7 +669,9 @@ export async function fetchOpenAnswers({
 }): Promise<OpenAnswersPage> {
   let read = supabase
     .from('form_answers')
-    .select('id,text,form_responses!inner(instance_id)', { count: 'exact' })
+    .select('id,text,form_responses!inner(instance_id,member_id)', {
+      count: 'exact',
+    })
     .eq('question_id', questionId)
     .eq('form_responses.instance_id', instanceId)
     .not('text', 'is', null);
@@ -680,7 +683,11 @@ export async function fetchOpenAnswers({
     .limit(OPEN_ANSWERS_PAGE);
   if (error) throw error;
   return {
-    texts: (data ?? []).map((row) => ({ id: row.id, text: row.text ?? '' })),
+    texts: (data ?? []).map((row) => ({
+      id: row.id,
+      text: row.text ?? '',
+      memberId: row.form_responses.member_id,
+    })),
     total: count ?? 0,
   };
 }
@@ -715,6 +722,60 @@ export function useOpenAnswers(
     initialPageParam: null as number | null,
     getNextPageParam: nextOpenAnswersPage,
     enabled: Boolean(viewerId),
+  });
+}
+
+/** Who picked an option, or a step of a scale (one answer of one Member). */
+export type ChoicePick = {
+  /** The chosen option; null for a scale answer. */
+  optionId: number | null;
+  /** The chosen number 1 to 5; null for a choice answer. */
+  scale: number | null;
+  memberId: string;
+};
+
+/**
+ * Every pick of one choice or scale question on one loc, with who made it,
+ * through the read policy of `form_answers` (the same rows by person reads).
+ * Read whole, a page of 500 at a time, so a big Form is never cut.
+ */
+export async function fetchChoicePicks({
+  instanceId,
+  questionId,
+}: {
+  instanceId: number;
+  questionId: number;
+}): Promise<ChoicePick[]> {
+  const rows = await readAllRows((from, to) =>
+    supabase
+      .from('form_answers')
+      .select('id,option_id,scale,form_responses!inner(instance_id,member_id)')
+      .eq('question_id', questionId)
+      .eq('form_responses.instance_id', instanceId)
+      .or('option_id.not.is.null,scale.not.is.null')
+      .order('id')
+      .range(from, to),
+  );
+  return rows.map((row) => ({
+    optionId: row.option_id,
+    scale: row.scale,
+    memberId: row.form_responses.member_id,
+  }));
+}
+
+/** Asked by the by-question view only; Rezumat keeps its counts without names. */
+export function useChoicePicks(
+  instanceId: number,
+  questionId: number,
+  enabled = true,
+) {
+  const viewerId = useAuth().session?.user.id;
+  return useQuery({
+    queryKey: keys.forms.picks(instanceId, questionId, viewerId),
+    queryFn:
+      viewerId && enabled
+        ? () => fetchChoicePicks({ instanceId, questionId })
+        : skipToken,
   });
 }
 

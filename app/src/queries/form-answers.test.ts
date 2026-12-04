@@ -15,6 +15,7 @@ vi.mock('../lib/auth', () => ({
 import {
   fetchFormInstances,
   fetchFormInstanceView,
+  fetchChoicePicks,
   fetchFormResponses,
   fetchOpenAnswers,
   FormAnswerError,
@@ -358,8 +359,16 @@ describe('Responses and open answers', () => {
   it('reads 20 open answers a page, newest first, searched on the server', async () => {
     const { chain, calls } = recording({
       data: [
-        { id: 9, text: 'Mai multe pauze' },
-        { id: 3, text: 'Pauze mai lungi' },
+        {
+          id: 9,
+          text: 'Mai multe pauze',
+          form_responses: { member_id: 'ana' },
+        },
+        {
+          id: 3,
+          text: 'Pauze mai lungi',
+          form_responses: { member_id: 'bob' },
+        },
       ],
       error: null,
       count: 2,
@@ -374,14 +383,23 @@ describe('Responses and open answers', () => {
       }),
     ).resolves.toEqual({
       texts: [
-        { id: 9, text: 'Mai multe pauze' },
-        { id: 3, text: 'Pauze mai lungi' },
+        { id: 9, text: 'Mai multe pauze', memberId: 'ana' },
+        { id: 3, text: 'Pauze mai lungi', memberId: 'bob' },
       ],
       total: 2,
     });
     expect(supabaseMock.from).toHaveBeenCalledWith('form_answers');
+    // Who wrote each answer comes with it (R67 follow-up): the member id is
+    // in the select, read through the same policy as Responses by person.
     expect(calls).toEqual(
       expect.arrayContaining([
+        {
+          method: 'select',
+          args: [
+            'id,text,form_responses!inner(instance_id,member_id)',
+            { count: 'exact' },
+          ],
+        },
         { method: 'eq', args: ['question_id', 4] },
         { method: 'eq', args: ['form_responses.instance_id', 41] },
         { method: 'ilike', args: ['text', '%pauze%'] },
@@ -410,12 +428,62 @@ describe('Responses and open answers', () => {
 
   it('starts the next page below the last answer shown, while any remain', () => {
     const page = (ids: number[], total: number) => ({
-      texts: ids.map((id) => ({ id, text: `r${id}` })),
+      texts: ids.map((id) => ({ id, text: `r${id}`, memberId: 'm' })),
       total,
     });
     expect(nextOpenAnswersPage(page([90, 84, 71], 45))).toBe(71);
     expect(nextOpenAnswersPage(page([12, 4], 2))).toBeUndefined();
     expect(nextOpenAnswersPage(page([], 0))).toBeUndefined();
+  });
+});
+
+describe('who picked what', () => {
+  it('reads every pick of one question on one loc with its Member, whole', async () => {
+    const { chain, calls } = recording({
+      data: [
+        {
+          id: 1,
+          option_id: 41,
+          scale: null,
+          form_responses: { member_id: 'ana' },
+        },
+        {
+          id: 2,
+          option_id: null,
+          scale: 4,
+          form_responses: { member_id: 'bob' },
+        },
+      ],
+      error: null,
+    });
+    supabaseMock.from.mockReturnValue(chain);
+    await expect(
+      fetchChoicePicks({ instanceId: 31, questionId: 4 }),
+    ).resolves.toEqual([
+      { optionId: 41, scale: null, memberId: 'ana' },
+      { optionId: null, scale: 4, memberId: 'bob' },
+    ]);
+    expect(supabaseMock.from).toHaveBeenCalledWith('form_answers');
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        {
+          method: 'select',
+          args: [
+            'id,option_id,scale,form_responses!inner(instance_id,member_id)',
+          ],
+        },
+        { method: 'eq', args: ['question_id', 4] },
+        { method: 'eq', args: ['form_responses.instance_id', 31] },
+        { method: 'range', args: [0, 499] },
+      ]),
+    );
+  });
+
+  it('is keyed under the forms, so an arriving answer moves it', () => {
+    expect(keys.forms.picks(31, 4, 'me').slice(0, 2)).toEqual([
+      'forms',
+      'picks',
+    ]);
   });
 });
 

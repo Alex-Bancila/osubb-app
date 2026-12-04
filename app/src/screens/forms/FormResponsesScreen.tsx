@@ -25,6 +25,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { Select } from '../../components/ui/select';
+import { useGroups } from '../../queries/reference';
 import { useCapability } from '../../lib/capabilities';
 import { describeFailure } from '../../lib/command-reasons';
 import {
@@ -61,10 +62,26 @@ function locName(loc: Pick<FormInstanceSummary, 'label' | 'formTitle'>) {
   return loc.label ?? loc.formTitle;
 }
 
-/** What the picker says after a loc's name. */
-function locMeta(loc: FormInstanceSummary): string {
+/**
+ * What the picker says after a loc's name: where it is (its item's kind and
+ * Group, "închis" once the item is gone, "un singur set" for the one set that
+ * has no item), then whether it takes answers and how many it has. The Form's
+ * title joins only where the list holds locuri of several Forms.
+ */
+function locMeta(
+  loc: FormInstanceSummary,
+  groupName: string | null,
+  withForm: boolean,
+): string {
+  const where =
+    loc.instanceMode === 'single'
+      ? ['Un singur set', 'toate locurile']
+      : loc.item
+        ? [ITEM_PAGE[loc.item.kind].noun, groupName]
+        : [];
   return [
-    loc.instanceMode === 'single' ? 'Un singur set' : loc.formTitle,
+    withForm && loc.instanceMode !== 'single' ? loc.formTitle : null,
+    ...where,
     loc.closedAt ? 'Închis' : loc.answersStoppedAt ? 'Oprit' : null,
     answersLabel(loc.responseCount),
   ]
@@ -72,7 +89,16 @@ function locMeta(loc: FormInstanceSummary): string {
     .join(' · ');
 }
 
-function LocOption({ loc }: { loc: FormInstanceSummary }) {
+function LocOption({
+  loc,
+  withForm,
+}: {
+  loc: FormInstanceSummary;
+  withForm: boolean;
+}) {
+  const groups = useGroups();
+  const groupName =
+    loc.groupId === null ? null : (groups.data?.get(loc.groupId)?.name ?? null);
   return (
     // Stacked in the list; one line in the closed picker, where the name
     // wins the room and a phone leaves the rest to the heading above.
@@ -81,7 +107,7 @@ function LocOption({ loc }: { loc: FormInstanceSummary }) {
         {locName(loc)}
       </span>
       <span className="text-xs text-muted-foreground in-data-[slot=select]:min-w-0 in-data-[slot=select]:truncate in-data-[slot=select]:max-sm:hidden">
-        {locMeta(loc)}
+        {locMeta(loc, groupName, withForm)}
       </span>
     </span>
   );
@@ -102,9 +128,10 @@ function LocPicker({
 }) {
   const pickerId = useId();
   const listed = locs.some((loc) => loc.instanceId === view.instance.id);
+  const severalForms = new Set(locs.map((loc) => loc.formId)).size > 1;
   const options = locs.map((loc) => ({
     value: String(loc.instanceId),
-    label: <LocOption loc={loc} />,
+    label: <LocOption loc={loc} withForm={severalForms} />,
   }));
   if (!listed)
     options.unshift({
@@ -324,6 +351,7 @@ function ByQuestion({
         key={question.id}
         instanceId={view.instance.id}
         question={question}
+        byQuestion
         result={results?.questions.find(
           (result) => result.questionId === question.id,
         )}

@@ -477,6 +477,11 @@ export const keys = {
       ['forms', 'responses', instanceId, { viewerId }] as const,
     response: (responseId: number, viewerId: string | undefined) =>
       ['forms', 'response', responseId, { viewerId }] as const,
+    picks: (
+      instanceId: number,
+      questionId: number,
+      viewerId: string | undefined,
+    ) => ['forms', 'picks', instanceId, questionId, { viewerId }] as const,
     openAnswers: (
       instanceId: number,
       questionId: number,

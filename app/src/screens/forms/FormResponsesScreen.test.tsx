@@ -23,6 +23,13 @@ const api = vi.hoisted(() => ({
   answers: new Map<number, GivenAnswer[]>(),
   open: [] as string[],
   openAsked: vi.fn(),
+  /** Who picked what on the question asked (`useChoicePicks`). */
+  picks: [] as {
+    optionId: number | null;
+    scale: number | null;
+    memberId: string;
+  }[],
+  picksAsked: vi.fn(),
   /** The next page's read fails; the first stays shown. */
   nextFails: false,
   remove: vi.fn(),
@@ -90,7 +97,11 @@ vi.mock('../../queries/form-answers', async (importOriginal) => {
       const [nextFailed, setNextFailed] = useState(false);
       api.openAsked(instanceId, questionId, search);
       const all = api.open
-        .map((text, index) => ({ id: index + 1, text }))
+        .map((text, index) => ({
+          id: index + 1,
+          text,
+          memberId: index % 2 === 0 ? 'm-1' : 'm-2',
+        }))
         .filter((answer) => answer.text.includes(search));
       const shown = all.slice(0, pages * actual.OPEN_ANSWERS_PAGE);
       return {
@@ -102,6 +113,19 @@ vi.mock('../../queries/form-answers', async (importOriginal) => {
         isFetchNextPageError: nextFailed,
         fetchNextPage: () =>
           api.nextFails ? setNextFailed(true) : setPages((count) => count + 1),
+      };
+    },
+    useChoicePicks: (
+      instanceId: number,
+      questionId: number,
+      enabled: boolean,
+    ) => {
+      api.picksAsked(instanceId, questionId, enabled);
+      return {
+        data: enabled ? api.picks : undefined,
+        isPending: false,
+        isError: false,
+        refetch: vi.fn(),
       };
     },
     useDeleteFormInstanceResponses: () => ({
@@ -351,6 +375,8 @@ beforeEach(() => {
   api.answers = new Map();
   api.open = Array.from({ length: 45 }, (_, index) => `Răspuns ${index + 1}`);
   api.openAsked.mockReset();
+  api.picks = [];
+  api.picksAsked.mockReset();
   api.remove.mockReset();
 });
 
@@ -465,9 +491,9 @@ describe('Răspunsuri by question (R67 §D page 3, #1235)', () => {
       '1 răspuns găsit',
     );
     expect(
-      within(list())
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
+      Array.from(list().querySelectorAll('[data-slot="open-answer-text"]')).map(
+        (text) => text.textContent,
+      ),
     ).toEqual(['Răspuns 33']);
   });
 
@@ -541,6 +567,102 @@ describe('Răspunsuri by question (R67 §D page 3, #1235)', () => {
   });
 });
 
+describe('Răspunsuri: who answered what', () => {
+  it('names the author of each open answer, in Rezumat and by question', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/41');
+    const list = () =>
+      within(resultCard('Ce ai schimba?')).getByRole('list', {
+        name: 'Răspunsuri',
+      });
+    const items = within(list()).getAllByRole('listitem');
+    expect(
+      within(items[0] as HTMLElement).getByRole('button', {
+        name: 'Profilul membrului Ana Pop',
+      }),
+    ).toBeVisible();
+    expect(
+      within(items[1] as HTMLElement).getByRole('button', {
+        name: 'Profilul membrului Rad',
+      }),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Întrebare' }));
+    await user.click(screen.getByRole('combobox', { name: 'Întrebarea' }));
+    await user.click(screen.getByRole('option', { name: /Ce ai schimba/ }));
+    expect(
+      within(list()).getAllByRole('button', {
+        name: 'Profilul membrului Ana Pop',
+      }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('lists under each option who picked it, by question only, never in Rezumat', async () => {
+    const user = userEvent.setup();
+    api.picks = [
+      { optionId: 11, scale: null, memberId: 'm-1' },
+      { optionId: 12, scale: null, memberId: 'm-2' },
+    ];
+    show('/administrare/formulare/raspunsuri/41');
+    expect(screen.queryByRole('list', { name: 'Au ales Luni' })).toBeNull();
+    expect(api.picksAsked).not.toHaveBeenCalledWith(41, 1, true);
+    await user.click(screen.getByRole('button', { name: 'Întrebare' }));
+    const luni = screen.getByRole('list', { name: 'Au ales Luni' });
+    expect(
+      within(luni).getByRole('button', { name: 'Profilul membrului Ana Pop' }),
+    ).toBeVisible();
+    const marti = screen.getByRole('list', { name: 'Au ales Marți' });
+    expect(
+      within(marti).getByRole('button', { name: 'Profilul membrului Rad' }),
+    ).toBeVisible();
+    expect(api.picksAsked).toHaveBeenCalledWith(41, 1, true);
+  });
+
+  it('lists who chose each number of a scale', async () => {
+    const user = userEvent.setup();
+    api.picks = [
+      { optionId: null, scale: 4, memberId: 'm-2' },
+      { optionId: null, scale: 2, memberId: 'm-1' },
+    ];
+    show('/administrare/formulare/raspunsuri/41?vedere=intrebare');
+    await user.click(
+      screen.getByRole('button', { name: 'Întrebarea următoare' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Întrebarea următoare' }),
+    );
+    expect(
+      within(screen.getByRole('list', { name: 'Au ales 4' })).getByRole(
+        'button',
+        { name: 'Profilul membrului Rad' },
+      ),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('list', { name: 'Au ales 2' })).getByRole(
+        'button',
+        { name: 'Profilul membrului Ana Pop' },
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Au ales 3' })).toBeNull();
+  });
+
+  it('folds names past five into “și încă n”, which opens the rest', async () => {
+    const user = userEvent.setup();
+    api.picks = Array.from({ length: 8 }, (_, index) => ({
+      optionId: 11,
+      scale: null,
+      memberId: index % 2 === 0 ? 'm-1' : 'm-2',
+    }));
+    show('/administrare/formulare/raspunsuri/41?vedere=intrebare');
+    const luni = () => screen.getByRole('list', { name: 'Au ales Luni' });
+    expect(within(luni()).getAllByRole('listitem')).toHaveLength(6);
+    await user.click(within(luni()).getByRole('button', { name: 'și încă 3' }));
+    expect(within(luni()).getAllByRole('listitem')).toHaveLength(8);
+    expect(
+      within(luni()).queryByRole('button', { name: /și încă/ }),
+    ).toBeNull();
+  });
+});
+
 describe('Răspunsuri: the loc picker (R67, decision 4)', () => {
   it('offers every loc the viewer reads, closed ones marked, a single set under its Form’s title', async () => {
     const user = userEvent.setup();
@@ -565,10 +687,32 @@ describe('Răspunsuri: the loc picker (R67, decision 4)', () => {
         screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
       ),
     ).toEqual([
-      'Anunțul 41Feedback după eveniment · 20 de răspunsuri',
-      'Anunțul 40Feedback după eveniment · Închis · 1 răspuns',
-      'Anunțul 39Feedback după eveniment · Oprit · 20 de răspunsuri',
-      'Chestionar anualUn singur set · 96 de răspunsuri',
+      'Anunțul 41Feedback după eveniment · Anunț · IT · 20 de răspunsuri',
+      'Anunțul 40Feedback după eveniment · Anunț · IT · Închis · 1 răspuns',
+      'Anunțul 39Feedback după eveniment · Anunț · IT · Oprit · 20 de răspunsuri',
+      'Chestionar anualUn singur set · toate locurile · 96 de răspunsuri',
+    ]);
+  });
+
+  it('says where each loc is: its item’s kind and Group, closed once the item is gone, and the Form only where several Forms are listed', async () => {
+    const user = userEvent.setup();
+    api.locs = [
+      loc(41, { item: { kind: 'event', id: 9 }, label: 'Training' }),
+      loc(40, {
+        closedAt: '2026-12-02T08:00:00Z',
+        item: null,
+        groupId: 6,
+        responseCount: 1,
+      }),
+      loc(39, { item: { kind: 'resource', id: 3 }, groupId: 6 }),
+    ];
+    show('/administrare/formulare/raspunsuri/41');
+    const combo = screen.getByRole('combobox', { name: 'Răspunsurile de la' });
+    // One Form: its title is the page's, not each row's.
+    expect(await optionNames(user, combo)).toEqual([
+      'TrainingEveniment · IT · 20 de răspunsuri',
+      'Anunțul 40Închis · 1 răspuns',
+      'Anunțul 39Resursă · PR · 20 de răspunsuri',
     ]);
   });
 

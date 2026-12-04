@@ -87,6 +87,7 @@ vi.mock('../../../queries/form-answers', () => ({
 }));
 vi.mock('../../../queries/reference', async (importActual) => ({
   ...(await importActual<typeof import('../../../queries/reference')>()),
+  useGroups: () => ({ data: new Map(), isPending: false }),
   useEvaluationScale: () => ({
     data: {
       ratings: [1, 2, 3, 4, 5].map((rating) => ({
@@ -400,6 +401,26 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
     expect(
       document.querySelector('[data-slot="presence-form-window"]'),
     ).toHaveTextContent('Deschis până la');
+  });
+
+  it('opens OSUBB’s rating guide in the points dialog, and what it sets lands in its fields (R67 follow-up)', async () => {
+    const user = userEvent.setup();
+    mock.event = event({ formOpenUntil: CLOSED_AT });
+    show();
+    await user.click(screen.getByRole('button', { name: 'Schimbă punctele' }));
+    await user.click(screen.getByRole('button', { name: 'Ghid de evaluare' }));
+    const guide = await screen.findByRole('dialog', {
+      name: 'Ghid de evaluare',
+    });
+    // A Group without a list shows the general scale alone.
+    await user.click(
+      within(guide).getByRole('button', { name: 'Setează Nota 5' }),
+    );
+    await user.click(within(guide).getByRole('button', { name: 'Gata' }));
+    expect(screen.getByRole('spinbutton', { name: 'Nota' })).toHaveAttribute(
+      'aria-valuenow',
+      '5',
+    );
   });
 
   it('changes the points with a reason and a confirmation offering the reopening, unticked', async () => {

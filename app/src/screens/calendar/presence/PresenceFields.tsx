@@ -13,6 +13,7 @@ import type { useFormValidation } from '../../../lib/use-form-validation';
 import { awardsPresencePoints } from '../../../queries/event-presence';
 import { useEvaluationScale } from '../../../queries/reference';
 import { FormPicker, type PlacedForm } from '../../forms/FormPicker';
+import { RatingGuideDialog } from '../../tracker/RatingGuideDialog';
 import { difficultyHint, ratingHint } from '../../tracker/rating-guide/general';
 import type {
   EventFormGroup,
@@ -185,6 +186,22 @@ export function PresenceFields({
 
           {values.presencePoints && (
             <div className="grid gap-3">
+              {awards && !started && !disabled && (
+                <RatingGuideDialog
+                  groupId={group?.id ?? null}
+                  selection={{ difficulty, rating }}
+                  onSet={(patch) =>
+                    onChange({
+                      ...(patch.difficulty !== undefined
+                        ? { presenceDifficulty: String(patch.difficulty) }
+                        : {}),
+                      ...(patch.rating !== undefined
+                        ? { presenceRating: String(patch.rating) }
+                        : {}),
+                    })
+                  }
+                />
+              )}
               <DifficultyPicker
                 label="Dificultate"
                 prompt="Aceeași pentru toți cei care trimit formularul."
