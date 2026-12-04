@@ -4876,6 +4876,7 @@ export type Database = {
           answers_stopped_at: string
           closed_at: string
           created_at: string
+          dated_at: string
           form_id: number
           form_title: string
           group_id: number

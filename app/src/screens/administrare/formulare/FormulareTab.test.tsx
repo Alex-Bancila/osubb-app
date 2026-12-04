@@ -216,6 +216,7 @@ function loc(
     closedAt: null,
     answersStoppedAt: null,
     createdAt: '2026-12-01T10:00:00Z',
+    datedAt: '2026-12-01T10:00:00Z',
     responseCount: 3,
     item: { kind: 'announcement', id: instanceId },
     ...extra,

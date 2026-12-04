@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { answered } from '../test/postgrest-fake';
 import { resetSupabaseMock, supabaseMock } from '../test/supabase-mock';
 
 vi.mock('../lib/supabase', async () => {
@@ -274,43 +273,51 @@ describe('form_instance_results, read', () => {
 });
 
 describe('the locuri the viewer reads', () => {
-  it('asks the server for one Group’s or every loc, newest first, and reads a single set without label or Group', async () => {
-    supabaseMock.rpc.mockReturnValue(
-      answered({
-        data: [
-          {
-            instance_id: 41,
-            form_id: 7,
-            form_title: 'Feedback',
-            instance_mode: 'separate',
-            label: 'Training IT',
-            group_id: 5,
-            closed_at: null,
-            answers_stopped_at: null,
-            created_at: '2026-12-02T10:00:00Z',
-            response_count: 12,
-            item_kind: 'announcement',
-            item_id: 4,
-          },
-          {
-            instance_id: 38,
-            form_id: 9,
-            form_title: 'Chestionar anual',
-            instance_mode: 'single',
-            label: null,
-            group_id: null,
-            closed_at: null,
-            answers_stopped_at: null,
-            created_at: '2026-11-02T10:00:00Z',
-            response_count: 96,
-            item_kind: null,
-            item_id: null,
-          },
-        ],
-        error: null,
-      }),
-    );
+  it('asks the server for one Group’s or every loc, newest first by its date, and reads a single set without label or Group', async () => {
+    const { chain, calls } = recording({
+      data: [
+        {
+          instance_id: 41,
+          form_id: 7,
+          form_title: 'Feedback',
+          instance_mode: 'separate',
+          label: 'Training IT',
+          group_id: 5,
+          closed_at: null,
+          answers_stopped_at: null,
+          created_at: '2026-12-02T10:00:00Z',
+          response_count: 12,
+          item_kind: 'event',
+          item_id: 4,
+          dated_at: '2026-12-09T16:00:00Z',
+        },
+        {
+          instance_id: 38,
+          form_id: 9,
+          form_title: 'Chestionar anual',
+          instance_mode: 'single',
+          label: null,
+          group_id: null,
+          closed_at: null,
+          answers_stopped_at: null,
+          created_at: '2026-11-02T10:00:00Z',
+          response_count: 96,
+          item_kind: null,
+          item_id: null,
+          dated_at: '2026-11-02T10:00:00Z',
+        },
+      ],
+      error: null,
+    });
+    supabaseMock.rpc.mockReturnValue(chain);
     const locs = await fetchFormInstances({ groupId: 5 });
+    // An Event's loc is dated by the Event (2026-12-04): the server's
+    // dated_at, the order the picker shows.
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        { method: 'order', args: ['dated_at', { ascending: false }] },
+      ]),
+    );
     expect(supabaseMock.rpc).toHaveBeenCalledWith('form_instance_list', {
       p_group_id: 5,
     });
@@ -319,7 +326,8 @@ describe('the locuri the viewer reads', () => {
         instanceId: 41,
         label: 'Training IT',
         responseCount: 12,
-        item: { kind: 'announcement', id: 4 },
+        item: { kind: 'event', id: 4 },
+        datedAt: '2026-12-09T16:00:00Z',
       }),
       expect.objectContaining({
         instanceId: 38,

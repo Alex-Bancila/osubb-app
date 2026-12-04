@@ -80,6 +80,11 @@ export type FormInstanceSummary = {
   closedAt: string | null;
   answersStoppedAt: string | null;
   createdAt: string;
+  /**
+   * The loc's own date, which the list runs newest first by: an Event's start
+   * for a loc on an Event, otherwise when its Form was placed (2026-12-04).
+   */
+  datedAt: string;
   /** This loc's own Responses, never a figure across locuri. */
   responseCount: number;
   /** The item carrying a separate loc now; null once it is closed. */
@@ -97,7 +102,7 @@ export async function fetchFormInstances(
   const rows = await readAllRows((from, to) =>
     supabase
       .rpc('form_instance_list', args)
-      .order('created_at', { ascending: false })
+      .order('dated_at', { ascending: false })
       .order('instance_id', { ascending: false })
       .range(from, to),
   );
@@ -116,6 +121,7 @@ export async function fetchFormInstances(
       closedAt: (row.closed_at as string | null) ?? null,
       answersStoppedAt: (row.answers_stopped_at as string | null) ?? null,
       createdAt: row.created_at,
+      datedAt: row.dated_at,
       responseCount: row.response_count ?? 0,
       item: kind && itemId !== null ? { kind, id: itemId } : null,
     };
