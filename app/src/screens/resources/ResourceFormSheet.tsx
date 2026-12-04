@@ -14,6 +14,7 @@ import {
 } from '../../lib/minimum-level';
 import {
   fieldForReason,
+  resourceFailure,
   resourceSchema,
   type ResourceTarget,
 } from '../../lib/schemas/resource';
@@ -26,7 +27,8 @@ import { formChangeNote } from '../forms/forms-text';
 import { resourceGroupName } from './resource-groups';
 
 const TARGETS: ReadonlyArray<{ value: ResourceTarget; label: string }> = [
-  { value: 'url', label: 'O adresă' },
+  // "Un link", never "o adresă", which reads as a street's (2026-12-04).
+  { value: 'url', label: 'Un link' },
   { value: 'form', label: 'Un formular' },
 ];
 
@@ -195,7 +197,7 @@ function ResourceForm({
       );
     } catch (cause) {
       form.fail(
-        cause,
+        resourceFailure(cause),
         resource
           ? 'Nu am putut salva resursa. Reîncearcă.'
           : 'Nu am putut adăuga resursa. Reîncearcă.',
@@ -290,7 +292,7 @@ function ResourceForm({
       {draft.target === 'url' ? (
         <div className="grid gap-1.5">
           <label htmlFor={`${id}-url`} className="text-sm font-medium">
-            Adresa
+            Linkul
           </label>
           <Input
             id={`${id}-url`}

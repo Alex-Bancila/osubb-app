@@ -4877,6 +4877,7 @@ export type Database = {
           closed_at: string
           created_at: string
           dated_at: string
+          form_archived_at: string
           form_id: number
           form_title: string
           group_id: number

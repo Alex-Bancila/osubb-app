@@ -294,6 +294,12 @@ function AnswerForm({
 
 /** Why this loc takes no answer from this Member now. */
 function closedText(view: FormInstanceView): { title: string; text: string } {
+  // 2026-12-04: an archived Form's locuri take no answer until it is back.
+  if (view.form.archivedAt)
+    return {
+      title: 'Formularul nu mai primește răspunsuri',
+      text: 'A fost arhivat de BC.',
+    };
   if (view.instance.closedAt)
     return {
       title: 'Formularul nu mai primește răspunsuri',
@@ -425,7 +431,10 @@ export default function FormAnswerScreen() {
   const event = data.items.find((item) => item.kind === 'event');
   const why =
     state === 'closed' &&
-    (!event || data.instance.closedAt || data.instance.answersStoppedAt)
+    (!event ||
+      data.form.archivedAt ||
+      data.instance.closedAt ||
+      data.instance.answersStoppedAt)
       ? closedText(data)
       : null;
 

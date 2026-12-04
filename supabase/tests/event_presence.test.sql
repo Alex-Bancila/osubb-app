@@ -26,7 +26,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(94);
+select plan(96);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12390000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -432,6 +432,22 @@ select pg_temp.as_member(3);
 select ok((public.presence_code(pg_temp.ev('Ev #1239'))->>'code') is not null, 'the code is still shown');
 select ok((pg_temp.presence(pg_temp.ev('Ev #1239'))).form_instance_id = any (private.form_instance_reader_ids()),
   'the Event''s managers read its instance''s Responses');
+reset role;
+-- An archived Form's Responses are in the archive, BC's alone, and its loc
+-- takes no answer, until it comes back (2026-12-04).
+select pg_temp.as_member(1);
+select public.archive_form((pg_temp.instance((pg_temp.presence(pg_temp.ev('Ev #1239'))).form_instance_id)).form_id);
+reset role;
+select pg_temp.as_member(3);
+select ok(not (pg_temp.presence(pg_temp.ev('Ev #1239'))).form_instance_id = any (private.form_instance_reader_ids()),
+  'the Event''s managers no longer read them once its Form is archived');
+reset role;
+select pg_temp.as_member(1);
+select public.unarchive_form((pg_temp.instance((pg_temp.presence(pg_temp.ev('Ev #1239'))).form_instance_id)).form_id);
+reset role;
+select pg_temp.as_member(3);
+select ok((pg_temp.presence(pg_temp.ev('Ev #1239'))).form_instance_id = any (private.form_instance_reader_ids()),
+  'and read them again once it is unarchived');
 reset role;
 select pg_temp.as_member(4);
 select ok(not (pg_temp.presence(pg_temp.ev('Ev #1239'))).form_instance_id = any (private.form_instance_reader_ids()),

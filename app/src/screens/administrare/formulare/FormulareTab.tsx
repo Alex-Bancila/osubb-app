@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   Archive,
   ArchiveRestore,
@@ -18,6 +18,7 @@ import {
 import { cn } from 'cn';
 import { countLabel } from '../../../components/delete-for-good/delete-text';
 import {
+  BackLink,
   backLinkState,
   FabAction,
   focusRingClass,
@@ -53,15 +54,20 @@ import {
 import { useGroups } from '../../../queries/reference';
 import {
   ITEM_PAGE,
+  locsOnSide,
   locToRead,
   postInAnnouncementsPath,
   postInResourcesPath,
-  RESPONSES_PATH,
+  formResponsesPath,
   responsesPath,
+  wantsArchive,
 } from '../../forms/form-paths';
+import { FormArchiveDialog } from './FormArchiveDialog';
 import { FormDeleteDialog } from './FormDeleteDialog';
 import {
   COPY_RECEIPT,
+  FORMULARE_ARCHIVE_PATH,
+  FORMULARE_PATH,
   formEditorPath,
   INSTANCE_MODE_ICON,
   INSTANCE_MODE_LABEL,
@@ -74,9 +80,11 @@ import {
 /** By Group only, as on Anunțuri: a Form has no Campaign or dates. */
 const FILTER_LEVELS: WorkFilterLevels = { campaign: false, dates: false };
 
-const ACTION_FAILED: Record<Exclude<FormAction, 'delete'>, string> = {
+/** What the card runs at once; Arhivează asks first (FormArchiveDialog). */
+type CardAction = Exclude<FormAction, 'delete' | 'archive'>;
+
+const ACTION_FAILED: Record<CardAction, string> = {
   duplicate: 'Nu am putut duplica formularul. Reîncearcă.',
-  archive: 'Nu am putut arhiva formularul. Reîncearcă.',
   unarchive: 'Nu am putut scoate formularul din arhivă. Reîncearcă.',
 };
 
@@ -190,7 +198,9 @@ function FormPlaces({ entries }: { entries: readonly PlaceEntry[] }) {
  * reads one of its locuri, the card opens Răspunsuri on the newest. The one
  * visible button is **Postează** for everyone who may place the Form: În
  * Anunțuri or În Resurse (decision 14). Behind ⋯, for BC: Răspunsuri when
- * they read one of its locuri, Duplică, Arhivează and Șterge.
+ * they read one of its locuri, Duplică, Arhivează (which asks first: the
+ * Responses go into the archive with the Form) or Scoate din arhivă, and
+ * Șterge.
  */
 function FormCard({
   form,
@@ -202,6 +212,7 @@ function FormCard({
   busy,
   statesPending,
   onAction,
+  onArchive,
   onDelete,
 }: {
   form: FormSummary;
@@ -216,13 +227,17 @@ function FormCard({
   busy: boolean;
   /** Whether the Forms' states are still being read: Șterge waits for them. */
   statesPending: boolean;
-  onAction: (action: Exclude<FormAction, 'delete'>, form: FormSummary) => void;
+  onAction: (action: CardAction, form: FormSummary) => void;
+  onArchive: (form: FormSummary, trigger: HTMLElement | null) => void;
   onDelete: (form: FormSummary, trigger: HTMLElement | null) => void;
 }) {
   const titleId = useId();
   const location = useLocation();
   const navigate = useNavigate();
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuButton = () =>
+    menuRef.current?.querySelector<HTMLElement>('[data-slot="action-menu"]') ??
+    null;
   const KindIcon = INSTANCE_MODE_ICON[form.instanceMode];
   const archived = form.archivedAt !== null;
   const place = mayPlace && !archived;
@@ -250,7 +265,7 @@ function FormCard({
       )}
       {readsAnswers && (
         <Link
-          to={responsesPath(newest.instanceId)}
+          to={formResponsesPath(form.id, newest.instanceId)}
           state={backLinkState(location, 'Formulare')}
           aria-label={`Răspunsuri la formularul ${form.title}`}
           className={cn('absolute inset-0 rounded-[inherit]', focusRingClass)}
@@ -327,9 +342,12 @@ function FormCard({
                     label: 'Răspunsuri',
                     icon: MessageSquareText,
                     onSelect: () =>
-                      void navigate(responsesPath(newest.instanceId), {
-                        state: backLinkState(location, 'Formulare'),
-                      }),
+                      void navigate(
+                        formResponsesPath(form.id, newest.instanceId),
+                        {
+                          state: backLinkState(location, 'Formulare'),
+                        },
+                      ),
                   },
                   {
                     label: 'Duplică',
@@ -348,20 +366,14 @@ function FormCard({
                         label: 'Arhivează',
                         icon: Archive,
                         disabled: busy,
-                        onSelect: () => onAction('archive', form),
+                        onSelect: () => onArchive(form, menuButton()),
                       },
                   {
                     label: 'Șterge',
                     icon: Trash2,
                     destructive: true,
                     disabled: busy || statesPending,
-                    onSelect: () =>
-                      onDelete(
-                        form,
-                        menuRef.current?.querySelector<HTMLElement>(
-                          '[data-slot="action-menu"]',
-                        ) ?? null,
-                      ),
+                    onSelect: () => onDelete(form, menuButton()),
                   },
                 ]}
               />
@@ -407,20 +419,26 @@ function FormList({
  * Administrare › Formulare (R67 §D page 1, Direction 1): the Forms the
  * viewer may place. A Group Manager or Responsible sees the Forms at or
  * below their Level, to place them from an item's own form; BC and the
- * Moderator see every Form, archived ones apart and marked, and write them:
- * Creează (the page's plus button), Editează, Duplică, Arhivează, Șterge.
- * Which Forms come back is the server's decision (`forms_read`).
+ * Moderator see every Form and write them: Creează (the page's plus
+ * button), Editează, Duplică, Arhivează, Șterge. Archived Forms, their
+ * Responses with them, are BC's archive (`?arhiva=1`), opened by the button
+ * under the last active Form (2026-12-04). Which Forms come back is the
+ * server's decision (`forms_read`).
  */
 export default function FormulareTab() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [params] = useSearchParams();
   const opened = useReceipt();
   const canWrite = useCapability('manageRoles').data === true;
   const mayPlace = useCapability('managesAnyGroup').data === true;
   const forms = useForms();
   const groups = useGroups();
   const filter = useWorkFilter(FILTER_LEVELS);
-  const groupId = chosenGroupId(filter.value);
+  // Only BC and the Moderator are given archived Forms (`forms_read`).
+  const showArchive = canWrite && wantsArchive(params);
+  // The archive is short and BC's alone: it lists every archived Form.
+  const groupId = showArchive ? undefined : chosenGroupId(filter.value);
   // Every loc the viewer reads, and under a chosen Group the ones there: a
   // separate loc by its own Group, a single set by the Groups of the items
   // carrying it now (`form_instance_list`).
@@ -449,8 +467,9 @@ export default function FormulareTab() {
   const [receipt, setReceipt] = useState<string | null>(opened);
   const [failure, setFailure] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<FormSummary | null>(null);
+  const [archiving, setArchiving] = useState<FormSummary | null>(null);
   const deleteTrigger = useRef<HTMLElement | null>(null);
-  const listId = useId();
+  const archiveTrigger = useRef<HTMLElement | null>(null);
   const archivedId = useId();
 
   // A chosen Group keeps the Forms placed on something in it: one nobody
@@ -459,9 +478,16 @@ export default function FormulareTab() {
     (form) => groupId === undefined || locsByForm.has(form.id),
   );
   const active = all.filter((form) => form.archivedAt === null);
-  const archived = all.filter((form) => form.archivedAt !== null);
+  // Every archived Form, whatever Group is chosen: the button counts them.
+  const archived = (forms.data ?? []).filter(
+    (form) => form.archivedAt !== null,
+  );
+  // Răspunsuri beside Filtrează reads the active Forms' locuri; the
+  // archive's are read from the archive.
+  const activeLocs = locsOnSide(allLocs.data ?? [], false);
+  const archivedLocs = locsOnSide(allLocs.data ?? [], true);
 
-  function run(action: Exclude<FormAction, 'delete'>, form: FormSummary) {
+  function run(action: CardAction, form: FormSummary) {
     setReceipt(null);
     setFailure(null);
     act.mutate(
@@ -474,15 +500,20 @@ export default function FormulareTab() {
             return;
           }
           setReceipt(
-            action === 'archive'
-              ? `Formularul „${form.title}” a fost arhivat. Nu mai poate fi pus nicăieri; răspunsurile lui rămân.`
-              : `Formularul „${form.title}” a fost scos din arhivă.`,
+            `Formularul „${form.title}” a fost scos din arhivă, cu răspunsurile lui.`,
           );
         },
         onError: (error) =>
           setFailure(describeFailure(error, ACTION_FAILED[action]).message),
       },
     );
+  }
+
+  function askToArchive(form: FormSummary, trigger: HTMLElement | null) {
+    setReceipt(null);
+    setFailure(null);
+    archiveTrigger.current = trigger;
+    setArchiving(form);
   }
 
   const card = {
@@ -494,6 +525,7 @@ export default function FormulareTab() {
     busy: act.isPending,
     statesPending: canWrite && states.isPending === true,
     onAction: run,
+    onArchive: askToArchive,
     onDelete: (form: FormSummary, trigger: HTMLElement | null) => {
       setReceipt(null);
       setFailure(null);
@@ -501,6 +533,87 @@ export default function FormulareTab() {
       setDeleting(form);
     },
   };
+
+  const failureLine = failure && (
+    <p role="alert" className="m-0 text-sm text-destructive">
+      {failure}
+    </p>
+  );
+
+  const loadState = forms.isPending ? (
+    <Loading label="Se încarcă formularele…" />
+  ) : forms.isError ? (
+    <ErrorState
+      error={forms.error}
+      text="Nu am putut încărca formularele."
+      onRetry={() => void forms.refetch()}
+      retrying={forms.isFetching}
+    />
+  ) : null;
+
+  const dialogs = (
+    <>
+      <FormDeleteDialog
+        form={deleting}
+        state={deleting ? states.data?.get(deleting.id) : undefined}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        returnFocus={() => deleteTrigger.current}
+        onDeleted={(form) =>
+          setReceipt(`Formularul „${form.title}” a fost șters definitiv.`)
+        }
+        onArchive={(form) => askToArchive(form, deleteTrigger.current)}
+      />
+      <FormArchiveDialog
+        form={archiving}
+        state={archiving ? states.data?.get(archiving.id) : undefined}
+        onOpenChange={(open) => {
+          if (!open) setArchiving(null);
+        }}
+        returnFocus={() => archiveTrigger.current}
+        onArchived={(form) =>
+          setReceipt(
+            `Formularul „${form.title}” a fost arhivat, cu răspunsurile lui.`,
+          )
+        }
+      />
+      {receipt && <Toast onClose={() => setReceipt(null)}>{receipt}</Toast>}
+    </>
+  );
+
+  if (showArchive)
+    return (
+      <>
+        <BackLink to={FORMULARE_PATH} label="Formulare active" />
+        <section aria-labelledby={archivedId} className="flex flex-col gap-3">
+          <SectionHeader
+            titleId={archivedId}
+            title="Arhivate"
+            control={
+              archivedLocs.length > 0 ? (
+                <Link
+                  to={responsesPath(undefined, true)}
+                  state={backLinkState(location, 'Arhivate')}
+                  className={cn(buttonVariants({ variant: 'outline' }))}
+                >
+                  <MessageSquareText aria-hidden="true" />
+                  Răspunsuri
+                </Link>
+              ) : undefined
+            }
+          />
+          {failureLine}
+          {loadState ??
+            (archived.length === 0 ? (
+              <Empty bare text="Niciun formular arhivat." />
+            ) : (
+              <FormList label="Formulare arhivate" forms={archived} {...card} />
+            ))}
+        </section>
+        {dialogs}
+      </>
+    );
 
   return (
     <>
@@ -512,19 +625,9 @@ export default function FormulareTab() {
         />
       )}
 
-      {/* The tab (on a phone, the page's title) already says Formulare:
-          BC's list is titled against Arhivate; a Group Manager's needs none. */}
-      <section
-        aria-labelledby={canWrite ? listId : undefined}
-        aria-label={canWrite ? undefined : 'Formulare'}
-        className="flex flex-col gap-3"
-      >
-        {canWrite && <SectionHeader titleId={listId} title="Active" />}
-        {failure && (
-          <p role="alert" className="m-0 text-sm text-destructive">
-            {failure}
-          </p>
-        )}
+      {/* The tab (on a phone, the page's title) already says Formulare. */}
+      <section aria-label="Formulare" className="flex flex-col gap-3">
+        {failureLine}
         <WorkFilter
           label="Filtre formulare"
           groups={filterGroups}
@@ -533,12 +636,12 @@ export default function FormulareTab() {
           alwaysShowGroups
           preferredNotice={false}
           hint="Doar formularele puse pe ceva din grupul ales: un anunț al lui sau, pentru un singur set, un anunț care îl poartă acum."
-          // Every loc the viewer reads, a Form above their Level included:
-          // a button beside Filtrează, of its size (#1231).
+          // Every active Form's loc the viewer reads, a Form above their
+          // Level included: a button beside Filtrează, of its size (#1231).
           trailing={
-            (allLocs.data?.length ?? 0) > 0 ? (
+            activeLocs.length > 0 ? (
               <Link
-                to={RESPONSES_PATH}
+                to={responsesPath()}
                 state={backLinkState(location, 'Formulare')}
                 className={cn(buttonVariants({ variant: 'outline' }))}
               >
@@ -548,58 +651,47 @@ export default function FormulareTab() {
             ) : undefined
           }
         />
-        {forms.isPending || (groupId !== undefined && groupLocs.isPending) ? (
-          <Loading label="Se încarcă formularele…" />
-        ) : groupId !== undefined && groupLocs.isError ? (
-          <ErrorState
-            error={groupLocs.error}
-            text="Nu am putut încărca formularele grupului."
-            onRetry={() => void groupLocs.refetch()}
-            retrying={groupLocs.isFetching}
-          />
-        ) : forms.isError ? (
-          <ErrorState
-            error={forms.error}
-            text="Nu am putut încărca formularele."
-            onRetry={() => void forms.refetch()}
-            retrying={forms.isFetching}
-          />
-        ) : active.length === 0 ? (
-          <Empty
-            bare
-            text={
-              groupId !== undefined
-                ? 'Niciun formular pus pe ceva din acest grup.'
-                : canWrite
-                  ? 'Niciun formular încă. Scrie primul cu „Creează formular”.'
-                  : 'Niciun formular pentru nivelul tău încă.'
-            }
-          />
-        ) : (
-          <FormList label="Formulare active" forms={active} {...card} />
+        {loadState ??
+          (groupId !== undefined && groupLocs.isPending ? (
+            <Loading label="Se încarcă formularele…" />
+          ) : groupId !== undefined && groupLocs.isError ? (
+            <ErrorState
+              error={groupLocs.error}
+              text="Nu am putut încărca formularele grupului."
+              onRetry={() => void groupLocs.refetch()}
+              retrying={groupLocs.isFetching}
+            />
+          ) : active.length === 0 ? (
+            <Empty
+              bare
+              text={
+                groupId !== undefined
+                  ? 'Niciun formular pus pe ceva din acest grup.'
+                  : !canWrite
+                    ? 'Niciun formular pentru nivelul tău încă.'
+                    : archived.length > 0
+                      ? 'Niciun formular activ. Scrie unul cu „Creează formular”.'
+                      : 'Niciun formular încă. Scrie primul cu „Creează formular”.'
+              }
+            />
+          ) : (
+            <FormList label="Formulare active" forms={active} {...card} />
+          ))}
+        {/* Under the last active Form: the archive, with its count. */}
+        {canWrite && archived.length > 0 && (
+          <Link
+            to={FORMULARE_ARCHIVE_PATH}
+            data-slot="archive-link"
+            className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
+          >
+            <Archive aria-hidden="true" />
+            Formulare arhivate
+            <Badge variant="secondary">{archived.length}</Badge>
+          </Link>
         )}
       </section>
 
-      {canWrite && archived.length > 0 && (
-        <section aria-labelledby={archivedId} className="flex flex-col gap-3">
-          <SectionHeader titleId={archivedId} title="Arhivate" />
-          <FormList label="Formulare arhivate" forms={archived} {...card} />
-        </section>
-      )}
-
-      <FormDeleteDialog
-        form={deleting}
-        state={deleting ? states.data?.get(deleting.id) : undefined}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null);
-        }}
-        returnFocus={() => deleteTrigger.current}
-        onDeleted={(form) =>
-          setReceipt(`Formularul „${form.title}” a fost șters definitiv.`)
-        }
-        onArchive={(form) => run('archive', form)}
-      />
-      {receipt && <Toast onClose={() => setReceipt(null)}>{receipt}</Toast>}
+      {dialogs}
     </>
   );
 }

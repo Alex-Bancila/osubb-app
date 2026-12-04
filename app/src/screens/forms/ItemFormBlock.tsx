@@ -58,13 +58,15 @@ function MemberLine({ view, via }: { view: FormInstanceView; via: FormVia }) {
   const item = view.items.find(
     (each) => each.kind === via.kind && each.id === via.id,
   );
-  const text = view.instance.closedAt
-    ? 'Formularul nu mai primește răspunsuri.'
-    : view.instance.answersStoppedAt
-      ? 'Răspunsurile sunt oprite deocamdată.'
-      : item && !itemTakesAnswers(item)
-        ? 'Formularul se completează după ce BC aprobă anunțul.'
-        : 'Formularul nu se poate completa acum.';
+  // 2026-12-04: an archived Form, like a closed loc, takes no answer.
+  const text =
+    view.form.archivedAt || view.instance.closedAt
+      ? 'Formularul nu mai primește răspunsuri.'
+      : view.instance.answersStoppedAt
+        ? 'Răspunsurile sunt oprite deocamdată.'
+        : item && !itemTakesAnswers(item)
+          ? 'Formularul se completează după ce BC aprobă anunțul.'
+          : 'Formularul nu se poate completa acum.';
   return <p className="m-0 text-sm text-muted-foreground">{text}</p>;
 }
 

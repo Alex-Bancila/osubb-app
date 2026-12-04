@@ -4,7 +4,8 @@ import {
   expectRoutable,
   issues,
 } from '../../test/schema-issues';
-import { fieldForReason, resourceSchema } from './resource';
+import { CommandError, reasonCopy } from '../command-reasons';
+import { fieldForReason, resourceFailure, resourceSchema } from './resource';
 
 const valid = {
   groupId: 5,
@@ -74,14 +75,14 @@ describe('resourceSchema (R67, #1238)', () => {
   it('asks an address for an address: http(s), at most 4096 characters', () => {
     expect(check({ url: '   ' })).toEqual(['url: resource_url_required']);
     expect(check({ url: 'ftp://files.example.org' })).toEqual([
-      'url: link_url_invalid',
+      'url: resource_url_invalid',
     ]);
     // The server's rule to the letter: the prefix is case-sensitive.
     expect(check({ url: 'HTTPS://example.org' })).toEqual([
-      'url: link_url_invalid',
+      'url: resource_url_invalid',
     ]);
     expect(check({ url: `https://example.org/${'a'.repeat(4096)}` })).toEqual([
-      'url: link_url_too_long',
+      'url: resource_url_too_long',
     ]);
     expect(check({ url: 'http://example.org' })).toEqual([]);
   });
@@ -105,6 +106,8 @@ describe('resourceSchema (R67, #1238)', () => {
         'group_archived',
         'title_required',
         'resource_description_too_long',
+        'resource_url_invalid',
+        'resource_url_too_long',
         'link_url_invalid',
         'link_url_too_long',
         'form_not_found',
@@ -114,5 +117,38 @@ describe('resourceSchema (R67, #1238)', () => {
         'resource_min_level_above_actor',
       ],
     );
+  });
+});
+
+describe('a refused link, in Resurse’s words (2026-12-04)', () => {
+  it('renames the server’s Attached Link reasons, whose copy says "Adresa"', () => {
+    const invalid = resourceFailure(
+      new CommandError({ code: 'PT400', message: 'link_url_invalid' }, 'x'),
+    );
+    expect((invalid as CommandError).reason).toBe('resource_url_invalid');
+    expect(reasonCopy('resource_url_invalid')).toBe(
+      'Linkul trebuie să înceapă cu http:// sau https://.',
+    );
+    expect(
+      (
+        resourceFailure(
+          new CommandError(
+            { code: 'PT400', message: 'link_url_too_long' },
+            'x',
+          ),
+        ) as CommandError
+      ).reason,
+    ).toBe('resource_url_too_long');
+    expect(reasonCopy('resource_url_too_long')).toBe(
+      'Linkul are cel mult 4096 de caractere.',
+    );
+  });
+
+  it('passes every other failure through', () => {
+    const other = new CommandError(
+      { code: 'PT400', message: 'title_too_short' },
+      'x',
+    );
+    expect(resourceFailure(other)).toBe(other);
   });
 });

@@ -621,6 +621,39 @@ describe('writing a Form (R67, #1234)', () => {
     expect(unload.defaultPrevented).toBe(false);
   });
 
+  it('offers Salvează on a saved Form only once something changed, and not after the save (2026-12-04)', async () => {
+    const user = userEvent.setup();
+    api.save.mockResolvedValue(5);
+    open('/administrare/formulare/5');
+    const title = await screen.findByRole('textbox', { name: 'Titlu' });
+    // Nothing changed: no Salvează, at the top or at the bottom.
+    expect(screen.queryByRole('button', { name: 'Salvează' })).toBeNull();
+    // Enter in a field saves nothing either.
+    await user.type(title, '{Enter}');
+    expect(api.save).not.toHaveBeenCalled();
+
+    await user.type(title, ' 2026');
+    expect(screen.getAllByRole('button', { name: 'Salvează' })).toHaveLength(2);
+    // Back to what is stored: nothing to save again.
+    await user.type(title, '{Backspace>5/}');
+    expect(screen.queryByRole('button', { name: 'Salvează' })).toBeNull();
+
+    await user.type(title, ' 2026');
+    api.forms.set(5, { ...ANSWERED, title: 'Feedback după eveniment 2026' });
+    await user.click(headerButton('Salvează'));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Modificările au fost salvate.',
+    );
+    expect(screen.queryByRole('button', { name: 'Salvează' })).toBeNull();
+  });
+
+  it('always offers Creează on a new Form', async () => {
+    open('/administrare/formulare/nou');
+    expect(
+      await screen.findAllByRole('button', { name: 'Creează' }),
+    ).toHaveLength(2);
+  });
+
   it('leaves by a link without asking once the changes are saved', async () => {
     const user = userEvent.setup();
     api.save.mockResolvedValue(5);
@@ -895,9 +928,10 @@ describe('Răspunsuri from the Form (#1231)', () => {
     open('/administrare/formulare/5');
 
     const link = await screen.findByRole('link', { name: 'Răspunsuri' });
+    // Kept to this Form's locuri (2026-12-04).
     expect(link).toHaveAttribute(
       'href',
-      '/administrare/formulare/raspunsuri/31',
+      `/administrare/formulare/raspunsuri/31?formular=${ANSWERED.id}`,
     );
     // Beside Save, never a second filled button.
     expect(link.closest('[data-slot="page-actions"]')).not.toBeNull();
@@ -905,7 +939,9 @@ describe('Răspunsuri from the Form (#1231)', () => {
 
     await user.click(link);
     const where = await screen.findByTestId('where');
-    expect(where).toHaveTextContent('/administrare/formulare/raspunsuri/31');
+    expect(where.textContent).toBe(
+      `/administrare/formulare/raspunsuri/31?formular=${ANSWERED.id}`,
+    );
     expect(JSON.parse(where.dataset.state ?? 'null')).toEqual({
       from: { to: '/administrare/formulare/5', label: ANSWERED.title },
     });
@@ -931,7 +967,10 @@ describe('Răspunsuri from the Form (#1231)', () => {
     open('/administrare/formulare/5');
     expect(
       await screen.findByRole('link', { name: 'Răspunsuri' }),
-    ).toHaveAttribute('href', '/administrare/formulare/raspunsuri/31');
+    ).toHaveAttribute(
+      'href',
+      `/administrare/formulare/raspunsuri/31?formular=${ANSWERED.id}`,
+    );
   });
 });
 

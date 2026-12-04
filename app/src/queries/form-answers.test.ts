@@ -67,6 +67,7 @@ describe('form_instance_view, read (R67, #1235)', () => {
         title: 'Feedback',
         description: null,
         instance_mode: 'single',
+        archived_at: '2026-12-04T10:00:00Z',
       },
       questions: [
         {
@@ -141,6 +142,8 @@ describe('form_instance_view, read (R67, #1235)', () => {
       answersStoppedAt: '2026-12-02T08:00:00Z',
     });
     expect(view.form.instanceMode).toBe('single');
+    // Archived with its Responses (2026-12-04).
+    expect(view.form.archivedAt).toBe('2026-12-04T10:00:00Z');
     expect(view.questions.map((question) => question.id)).toEqual([1, 2]);
     expect(view.questions[1]?.options.map((option) => option.label)).toEqual([
       'Luni',
@@ -290,6 +293,7 @@ describe('the locuri the viewer reads', () => {
           item_kind: 'event',
           item_id: 4,
           dated_at: '2026-12-09T16:00:00Z',
+          form_archived_at: null,
         },
         {
           instance_id: 38,
@@ -305,6 +309,7 @@ describe('the locuri the viewer reads', () => {
           item_kind: null,
           item_id: null,
           dated_at: '2026-11-02T10:00:00Z',
+          form_archived_at: '2026-12-04T10:00:00Z',
         },
       ],
       error: null,
@@ -328,6 +333,7 @@ describe('the locuri the viewer reads', () => {
         responseCount: 12,
         item: { kind: 'event', id: 4 },
         datedAt: '2026-12-09T16:00:00Z',
+        formArchivedAt: null,
       }),
       expect.objectContaining({
         instanceId: 38,
@@ -335,6 +341,8 @@ describe('the locuri the viewer reads', () => {
         label: null,
         groupId: null,
         item: null,
+        // An archived Form's loc, its Responses with it (2026-12-04).
+        formArchivedAt: '2026-12-04T10:00:00Z',
       }),
     ]);
     await fetchFormInstances();

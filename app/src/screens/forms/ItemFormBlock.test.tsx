@@ -46,6 +46,7 @@ function view(extra: Partial<FormInstanceView> = {}): FormInstanceView {
       title: 'Feedback după eveniment',
       description: null,
       instanceMode: 'separate',
+      archivedAt: null,
     },
     questions: [],
     items: [
@@ -151,6 +152,16 @@ describe('The Form on an item (R67 §D, #1235)', () => {
     });
     show();
     expect(block()).toHaveTextContent(text);
+    expect(within(block()).queryByRole('link')).toBeNull();
+  });
+
+  it('says an archived Form takes no more answers (2026-12-04)', () => {
+    api.view = view({
+      canAnswer: false,
+      form: { ...view().form, archivedAt: '2026-12-04T10:00:00Z' },
+    });
+    show();
+    expect(block()).toHaveTextContent('Formularul nu mai primește răspunsuri.');
     expect(within(block()).queryByRole('link')).toBeNull();
   });
 

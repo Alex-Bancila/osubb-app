@@ -134,6 +134,7 @@ function view(extra: Partial<FormInstanceView> = {}): FormInstanceView {
       title: 'Feedback după eveniment',
       description: 'Durează două minute.',
       instanceMode: 'separate',
+      archivedAt: null,
     },
     questions: [NAME, IDEAS, DAY, TOPICS, RATING],
     items: [
@@ -521,6 +522,18 @@ describe('Answering a Form (R67 §D page 4, #1235)', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  it('says an archived Form takes no more answers, with no form to fill (2026-12-04)', () => {
+    state.view = view({
+      canAnswer: false,
+      form: { ...view().form, archivedAt: '2026-12-04T10:00:00Z' },
+    });
+    show();
+    const closed = document.querySelector('[data-slot="form-closed"]');
+    expect(closed).toHaveTextContent('Formularul nu mai primește răspunsuri');
+    expect(closed).toHaveTextContent('A fost arhivat de BC.');
+    expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
+  });
+
   it('says answers are stopped for now', () => {
     state.view = view({
       canAnswer: false,
@@ -740,6 +753,20 @@ describe('an Event’s Form, after the code (R67 §D page 8, #1242)', () => {
     ).toHaveTextContent(
       'Formularul s-a închis la vin., 4 dec. 2020 · 23:59, fără răspunsul tău.',
     );
+    expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
+  });
+
+  it('says on the Event’s loc that its Form was archived (2026-12-04)', () => {
+    state.view = view({
+      form: { ...view().form, archivedAt: '2026-12-04T10:00:00Z' },
+      items: [EVENT_ITEM],
+      canAnswer: false,
+    });
+    state.presence = present();
+    show('/formular/31?eveniment=12');
+    expect(
+      document.querySelector('[data-slot="form-closed"]'),
+    ).toHaveTextContent('A fost arhivat de BC.');
     expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
   });
 

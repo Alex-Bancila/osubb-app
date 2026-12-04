@@ -231,6 +231,7 @@ function view(
       title: 'Feedback după eveniment',
       description: null,
       instanceMode: 'separate',
+      archivedAt: null,
     },
     questions: [DAY, TOPICS, RATING, IDEAS],
     items: [],
@@ -258,6 +259,7 @@ function loc(
     answersStoppedAt: null,
     createdAt: '2026-12-01T10:00:00Z',
     datedAt: '2026-12-01T10:00:00Z',
+    formArchivedAt: null,
     responseCount: 20,
     item: { kind: 'announcement', id: instanceId },
     ...extra,
@@ -366,6 +368,7 @@ describe('Răspunsuri by question (R67 §D page 3, #1235)', () => {
         item: { kind: 'event', id: 9 },
         label: 'Ședința de mâine',
         datedAt: '2026-12-09T16:00:00Z',
+        formArchivedAt: null,
         responseCount: 0,
       }),
       loc(41),
@@ -583,7 +586,9 @@ describe('Răspunsuri: who answered what', () => {
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Întrebare' }));
     await user.click(screen.getByRole('combobox', { name: 'Întrebarea' }));
-    await user.click(screen.getByRole('option', { name: /Ce ai schimba/ }));
+    await user.click(
+      await screen.findByRole('option', { name: /Ce ai schimba/ }),
+    );
     expect(
       within(list()).getAllByRole('button', {
         name: 'Profilul membrului Ana Pop',
@@ -664,6 +669,7 @@ describe('Răspunsuri: the loc picker (R67, decision 4)', () => {
         item: { kind: 'event', id: 9 },
         label: 'Training',
         datedAt: '2026-12-09T16:00:00Z',
+        formArchivedAt: null,
       }),
       loc(40, {
         closedAt: '2026-12-02T08:00:00Z',
@@ -732,6 +738,206 @@ describe('Răspunsuri: the loc picker (R67, decision 4)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Nu poți citi răspunsurile acestui loc.',
     );
+  });
+});
+
+describe('Răspunsuri of one Form, opened from it (2026-12-04)', () => {
+  // Alex, 2026-12-04: from a Form only its locuri; from Formulare all.
+  const SINGLE_FORM: FormInstanceView['form'] = {
+    id: 9,
+    title: 'Chestionar anual',
+    description: null,
+    instanceMode: 'single',
+    archivedAt: null,
+  };
+  beforeEach(() => {
+    api.readsEverything = true;
+    api.locs = [
+      loc(41),
+      loc(40, { closedAt: '2026-12-02T08:00:00Z', responseCount: 1 }),
+      loc(38, {
+        formId: 9,
+        formTitle: 'Chestionar anual',
+        instanceMode: 'single',
+        label: null,
+        groupId: null,
+        item: null,
+        responseCount: 3,
+      }),
+    ];
+    api.views.set(
+      38,
+      view(
+        38,
+        { form: SINGLE_FORM, responseCount: 3 },
+        { label: null, groupId: null, formId: 9 },
+      ),
+    );
+    api.results.set(38, { ...RESULTS, responseCount: 3 });
+  });
+
+  it('lists only that Form’s locuri', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/41?formular=7');
+    expect(
+      (
+        await optionNames(
+          user,
+          screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
+        )
+      ).map((name) => name.slice(0, 'Anunțul 41'.length)),
+    ).toEqual(['Anunțul 41', 'Anunțul 40']);
+  });
+
+  it('lists every loc when opened from Formulare', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/41');
+    expect(
+      await optionNames(
+        user,
+        screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
+      ),
+    ).toHaveLength(3);
+  });
+
+  it('shows a single set alone, with no picker', () => {
+    show('/administrare/formulare/raspunsuri/38?formular=9');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Chestionar anual' }),
+    ).toBeVisible();
+    expect(screen.getByText(/Un singur set de răspunsuri:/)).toBeVisible();
+    expect(
+      screen.queryByRole('combobox', { name: 'Răspunsurile de la' }),
+    ).toBeNull();
+  });
+
+  it('opens on that Form’s newest loc when none is named, though another Form’s is newer', () => {
+    show('/administrare/formulare/raspunsuri?formular=9');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Chestionar anual' }),
+    ).toBeVisible();
+  });
+
+  it('keeps to the Form when another of its locuri is chosen', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/41?formular=7');
+    await user.click(
+      screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
+    );
+    await user.click(
+      await screen.findByRole('option', { name: /^Anunțul 40/ }),
+    );
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      '/administrare/formulare/raspunsuri/40?formular=7',
+    );
+  });
+
+  it('says so when the Form is on no loc the viewer reads', () => {
+    show('/administrare/formulare/raspunsuri?formular=12');
+    expect(
+      screen.getByText(
+        'Formularul nu e pus încă pe niciun loc ale cărui răspunsuri le citești.',
+      ),
+    ).toBeVisible();
+  });
+});
+
+describe('Răspunsuri of an archived Form (2026-12-04)', () => {
+  const ARCHIVED_AT = '2026-12-03T10:00:00Z';
+  const archivedLoc = (id: number) =>
+    loc(id, {
+      formId: 9,
+      formTitle: 'Sondaj vechi',
+      formArchivedAt: ARCHIVED_AT,
+      datedAt: '2026-12-03T09:00:00Z',
+    });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
+    // BC reads the archive; the newest loc by date is the archived Form's.
+    api.readsEverything = true;
+    api.locs = [archivedLoc(51), archivedLoc(50), loc(41)];
+    const archivedView = (id: number) =>
+      view(id, {
+        form: {
+          id: 9,
+          title: 'Sondaj vechi',
+          description: null,
+          instanceMode: 'separate',
+          archivedAt: ARCHIVED_AT,
+        },
+        canManageAnswers: false,
+      });
+    api.views.set(51, archivedView(51));
+    api.views.set(50, archivedView(50));
+    api.results.set(51, RESULTS);
+    api.results.set(50, RESULTS);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const header = () =>
+    document.querySelector('[data-slot=page-header]') as HTMLElement;
+
+  it('keeps an archived Form’s locuri out of Răspunsuri, which opens on the newest active loc', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri');
+    const combo = screen.getByRole('combobox', { name: 'Răspunsurile de la' });
+    expect(combo).toHaveTextContent('Anunțul 41');
+    expect(await optionNames(user, combo)).toEqual([
+      expect.stringMatching(/^Anunțul 41/),
+    ]);
+    expect(within(header()).queryByText('Arhivat')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Formulare' })).toHaveAttribute(
+      'href',
+      '/administrare/formulare',
+    );
+  });
+
+  it('opens the archive’s newest loc from ?arhiva=1, marked, with only its locuri and the way back to Arhivate', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri?arhiva=1');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Sondaj vechi' }),
+    ).toBeVisible();
+    expect(within(header()).getByText('Arhivat')).toBeVisible();
+    expect(screen.getByText(/^Formular arhivat pe/)).toHaveTextContent(
+      'Formular arhivat pe joi, 3 dec.: nu mai primește răspunsuri, iar răspunsurile lui le citesc doar BC și Moderatorul.',
+    );
+    const combo = screen.getByRole('combobox', { name: 'Răspunsurile de la' });
+    expect(combo).toHaveTextContent('Anunțul 51');
+    expect(await optionNames(user, combo)).toEqual([
+      expect.stringMatching(/^Anunțul 51/),
+      expect.stringMatching(/^Anunțul 50/),
+    ]);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('link', { name: 'Arhivate' })).toHaveAttribute(
+      'href',
+      '/administrare/formulare?arhiva=1',
+    );
+  });
+
+  it('reads a named archived loc on the archive’s side', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/50');
+    expect(within(header()).getByText('Arhivat')).toBeVisible();
+    expect(
+      await optionNames(
+        user,
+        screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
+      ),
+    ).toEqual([
+      expect.stringMatching(/^Anunțul 51/),
+      expect.stringMatching(/^Anunțul 50/),
+    ]);
+  });
+
+  it('says so when no archived Form has a loc', () => {
+    api.locs = [loc(41)];
+    show('/administrare/formulare/raspunsuri?arhiva=1');
+    expect(
+      screen.getByText('Niciun formular arhivat nu are locuri.'),
+    ).toBeVisible();
   });
 });
 
@@ -894,6 +1100,7 @@ describe('Răspunsuri of a single set (R67, decisions 5 and 7)', () => {
             title: 'Chestionar anual',
             description: null,
             instanceMode: 'single',
+            archivedAt: null,
           },
           responseCount: 3,
         },
@@ -929,33 +1136,60 @@ describe('Răspunsuri of a single set (R67, decisions 5 and 7)', () => {
     ]);
   });
 
-  it('says it is one set, counts per item and per Group, and that a Member in several Groups counts in each', () => {
+  it('says it is one set, and counts where they answered and their Groups as a question’s options, with what each counts (2026-12-04)', () => {
     show('/administrare/formulare/raspunsuri/38');
     expect(document.body).toHaveTextContent(
       'Un singur set de răspunsuri: vin din toate locurile unde e pus formularul.',
     );
-    const counts = document.querySelector(
-      '[data-slot="single-set-counts"]',
+    const places = document.querySelector(
+      '[data-slot="single-set-places"]',
     ) as HTMLElement;
-    const items = within(counts)
-      .getByRole('heading', { name: 'Pe locuri' })
-      .closest('section') as HTMLElement;
     expect(
-      within(items)
+      within(places).getByRole('heading', {
+        level: 3,
+        name: 'Unde au răspuns',
+      }),
+    ).toBeVisible();
+    expect(places).toHaveTextContent(
+      '3 răspunsuri · anunțul sau resursa din care au deschis formularul',
+    );
+    expect(
+      within(places)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Anunț: Training IT2', 'Anunț șters1']);
-    const groups = within(counts)
-      .getByRole('heading', { name: 'Pe grupuri' })
-      .closest('section') as HTMLElement;
+    ).toEqual(['Anunț „Training IT”2 · 67%', 'Anunț șters1 · 33%']);
+    const groups = document.querySelector(
+      '[data-slot="single-set-groups"]',
+    ) as HTMLElement;
+    expect(
+      within(groups).getByRole('heading', {
+        level: 3,
+        name: 'Cine a răspuns, pe grupuri',
+      }),
+    ).toBeVisible();
+    expect(groups).toHaveTextContent(
+      '3 răspunsuri · grupurile în care era fiecare când a răspuns',
+    );
     expect(
       within(groups)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['IT2', 'PR2']);
+    ).toEqual(['IT2 · 67%', 'PR2 · 67%']);
     expect(groups).toHaveTextContent(
-      'Un membru din mai multe grupuri e numărat în fiecare.',
+      'Cine e în mai multe grupuri e numărat la fiecare: procentele nu adună 100%.',
     );
+  });
+
+  it('counts only in Rezumat, not by question or by person (2026-12-04)', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/38');
+    expect(
+      document.querySelector('[data-slot="single-set-places"]'),
+    ).not.toBeNull();
+    for (const mode of ['Întrebare', 'Persoană']) {
+      await user.click(screen.getByRole('button', { name: mode }));
+      expect(document.querySelector('[data-slot^="single-set-"]')).toBeNull();
+    }
   });
 
   it('adds by person the Groups then and the item the Response came through', async () => {
@@ -978,9 +1212,7 @@ describe('Răspunsuri of a single set (R67, decisions 5 and 7)', () => {
   it('shows no per-item counts on a separate loc', () => {
     api.readsEverything = false;
     show('/administrare/formulare/raspunsuri/41');
-    expect(
-      document.querySelector('[data-slot="single-set-counts"]'),
-    ).toBeNull();
+    expect(document.querySelector('[data-slot^="single-set-"]')).toBeNull();
   });
 });
 

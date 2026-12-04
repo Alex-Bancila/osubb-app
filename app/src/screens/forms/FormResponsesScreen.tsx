@@ -11,7 +11,6 @@ import {
   Page,
   PageHeader,
   SegmentedToggle,
-  SubHeading,
   type SegmentedOption,
 } from '../../components/layout';
 import {
@@ -42,10 +41,22 @@ import {
   type FormInstanceView,
 } from '../../queries/form-answers';
 import { SheetCard } from '../administrare/formulare/QuestionCard';
-import { FORMULARE_PATH } from '../administrare/formulare/form-text';
-import { ITEM_PAGE, locToRead, responsesPath, routeId } from './form-paths';
+import {
+  FORMULARE_ARCHIVE_PATH,
+  FORMULARE_PATH,
+} from '../administrare/formulare/form-text';
+import {
+  formResponsesPath,
+  ITEM_PAGE,
+  locsOnSide,
+  locToRead,
+  responsesFormScope,
+  responsesPath,
+  routeId,
+  wantsArchive,
+} from './form-paths';
 import { answersLabel } from './forms-text';
-import { QuestionResultCard } from './QuestionResults';
+import { OptionBar, QuestionResultCard } from './QuestionResults';
 import { ResponsesByPerson } from './ResponsesByPerson';
 import { Stepper } from './Stepper';
 
@@ -136,10 +147,13 @@ function LocPicker({
   view,
   locs,
   onPick,
+  oneForm,
 }: {
   view: FormInstanceView;
   locs: readonly FormInstanceSummary[];
   onPick: (instanceId: number) => void;
+  /** The page keeps to this loc's Form: its one set needs no picker. */
+  oneForm: boolean;
 }) {
   const pickerId = useId();
   const listed = locs.some((loc) => loc.instanceId === view.instance.id);
@@ -160,72 +174,119 @@ function LocPicker({
   const single = view.form.instanceMode === 'single';
   return (
     <div className="grid gap-3 sm:max-w-md">
+      {view.form.archivedAt && (
+        <p
+          data-slot="archived-form"
+          className="m-0 text-sm text-muted-foreground"
+        >
+          Formular arhivat pe {formatBucharestShortDay(view.form.archivedAt)}:
+          nu mai primește răspunsuri, iar răspunsurile lui le citesc doar BC și
+          Moderatorul.
+        </p>
+      )}
       {single && (
         <p className="m-0 text-sm text-muted-foreground">
           Un singur set de răspunsuri: vin din toate locurile unde e pus
           formularul. Le citesc doar BC și Moderatorul.
         </p>
       )}
-      <div className="grid gap-1.5">
-        <label htmlFor={pickerId} className="text-sm font-semibold">
-          Răspunsurile de la
-        </label>
-        <Select
-          id={pickerId}
-          value={String(view.instance.id)}
-          onValueChange={(value) => onPick(Number(value))}
-          options={options}
-        />
-      </div>
+      {!(oneForm && single && options.length === 1) && (
+        <div className="grid gap-1.5">
+          <label htmlFor={pickerId} className="text-sm font-semibold">
+            Răspunsurile de la
+          </label>
+          <Select
+            id={pickerId}
+            value={String(view.instance.id)}
+            onValueChange={(value) => onPick(Number(value))}
+            options={options}
+          />
+        </div>
+      )}
     </div>
   );
 }
 
-/** A single set's answers per item and per Group, above the answers. */
+/** One of a single set's counts, drawn as a question's result is. */
+function CountCard({
+  slot,
+  title,
+  what,
+  total,
+  rows,
+  note,
+}: {
+  slot: string;
+  title: string;
+  what: string;
+  total: number;
+  rows: readonly { key: string; label: string; count: number }[];
+  note?: string;
+}) {
+  return (
+    <SheetCard data-slot={slot} className="grid gap-4">
+      <header className="grid gap-1">
+        <h3 className="m-0 text-base font-bold">{title}</h3>
+        <p className="m-0 text-sm text-muted-foreground">
+          {answersLabel(total)} · {what}
+        </p>
+      </header>
+      <ul className="m-0 grid list-none gap-3 p-0">
+        {rows.map((row) => (
+          <OptionBar
+            key={row.key}
+            label={row.label}
+            count={row.count}
+            answered={total}
+          />
+        ))}
+      </ul>
+      {note && <p className="m-0 text-xs text-muted-foreground">{note}</p>}
+    </SheetCard>
+  );
+}
+
+/**
+ * A single set's answers by where they came from and by the Groups of
+ * those who sent them, at the top of Rezumat only (2026-12-04): drawn as a
+ * question's options are, so a count reads the same everywhere.
+ */
 function SingleSetCounts({ results }: { results: FormInstanceResults }) {
   const items = results.items ?? [];
   const groups = results.groups ?? [];
-  if (items.length === 0 && groups.length === 0) return null;
+  const total = results.responseCount;
   return (
-    <SheetCard data-slot="single-set-counts" className="grid gap-6">
+    <>
       {items.length > 0 && (
-        <section className="grid gap-2">
-          <SubHeading variant="label">Pe locuri</SubHeading>
-          <ul className="m-0 grid list-none gap-1 p-0 text-sm">
-            {items.map((item, index) => (
-              <li
-                key={`${item.via?.kind ?? 'gone'}-${item.via?.id ?? index}`}
-                className="flex justify-between gap-3"
-              >
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {item.via ? `${ITEM_PAGE[item.via.kind].noun}: ` : ''}
-                  {item.label}
-                </span>
-                <span className="shrink-0 tabular-nums">{item.count}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <CountCard
+          slot="single-set-places"
+          title="Unde au răspuns"
+          what="anunțul sau resursa din care au deschis formularul"
+          total={total}
+          rows={items.map((item, index) => ({
+            key: `${item.via?.kind ?? 'gone'}-${item.via?.id ?? index}`,
+            label: item.via
+              ? `${ITEM_PAGE[item.via.kind].noun} „${item.label}”`
+              : item.label,
+            count: item.count,
+          }))}
+        />
       )}
       {groups.length > 0 && (
-        <section className="grid gap-2">
-          <SubHeading variant="label">Pe grupuri</SubHeading>
-          <ul className="m-0 grid list-none gap-1 p-0 text-sm">
-            {groups.map((group) => (
-              <li key={group.groupId} className="flex justify-between gap-3">
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {group.name}
-                </span>
-                <span className="shrink-0 tabular-nums">{group.count}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="m-0 text-xs text-muted-foreground">
-            Un membru din mai multe grupuri e numărat în fiecare.
-          </p>
-        </section>
+        <CountCard
+          slot="single-set-groups"
+          title="Cine a răspuns, pe grupuri"
+          what="grupurile în care era fiecare când a răspuns"
+          total={total}
+          rows={groups.map((group) => ({
+            key: String(group.groupId),
+            label: group.name,
+            count: group.count,
+          }))}
+          note="Cine e în mai multe grupuri e numărat la fiecare: procentele nu adună 100%."
+        />
       )}
-    </SheetCard>
+    </>
   );
 }
 
@@ -385,6 +446,9 @@ function Summary({
     return <Empty text="Formularul nu are întrebări." />;
   return (
     <div className="grid gap-3">
+      {view.form.instanceMode === 'single' && results && (
+        <SingleSetCounts results={results} />
+      )}
       {view.questions.map((question) => (
         <QuestionResultCard
           key={question.id}
@@ -422,9 +486,6 @@ function LocAnswers({
   const data = results.data ?? undefined;
   return (
     <>
-      {view.form.instanceMode === 'single' && data && (
-        <SingleSetCounts results={data} />
-      )}
       {mode === 'rezumat' && <Summary view={view} results={data} />}
       {mode === 'intrebare' && <ByQuestion view={view} results={data} />}
       {mode === 'persoana' && <ResponsesByPerson view={view} />}
@@ -448,12 +509,32 @@ export default function FormResponsesScreen() {
   const navigate = useNavigate();
   const mode = readView(params.get('vedere'));
   const locs = useFormInstances();
+  // An archived Form's locuri are in the archive with it (2026-12-04): with
+  // no loc named, the address says which side to open; a named loc's own
+  // Form decides once it is read.
+  const askedArchive = wantsArchive(params);
+  // Opened from a Form, the page keeps to its locuri (2026-12-04), all on
+  // the Form's side of the archive; from Formulare, it lists every loc.
+  const formScope = responsesFormScope(params);
+  const listed =
+    formScope === null
+      ? (locs.data ?? [])
+      : (locs.data ?? []).filter((loc) => loc.formId === formScope);
   // The newest loc with answers, as Formulare and the editor open it: by
   // date, the newest may be an Event still to come, with nothing to read.
-  const newest = locToRead(locs.data ?? [])?.instanceId ?? null;
+  const newest =
+    locToRead(formScope === null ? locsOnSide(listed, askedArchive) : listed)
+      ?.instanceId ?? null;
   const instanceId = rawId === undefined ? newest : routed;
   const view = useFormInstanceView(instanceId);
-  const back = <BackLink to={FORMULARE_PATH} label="Formulare" />;
+  const archived =
+    (view.data?.form.archivedAt ?? null) !== null ||
+    (view.data === undefined && askedArchive);
+  const back = archived ? (
+    <BackLink to={FORMULARE_ARCHIVE_PATH} label="Arhivate" />
+  ) : (
+    <BackLink to={FORMULARE_PATH} label="Formulare" />
+  );
 
   const pick = (next: number) =>
     void navigate(
@@ -465,7 +546,12 @@ export default function FormResponsesScreen() {
     <PageHeader
       title={title}
       badge={
-        count === undefined ? undefined : <Badge>{answersLabel(count)}</Badge>
+        count === undefined && !archived ? undefined : (
+          <>
+            {count !== undefined && <Badge>{answersLabel(count)}</Badge>}
+            {archived && <Badge variant="secondary">Arhivat</Badge>}
+          </>
+        )
       }
     />
   );
@@ -489,7 +575,15 @@ export default function FormResponsesScreen() {
       <Page width="reading">
         {back}
         {header('Răspunsuri')}
-        <Empty text="Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul sau resursa pe care e pus un formular, BC și Moderatorul." />
+        <Empty
+          text={
+            formScope !== null
+              ? 'Formularul nu e pus încă pe niciun loc ale cărui răspunsuri le citești.'
+              : askedArchive
+                ? 'Niciun formular arhivat nu are locuri.'
+                : 'Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul sau resursa pe care e pus un formular, BC și Moderatorul.'
+          }
+        />
       </Page>
     );
 
@@ -552,15 +646,22 @@ export default function FormResponsesScreen() {
     <Page width="reading">
       {back}
       {header(data.form.title, data.responseCount ?? 0)}
-      <LocPicker view={data} locs={locs.data ?? []} onPick={pick} />
+      <LocPicker
+        view={data}
+        locs={locsOnSide(listed, data.form.archivedAt !== null)}
+        onPick={pick}
+        oneForm={formScope !== null}
+      />
       {data.instance.closedAt && (
         <ClosedLoc
           view={data}
           onDeleted={() =>
-            void navigate(responsesPath(), {
-              replace: true,
-              state: location.state,
-            })
+            void navigate(
+              formScope === null
+                ? responsesPath()
+                : formResponsesPath(formScope),
+              { replace: true, state: location.state },
+            )
           }
         />
       )}
