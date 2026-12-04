@@ -891,6 +891,7 @@ describe('Răspunsuri from the Form (#1231)', () => {
   it('opens the newest loc, with a way back to the Form', async () => {
     const user = userEvent.setup();
     api.locs = new Map([[ANSWERED.id, [31, 12]]]);
+    api.inUse = new Set([ANSWERED.id]);
     open('/administrare/formulare/5');
 
     const link = await screen.findByRole('link', { name: 'Răspunsuri' });
@@ -914,6 +915,23 @@ describe('Răspunsuri from the Form (#1231)', () => {
     open('/administrare/formulare/5');
     await screen.findByRole('textbox', { name: 'Titlu' });
     expect(screen.queryByRole('link', { name: 'Răspunsuri' })).toBeNull();
+  });
+
+  it('is not offered while nothing could be read there: a single Form placed nowhere and unanswered', async () => {
+    api.forms.set(6, { ...ANSWERED, id: 6, instanceMode: 'single' });
+    api.locs = new Map([[6, [60]]]);
+    open('/administrare/formulare/6');
+    await screen.findByRole('textbox', { name: 'Titlu' });
+    expect(screen.queryByRole('link', { name: 'Răspunsuri' })).toBeNull();
+  });
+
+  it('is offered on an answered Form even once nothing carries it', async () => {
+    api.locked = new Set([ANSWERED.id]);
+    api.locs = new Map([[ANSWERED.id, [31]]]);
+    open('/administrare/formulare/5');
+    expect(
+      await screen.findByRole('link', { name: 'Răspunsuri' }),
+    ).toHaveAttribute('href', '/administrare/formulare/raspunsuri/31');
   });
 });
 

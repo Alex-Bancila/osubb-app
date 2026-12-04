@@ -244,9 +244,10 @@ function FormEditor({
   const validation = useFormValidation(formSchema, input, fieldForReason);
   const busy = save.isPending || action.isPending;
   const isNew = form === null;
-  // Răspunsuri from the Form itself: its newest loc (#1231).
+  // Răspunsuri from the Form itself: its newest loc (#1231), once there is
+  // something to read there -- a single Form has its one loc from the start.
   const locs = useFormInstances({ formId: form?.id ?? 0 }, form !== null);
-  const newestLoc = form ? locs.data?.[0] : undefined;
+  const newestLoc = form && (locked || inUse) ? locs.data?.[0] : undefined;
   // While a save runs the draft holds still: what is read back (or the page
   // a new Form opens on) replaces it, and a change made meanwhile would be
   // lost without the page asking.
