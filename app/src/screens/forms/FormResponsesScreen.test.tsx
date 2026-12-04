@@ -1136,33 +1136,60 @@ describe('Răspunsuri of a single set (R67, decisions 5 and 7)', () => {
     ]);
   });
 
-  it('says it is one set, counts per item and per Group, and that a Member in several Groups counts in each', () => {
+  it('says it is one set, and counts where they answered and their Groups as a question’s options, with what each counts (2026-12-04)', () => {
     show('/administrare/formulare/raspunsuri/38');
     expect(document.body).toHaveTextContent(
       'Un singur set de răspunsuri: vin din toate locurile unde e pus formularul.',
     );
-    const counts = document.querySelector(
-      '[data-slot="single-set-counts"]',
+    const places = document.querySelector(
+      '[data-slot="single-set-places"]',
     ) as HTMLElement;
-    const items = within(counts)
-      .getByRole('heading', { name: 'Pe locuri' })
-      .closest('section') as HTMLElement;
     expect(
-      within(items)
+      within(places).getByRole('heading', {
+        level: 3,
+        name: 'Unde au răspuns',
+      }),
+    ).toBeVisible();
+    expect(places).toHaveTextContent(
+      '3 răspunsuri · anunțul sau resursa din care au deschis formularul',
+    );
+    expect(
+      within(places)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Anunț: Training IT2', 'Anunț șters1']);
-    const groups = within(counts)
-      .getByRole('heading', { name: 'Pe grupuri' })
-      .closest('section') as HTMLElement;
+    ).toEqual(['Anunț „Training IT”2 · 67%', 'Anunț șters1 · 33%']);
+    const groups = document.querySelector(
+      '[data-slot="single-set-groups"]',
+    ) as HTMLElement;
+    expect(
+      within(groups).getByRole('heading', {
+        level: 3,
+        name: 'Cine a răspuns, pe grupuri',
+      }),
+    ).toBeVisible();
+    expect(groups).toHaveTextContent(
+      '3 răspunsuri · grupurile în care era fiecare când a răspuns',
+    );
     expect(
       within(groups)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['IT2', 'PR2']);
+    ).toEqual(['IT2 · 67%', 'PR2 · 67%']);
     expect(groups).toHaveTextContent(
-      'Un membru din mai multe grupuri e numărat în fiecare.',
+      'Cine e în mai multe grupuri e numărat la fiecare: procentele nu adună 100%.',
     );
+  });
+
+  it('counts only in Rezumat, not by question or by person (2026-12-04)', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/38');
+    expect(
+      document.querySelector('[data-slot="single-set-places"]'),
+    ).not.toBeNull();
+    for (const mode of ['Întrebare', 'Persoană']) {
+      await user.click(screen.getByRole('button', { name: mode }));
+      expect(document.querySelector('[data-slot^="single-set-"]')).toBeNull();
+    }
   });
 
   it('adds by person the Groups then and the item the Response came through', async () => {
@@ -1185,9 +1212,7 @@ describe('Răspunsuri of a single set (R67, decisions 5 and 7)', () => {
   it('shows no per-item counts on a separate loc', () => {
     api.readsEverything = false;
     show('/administrare/formulare/raspunsuri/41');
-    expect(
-      document.querySelector('[data-slot="single-set-counts"]'),
-    ).toBeNull();
+    expect(document.querySelector('[data-slot^="single-set-"]')).toBeNull();
   });
 });
 

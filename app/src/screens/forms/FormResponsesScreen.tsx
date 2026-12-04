@@ -11,7 +11,6 @@ import {
   Page,
   PageHeader,
   SegmentedToggle,
-  SubHeading,
   type SegmentedOption,
 } from '../../components/layout';
 import {
@@ -57,7 +56,7 @@ import {
   wantsArchive,
 } from './form-paths';
 import { answersLabel } from './forms-text';
-import { QuestionResultCard } from './QuestionResults';
+import { OptionBar, QuestionResultCard } from './QuestionResults';
 import { ResponsesByPerson } from './ResponsesByPerson';
 import { Stepper } from './Stepper';
 
@@ -208,51 +207,86 @@ function LocPicker({
   );
 }
 
-/** A single set's answers per item and per Group, above the answers. */
+/** One of a single set's counts, drawn as a question's result is. */
+function CountCard({
+  slot,
+  title,
+  what,
+  total,
+  rows,
+  note,
+}: {
+  slot: string;
+  title: string;
+  what: string;
+  total: number;
+  rows: readonly { key: string; label: string; count: number }[];
+  note?: string;
+}) {
+  return (
+    <SheetCard data-slot={slot} className="grid gap-4">
+      <header className="grid gap-1">
+        <h3 className="m-0 text-base font-bold">{title}</h3>
+        <p className="m-0 text-sm text-muted-foreground">
+          {answersLabel(total)} · {what}
+        </p>
+      </header>
+      <ul className="m-0 grid list-none gap-3 p-0">
+        {rows.map((row) => (
+          <OptionBar
+            key={row.key}
+            label={row.label}
+            count={row.count}
+            answered={total}
+          />
+        ))}
+      </ul>
+      {note && <p className="m-0 text-xs text-muted-foreground">{note}</p>}
+    </SheetCard>
+  );
+}
+
+/**
+ * A single set's answers by where they came from and by the Groups of
+ * those who sent them, at the top of Rezumat only (2026-12-04): drawn as a
+ * question's options are, so a count reads the same everywhere.
+ */
 function SingleSetCounts({ results }: { results: FormInstanceResults }) {
   const items = results.items ?? [];
   const groups = results.groups ?? [];
-  if (items.length === 0 && groups.length === 0) return null;
+  const total = results.responseCount;
   return (
-    <SheetCard data-slot="single-set-counts" className="grid gap-6">
+    <>
       {items.length > 0 && (
-        <section className="grid gap-2">
-          <SubHeading variant="label">Pe locuri</SubHeading>
-          <ul className="m-0 grid list-none gap-1 p-0 text-sm">
-            {items.map((item, index) => (
-              <li
-                key={`${item.via?.kind ?? 'gone'}-${item.via?.id ?? index}`}
-                className="flex justify-between gap-3"
-              >
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {item.via ? `${ITEM_PAGE[item.via.kind].noun}: ` : ''}
-                  {item.label}
-                </span>
-                <span className="shrink-0 tabular-nums">{item.count}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <CountCard
+          slot="single-set-places"
+          title="Unde au răspuns"
+          what="anunțul sau resursa din care au deschis formularul"
+          total={total}
+          rows={items.map((item, index) => ({
+            key: `${item.via?.kind ?? 'gone'}-${item.via?.id ?? index}`,
+            label: item.via
+              ? `${ITEM_PAGE[item.via.kind].noun} „${item.label}”`
+              : item.label,
+            count: item.count,
+          }))}
+        />
       )}
       {groups.length > 0 && (
-        <section className="grid gap-2">
-          <SubHeading variant="label">Pe grupuri</SubHeading>
-          <ul className="m-0 grid list-none gap-1 p-0 text-sm">
-            {groups.map((group) => (
-              <li key={group.groupId} className="flex justify-between gap-3">
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {group.name}
-                </span>
-                <span className="shrink-0 tabular-nums">{group.count}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="m-0 text-xs text-muted-foreground">
-            Un membru din mai multe grupuri e numărat în fiecare.
-          </p>
-        </section>
+        <CountCard
+          slot="single-set-groups"
+          title="Cine a răspuns, pe grupuri"
+          what="grupurile în care era fiecare când a răspuns"
+          total={total}
+          rows={groups.map((group) => ({
+            key: String(group.groupId),
+            label: group.name,
+            count: group.count,
+          }))}
+          note="Cine e în mai multe grupuri e numărat la fiecare: procentele nu adună 100%."
+        />
       )}
-    </SheetCard>
+    </>
   );
 }
 
@@ -412,6 +446,9 @@ function Summary({
     return <Empty text="Formularul nu are întrebări." />;
   return (
     <div className="grid gap-3">
+      {view.form.instanceMode === 'single' && results && (
+        <SingleSetCounts results={results} />
+      )}
       {view.questions.map((question) => (
         <QuestionResultCard
           key={question.id}
@@ -449,9 +486,6 @@ function LocAnswers({
   const data = results.data ?? undefined;
   return (
     <>
-      {view.form.instanceMode === 'single' && data && (
-        <SingleSetCounts results={data} />
-      )}
       {mode === 'rezumat' && <Summary view={view} results={data} />}
       {mode === 'intrebare' && <ByQuestion view={view} results={data} />}
       {mode === 'persoana' && <ResponsesByPerson view={view} />}

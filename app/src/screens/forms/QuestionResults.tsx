@@ -22,17 +22,20 @@ const averageFormat = new Intl.NumberFormat('ro-RO', {
   maximumFractionDigits: 2,
 });
 
-/** One option's count and share, with a bar read by its numbers. */
-function OptionBar({
+/**
+ * One count and its share, with a bar read by its numbers: an option's, and
+ * a single set's per place and per Group (2026-12-04).
+ */
+export function OptionBar({
   label,
   count,
   answered,
-  reworded,
+  reworded = [],
 }: {
   label: string;
   count: number;
   answered: number;
-  reworded: InstanceQuestion['options'][number]['reworded'];
+  reworded?: InstanceQuestion['options'][number]['reworded'];
 }) {
   const share = percent(count, answered);
   return (
