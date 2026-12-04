@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { locToRead } from './form-paths';
+import {
+  locToRead,
+  locsOnSide,
+  responsesPath,
+  wantsArchive,
+} from './form-paths';
 
 describe('locToRead', () => {
   // Fails if Răspunsuri opens a Form on its newest loc while that loc is
@@ -23,5 +28,31 @@ describe('locToRead', () => {
 
   it('has nothing to open without a loc', () => {
     expect(locToRead([])).toBeUndefined();
+  });
+});
+
+describe('the archive (2026-12-04)', () => {
+  const active = { formArchivedAt: null, id: 1 };
+  const archived = { formArchivedAt: '2026-12-04T10:00:00Z', id: 2 };
+
+  it('keeps each loc on its side of the archive', () => {
+    expect(locsOnSide([archived, active], false)).toEqual([active]);
+    expect(locsOnSide([archived, active], true)).toEqual([archived]);
+  });
+
+  it('reads ?arhiva=1 from the address, and nothing else', () => {
+    expect(wantsArchive(new URLSearchParams('arhiva=1'))).toBe(true);
+    expect(wantsArchive(new URLSearchParams('arhiva=0'))).toBe(false);
+    expect(wantsArchive(new URLSearchParams(''))).toBe(false);
+  });
+
+  it('opens Răspunsuri on the archive only with no loc named', () => {
+    expect(responsesPath(undefined, true)).toBe(
+      '/administrare/formulare/raspunsuri?arhiva=1',
+    );
+    expect(responsesPath()).toBe('/administrare/formulare/raspunsuri');
+    expect(responsesPath(51, true)).toBe(
+      '/administrare/formulare/raspunsuri/51',
+    );
   });
 });

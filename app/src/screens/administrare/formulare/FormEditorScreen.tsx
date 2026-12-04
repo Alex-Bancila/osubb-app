@@ -245,6 +245,9 @@ function FormEditor({
   const validation = useFormValidation(formSchema, input, fieldForReason);
   const busy = save.isPending || action.isPending;
   const isNew = form === null;
+  // A saved Form's Salvează shows only once something changed, and stays
+  // while the save runs (2026-12-04); a new Form's Creează always shows.
+  const showSave = isNew || dirty || save.isPending;
   // Răspunsuri from the Form itself (#1231): its newest loc with answers, or
   // its newest, once there is something to read there -- a single Form has
   // its one loc from the start.
@@ -274,7 +277,8 @@ function FormEditor({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (saving.current) return;
+    // Enter in a field submits too: nothing changed, nothing to save.
+    if (saving.current || !showSave) return;
     setFailure(null);
     if (!validation.validate()) return;
     saving.current = true;
@@ -397,9 +401,11 @@ function FormEditor({
                 Răspunsuri
               </Link>
             )}
-            <Button type="submit" form={formElementId} disabled={busy}>
-              {saveLabel}
-            </Button>
+            {showSave && (
+              <Button type="submit" form={formElementId} disabled={busy}>
+                {saveLabel}
+              </Button>
+            )}
           </>
         }
       />
@@ -589,11 +595,13 @@ function FormEditor({
           </p>
         )}
 
-        <div className="flex justify-end pt-2">
-          <Button type="submit" variant="outline" disabled={busy}>
-            {saveLabel}
-          </Button>
-        </div>
+        {showSave && (
+          <div className="flex justify-end pt-2">
+            <Button type="submit" variant="outline" disabled={busy}>
+              {saveLabel}
+            </Button>
+          </div>
+        )}
       </form>
 
       {receipt && receipt !== COPY_RECEIPT && (

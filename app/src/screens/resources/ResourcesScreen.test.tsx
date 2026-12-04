@@ -471,17 +471,20 @@ describe('Resurse for a Group Manager', () => {
       within(dialog).getByRole('textbox', { name: 'Descriere (opțional)' }),
       'Cum cerem acces.',
     );
-    // An address is asked for, and only an http(s) one.
+    // A link is asked for, and only an http(s) one, in Resurse's words.
     await user.click(
       within(dialog).getByRole('button', { name: 'Adaugă resursa' }),
     );
     expect(dialog).toHaveTextContent(
-      'Scrie adresa pe care o deschide resursa.',
+      'Scrie linkul pe care îl deschide resursa.',
     );
-    const address = within(dialog).getByRole('textbox', { name: 'Adresa' });
+    const address = within(dialog).getByRole('textbox', { name: 'Linkul' });
     await user.type(address, 'ftp://acces');
     await user.click(
       within(dialog).getByRole('button', { name: 'Adaugă resursa' }),
+    );
+    expect(dialog).toHaveTextContent(
+      'Linkul trebuie să înceapă cu http:// sau https://.',
     );
     expect(calls('create_resource')).toEqual([]);
     await user.clear(address);
@@ -528,7 +531,7 @@ describe('Resurse for a Group Manager', () => {
       within(dialog).getByRole('radio', { name: 'Un formular' }),
     );
     expect(
-      within(dialog).queryByRole('textbox', { name: 'Adresa' }),
+      within(dialog).queryByRole('textbox', { name: 'Linkul' }),
     ).toBeNull();
     // A Form is required: no Fără formular, and none chosen is refused.
     const picker = within(dialog).getByRole('combobox', { name: 'Formular' });
@@ -598,7 +601,7 @@ describe('Resurse for a Group Manager', () => {
       'Ceva',
     );
     await user.type(
-      within(dialog).getByRole('textbox', { name: 'Adresa' }),
+      within(dialog).getByRole('textbox', { name: 'Linkul' }),
       'https://example.org',
     );
     await user.click(
@@ -663,7 +666,7 @@ describe('Resurse for a Group Manager', () => {
     expect(
       within(dialog).getByRole('combobox', { name: 'Formular' }),
     ).toHaveTextContent('Feedback după eveniment');
-    await user.click(within(dialog).getByRole('radio', { name: 'O adresă' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Un link' }));
     expect(
       within(dialog).getByText(/închide/, { selector: 'span' }),
     ).toBeVisible();
@@ -861,7 +864,7 @@ describe('Postează în Resurse (decision 14)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Resursă nouă' });
     expect(dialog).not.toHaveTextContent('Din Formulare');
     expect(
-      within(dialog).getByRole('radio', { name: 'O adresă' }),
+      within(dialog).getByRole('radio', { name: 'Un link' }),
     ).toBeChecked();
   });
 

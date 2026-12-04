@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CommandError, commandReason } from '../command-reasons';
 import { charLength } from '../normalize';
 import { isId, optionalText, requiredText } from './text';
 
@@ -38,9 +39,10 @@ export const resourceSchema = z
       ctx.addIssue({ code: 'custom', path: [path], message });
     if (draft.target === 'url') {
       if (draft.url === '') issue('url', 'resource_url_required');
-      else if (charLength(draft.url) > 4096) issue('url', 'link_url_too_long');
+      else if (charLength(draft.url) > 4096)
+        issue('url', 'resource_url_too_long');
       else if (!/^https?:\/\//.test(draft.url))
-        issue('url', 'link_url_invalid');
+        issue('url', 'resource_url_invalid');
     } else if (!isId(draft.formId)) issue('formId', 'resource_form_required');
   })
   .transform((draft) => ({
@@ -62,6 +64,8 @@ export const fieldForReason: Readonly<Record<string, string>> = {
   title_too_long: 'title',
   resource_description_too_long: 'description',
   resource_url_required: 'url',
+  resource_url_invalid: 'url',
+  resource_url_too_long: 'url',
   link_url_invalid: 'url',
   link_url_too_long: 'url',
   resource_form_required: 'formId',
@@ -71,3 +75,23 @@ export const fieldForReason: Readonly<Record<string, string>> = {
   resource_min_level_below_group: 'minLevel',
   resource_min_level_above_actor: 'minLevel',
 };
+
+/**
+ * The server refuses a Resource's link with the Attached Link reasons, whose
+ * copy says "Adresa". Resurse calls it a link (2026-12-04), so a refusal
+ * reads in the form's own words, as the schema's check does.
+ */
+const RESOURCE_REASON: Readonly<Record<string, string>> = {
+  link_url_invalid: 'resource_url_invalid',
+  link_url_too_long: 'resource_url_too_long',
+};
+
+/** A failed save, with a link reason renamed for Resurse. */
+export function resourceFailure(failure: unknown): unknown {
+  const reason =
+    failure instanceof CommandError ? failure.reason : commandReason(failure);
+  const renamed = reason === undefined ? undefined : RESOURCE_REASON[reason];
+  return renamed === undefined
+    ? failure
+    : new CommandError({ message: renamed }, '');
+}

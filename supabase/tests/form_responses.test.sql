@@ -9,7 +9,8 @@
 --   4. a Response, once: role_at, its answers, the second send refused;
 --   5. a single instance: groups_at, the item it came through, its title
 --      kept after the item is deleted;
---   6. stopping and resuming answers.
+--   6. stopping and resuming answers;
+--   7. an archived Form, its Responses with it.
 --
 -- Fixture prefix 12332000-0000-0000-0000-0000000000NN.
 begin;
@@ -18,7 +19,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(64);
+select plan(81);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12332000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -402,6 +403,73 @@ reset role;
 select pg_temp.as_member(1);
 select throws_ok($$ select public.stop_form_answers((select id from closed_instance)) $$,
   'PT409', 'form_closed', 'nor are its answers stopped');
+reset role;
+
+-- ==================== 7. An archived Form, its Responses with it ====================
+-- 2026-12-04: none of its locuri takes an answer and only BC and the
+-- Moderator read their Responses; nothing is written to the locuri, so
+-- unarchiving brings each back as it was.
+
+create function pg_temp.altul() returns jsonb language sql stable as $$
+  select jsonb_build_array(jsonb_build_object('question_id', pg_temp.q('Altul #1233r', 1), 'text', 'Da'))
+$$;
+select pg_temp.as_member(3);
+insert into public.announcements (title, body, group_id, form_id) values
+  ('Arhivă #1233r', 'Text', pg_temp.g('Dep #1233r'), pg_temp.f('Altul #1233r'));
+reset role;
+select pg_temp.as_member(8);
+select lives_ok($$ select public.send_form_response(pg_temp.i('Arhivă #1233r'), pg_temp.altul(), null, null) $$,
+  'a Member answers the Form before it is archived');
+reset role;
+select pg_temp.as_member(1);
+select public.archive_form(pg_temp.f('Altul #1233r'));
+reset role;
+
+select pg_temp.as_member(4);
+select throws_ok($$ select public.send_form_response(pg_temp.i('Arhivă #1233r'), pg_temp.altul(), null, null) $$,
+  'PT409', 'form_archived', 'an archived Form''s loc takes no answer');
+select is(public.form_instance_view(pg_temp.i('Arhivă #1233r'))->'can_answer', 'false'::jsonb,
+  'and the Member is told so');
+select isnt(public.form_instance_view(pg_temp.i('Arhivă #1233r'))->'form'->>'archived_at', null,
+  'with when the Form was archived');
+reset role;
+select pg_temp.as_member(5);
+select throws_ok($$ select public.send_form_response(pg_temp.i('Arhivă #1233r'), pg_temp.altul(), null, null) $$,
+  'PT404', 'form_instance_not_found', 'a Member who could not answer it anyway hears not found, never that it is archived');
+reset role;
+
+select pg_temp.as_member(3);
+select is(public.form_instance_view(pg_temp.i('Arhivă #1233r'))->'can_read_responses', 'false'::jsonb,
+  'the Announcement''s manager no longer reads its Responses');
+select is((select count(*)::integer from public.form_responses where instance_id = pg_temp.i('Arhivă #1233r')),
+  0, 'nor through the table');
+select ok(not exists (select 1 from public.form_instance_list() where instance_id = pg_temp.i('Arhivă #1233r')),
+  'and the loc leaves their list');
+reset role;
+select pg_temp.as_member(1);
+select is(public.form_instance_view(pg_temp.i('Arhivă #1233r'))->'can_read_responses', 'true'::jsonb,
+  'BC reads them in the archive');
+select is(public.form_instance_view(pg_temp.i('Arhivă #1233r'))->'can_manage_answers', 'false'::jsonb,
+  'but stops or resumes nothing there');
+select isnt((select form_archived_at from public.form_instance_list() where instance_id = pg_temp.i('Arhivă #1233r')), null,
+  'BC''s list marks the loc archived');
+select is((select form_archived_at from public.form_instance_list() where instance_id = pg_temp.single('Unic #1233r')), null,
+  'and leaves an active Form''s loc unmarked');
+select is((pg_temp.instance(pg_temp.i('Arhivă #1233r'))).closed_at, null, 'nothing is written to the loc');
+reset role;
+
+select pg_temp.as_member(2);
+select lives_ok($$ select public.unarchive_form(pg_temp.f('Altul #1233r')) $$, 'the Moderator brings the Form back');
+reset role;
+select pg_temp.as_member(3);
+select is(public.form_instance_view(pg_temp.i('Arhivă #1233r'))->'can_read_responses', 'true'::jsonb,
+  'its manager reads the Responses again');
+select is((select response_count from public.form_instance_list() where instance_id = pg_temp.i('Arhivă #1233r')),
+  1, 'the answer sent before the archiving among them');
+reset role;
+select pg_temp.as_member(4);
+select lives_ok($$ select public.send_form_response(pg_temp.i('Arhivă #1233r'), pg_temp.altul(), null, null) $$,
+  'and the loc takes answers again');
 reset role;
 
 select * from finish();

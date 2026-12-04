@@ -42,8 +42,18 @@ import {
   type FormInstanceView,
 } from '../../queries/form-answers';
 import { SheetCard } from '../administrare/formulare/QuestionCard';
-import { FORMULARE_PATH } from '../administrare/formulare/form-text';
-import { ITEM_PAGE, locToRead, responsesPath, routeId } from './form-paths';
+import {
+  FORMULARE_ARCHIVE_PATH,
+  FORMULARE_PATH,
+} from '../administrare/formulare/form-text';
+import {
+  ITEM_PAGE,
+  locsOnSide,
+  locToRead,
+  responsesPath,
+  routeId,
+  wantsArchive,
+} from './form-paths';
 import { answersLabel } from './forms-text';
 import { QuestionResultCard } from './QuestionResults';
 import { ResponsesByPerson } from './ResponsesByPerson';
@@ -160,6 +170,16 @@ function LocPicker({
   const single = view.form.instanceMode === 'single';
   return (
     <div className="grid gap-3 sm:max-w-md">
+      {view.form.archivedAt && (
+        <p
+          data-slot="archived-form"
+          className="m-0 text-sm text-muted-foreground"
+        >
+          Formular arhivat pe {formatBucharestShortDay(view.form.archivedAt)}:
+          nu mai primește răspunsuri, iar răspunsurile lui le citesc doar BC și
+          Moderatorul.
+        </p>
+      )}
       {single && (
         <p className="m-0 text-sm text-muted-foreground">
           Un singur set de răspunsuri: vin din toate locurile unde e pus
@@ -448,12 +468,24 @@ export default function FormResponsesScreen() {
   const navigate = useNavigate();
   const mode = readView(params.get('vedere'));
   const locs = useFormInstances();
+  // An archived Form's locuri are in the archive with it (2026-12-04): with
+  // no loc named, the address says which side to open; a named loc's own
+  // Form decides once it is read.
+  const askedArchive = wantsArchive(params);
   // The newest loc with answers, as Formulare and the editor open it: by
   // date, the newest may be an Event still to come, with nothing to read.
-  const newest = locToRead(locs.data ?? [])?.instanceId ?? null;
+  const newest =
+    locToRead(locsOnSide(locs.data ?? [], askedArchive))?.instanceId ?? null;
   const instanceId = rawId === undefined ? newest : routed;
   const view = useFormInstanceView(instanceId);
-  const back = <BackLink to={FORMULARE_PATH} label="Formulare" />;
+  const archived =
+    (view.data?.form.archivedAt ?? null) !== null ||
+    (view.data === undefined && askedArchive);
+  const back = archived ? (
+    <BackLink to={FORMULARE_ARCHIVE_PATH} label="Arhivate" />
+  ) : (
+    <BackLink to={FORMULARE_PATH} label="Formulare" />
+  );
 
   const pick = (next: number) =>
     void navigate(
@@ -465,7 +497,12 @@ export default function FormResponsesScreen() {
     <PageHeader
       title={title}
       badge={
-        count === undefined ? undefined : <Badge>{answersLabel(count)}</Badge>
+        count === undefined && !archived ? undefined : (
+          <>
+            {count !== undefined && <Badge>{answersLabel(count)}</Badge>}
+            {archived && <Badge variant="secondary">Arhivat</Badge>}
+          </>
+        )
       }
     />
   );
@@ -489,7 +526,13 @@ export default function FormResponsesScreen() {
       <Page width="reading">
         {back}
         {header('Răspunsuri')}
-        <Empty text="Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul sau resursa pe care e pus un formular, BC și Moderatorul." />
+        <Empty
+          text={
+            askedArchive
+              ? 'Niciun formular arhivat nu are locuri.'
+              : 'Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul sau resursa pe care e pus un formular, BC și Moderatorul.'
+          }
+        />
       </Page>
     );
 
@@ -552,7 +595,11 @@ export default function FormResponsesScreen() {
     <Page width="reading">
       {back}
       {header(data.form.title, data.responseCount ?? 0)}
-      <LocPicker view={data} locs={locs.data ?? []} onPick={pick} />
+      <LocPicker
+        view={data}
+        locs={locsOnSide(locs.data ?? [], data.form.archivedAt !== null)}
+        onPick={pick}
+      />
       {data.instance.closedAt && (
         <ClosedLoc
           view={data}

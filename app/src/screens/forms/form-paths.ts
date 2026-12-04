@@ -19,6 +19,29 @@ export const FORM_ANSWER_PATH = '/formular';
 /** Răspunsuri: every loc the viewer reads, one at a time. */
 export const RESPONSES_PATH = '/administrare/formulare/raspunsuri';
 
+/**
+ * The address parameter that opens the archive (`?arhiva=1`): Formulare's
+ * archived Forms, and Răspunsuri on their locuri (2026-12-04).
+ */
+export const ARCHIVE_PARAM = 'arhiva';
+
+/** Whether the address asks for the archive. */
+export function wantsArchive(params: URLSearchParams): boolean {
+  return params.get(ARCHIVE_PARAM) === '1';
+}
+
+/**
+ * The locuri on one side of the archive: an archived Form's Responses are
+ * in the archive with it, read only by BC and the Moderator, and listed
+ * apart from the active Forms' (2026-12-04).
+ */
+export function locsOnSide<Loc extends { formArchivedAt: string | null }>(
+  locs: readonly Loc[],
+  archived: boolean,
+): Loc[] {
+  return locs.filter((loc) => (loc.formArchivedAt !== null) === archived);
+}
+
 /** The parameter on Resurse naming one Resource to bring into view. */
 export const RESOURCE_PARAM = 'resursa';
 
@@ -74,11 +97,13 @@ export function pickVia(
   return item ? { kind: item.kind, id: item.id } : null;
 }
 
-/** Răspunsuri on one loc, or on the newest the viewer reads. */
-export function responsesPath(instanceId?: number): string {
-  return instanceId === undefined
-    ? RESPONSES_PATH
-    : `${RESPONSES_PATH}/${instanceId}`;
+/**
+ * Răspunsuri on one loc, or on the newest the viewer reads: an active
+ * Form's, or with `archive` an archived Form's.
+ */
+export function responsesPath(instanceId?: number, archive = false): string {
+  if (instanceId !== undefined) return `${RESPONSES_PATH}/${instanceId}`;
+  return archive ? `${RESPONSES_PATH}?${ARCHIVE_PARAM}=1` : RESPONSES_PATH;
 }
 
 /**

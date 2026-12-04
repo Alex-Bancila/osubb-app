@@ -231,6 +231,7 @@ function view(
       title: 'Feedback după eveniment',
       description: null,
       instanceMode: 'separate',
+      archivedAt: null,
     },
     questions: [DAY, TOPICS, RATING, IDEAS],
     items: [],
@@ -258,6 +259,7 @@ function loc(
     answersStoppedAt: null,
     createdAt: '2026-12-01T10:00:00Z',
     datedAt: '2026-12-01T10:00:00Z',
+    formArchivedAt: null,
     responseCount: 20,
     item: { kind: 'announcement', id: instanceId },
     ...extra,
@@ -366,6 +368,7 @@ describe('Răspunsuri by question (R67 §D page 3, #1235)', () => {
         item: { kind: 'event', id: 9 },
         label: 'Ședința de mâine',
         datedAt: '2026-12-09T16:00:00Z',
+        formArchivedAt: null,
         responseCount: 0,
       }),
       loc(41),
@@ -664,6 +667,7 @@ describe('Răspunsuri: the loc picker (R67, decision 4)', () => {
         item: { kind: 'event', id: 9 },
         label: 'Training',
         datedAt: '2026-12-09T16:00:00Z',
+        formArchivedAt: null,
       }),
       loc(40, {
         closedAt: '2026-12-02T08:00:00Z',
@@ -732,6 +736,105 @@ describe('Răspunsuri: the loc picker (R67, decision 4)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Nu poți citi răspunsurile acestui loc.',
     );
+  });
+});
+
+describe('Răspunsuri of an archived Form (2026-12-04)', () => {
+  const ARCHIVED_AT = '2026-12-03T10:00:00Z';
+  const archivedLoc = (id: number) =>
+    loc(id, {
+      formId: 9,
+      formTitle: 'Sondaj vechi',
+      formArchivedAt: ARCHIVED_AT,
+      datedAt: '2026-12-03T09:00:00Z',
+    });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
+    // BC reads the archive; the newest loc by date is the archived Form's.
+    api.readsEverything = true;
+    api.locs = [archivedLoc(51), archivedLoc(50), loc(41)];
+    const archivedView = (id: number) =>
+      view(id, {
+        form: {
+          id: 9,
+          title: 'Sondaj vechi',
+          description: null,
+          instanceMode: 'separate',
+          archivedAt: ARCHIVED_AT,
+        },
+        canManageAnswers: false,
+      });
+    api.views.set(51, archivedView(51));
+    api.views.set(50, archivedView(50));
+    api.results.set(51, RESULTS);
+    api.results.set(50, RESULTS);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const header = () =>
+    document.querySelector('[data-slot=page-header]') as HTMLElement;
+
+  it('keeps an archived Form’s locuri out of Răspunsuri, which opens on the newest active loc', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri');
+    const combo = screen.getByRole('combobox', { name: 'Răspunsurile de la' });
+    expect(combo).toHaveTextContent('Anunțul 41');
+    expect(await optionNames(user, combo)).toEqual([
+      expect.stringMatching(/^Anunțul 41/),
+    ]);
+    expect(within(header()).queryByText('Arhivat')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Formulare' })).toHaveAttribute(
+      'href',
+      '/administrare/formulare',
+    );
+  });
+
+  it('opens the archive’s newest loc from ?arhiva=1, marked, with only its locuri and the way back to Arhivate', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri?arhiva=1');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Sondaj vechi' }),
+    ).toBeVisible();
+    expect(within(header()).getByText('Arhivat')).toBeVisible();
+    expect(screen.getByText(/^Formular arhivat pe/)).toHaveTextContent(
+      'Formular arhivat pe joi, 3 dec.: nu mai primește răspunsuri, iar răspunsurile lui le citesc doar BC și Moderatorul.',
+    );
+    const combo = screen.getByRole('combobox', { name: 'Răspunsurile de la' });
+    expect(combo).toHaveTextContent('Anunțul 51');
+    expect(await optionNames(user, combo)).toEqual([
+      expect.stringMatching(/^Anunțul 51/),
+      expect.stringMatching(/^Anunțul 50/),
+    ]);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('link', { name: 'Arhivate' })).toHaveAttribute(
+      'href',
+      '/administrare/formulare?arhiva=1',
+    );
+  });
+
+  it('reads a named archived loc on the archive’s side', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/50');
+    expect(within(header()).getByText('Arhivat')).toBeVisible();
+    expect(
+      await optionNames(
+        user,
+        screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
+      ),
+    ).toEqual([
+      expect.stringMatching(/^Anunțul 51/),
+      expect.stringMatching(/^Anunțul 50/),
+    ]);
+  });
+
+  it('says so when no archived Form has a loc', () => {
+    api.locs = [loc(41)];
+    show('/administrare/formulare/raspunsuri?arhiva=1');
+    expect(
+      screen.getByText('Niciun formular arhivat nu are locuri.'),
+    ).toBeVisible();
   });
 });
 
@@ -894,6 +997,7 @@ describe('Răspunsuri of a single set (R67, decisions 5 and 7)', () => {
             title: 'Chestionar anual',
             description: null,
             instanceMode: 'single',
+            archivedAt: null,
           },
           responseCount: 3,
         },

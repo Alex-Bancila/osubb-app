@@ -23,7 +23,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(149);
+select plan(151);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12370000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -549,6 +549,22 @@ reset role;
 select pg_temp.as_member(4);
 select ok((pg_temp.res('Înalt de la BC #1237')).form_instance_id = any (pg_temp.resource_readers()),
   'a manager reads the Responses of a Form above their level placed on their Resource');
+reset role;
+-- An archived Form's Responses are in the archive, BC's alone, until it
+-- comes back (2026-12-04).
+select pg_temp.as_member(1);
+select public.archive_form(pg_temp.f('Înalt #1237'));
+reset role;
+select pg_temp.as_member(4);
+select ok((pg_temp.res('Înalt de la BC #1237')).form_instance_id <> all (pg_temp.resource_readers()),
+  'a manager does not read the Responses on their Resource once its Form is archived');
+reset role;
+select pg_temp.as_member(1);
+select public.unarchive_form(pg_temp.f('Înalt #1237'));
+reset role;
+select pg_temp.as_member(4);
+select ok((pg_temp.res('Înalt de la BC #1237')).form_instance_id = any (pg_temp.resource_readers()),
+  'and reads them again once it is unarchived');
 reset role;
 -- A Resource above the manager's own level is not theirs to read, nor its
 -- Responses.

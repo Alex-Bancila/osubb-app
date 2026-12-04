@@ -158,6 +158,14 @@ function show({
 }
 
 const activeList = () => screen.getByRole('list', { name: 'Formulare active' });
+const archiveLink = () =>
+  screen.getByRole('link', { name: /^Formulare arhivate/ });
+
+/** BC opens the archive from under the last active Form. */
+async function openArchive(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(archiveLink());
+  return screen.findByRole('list', { name: 'Formulare arhivate' });
+}
 const card = (title: string) => screen.getByRole('article', { name: title });
 
 async function openPost(
@@ -217,6 +225,7 @@ function loc(
     answersStoppedAt: null,
     createdAt: '2026-12-01T10:00:00Z',
     datedAt: '2026-12-01T10:00:00Z',
+    formArchivedAt: null,
     responseCount: 3,
     item: { kind: 'announcement', id: instanceId },
     ...extra,
@@ -262,10 +271,8 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     expect(api.states).toHaveBeenCalledWith(true);
 
     expect(within(activeList()).getAllByRole('article')).toHaveLength(2);
-    // The tab already says Formulare: the lists are Active and Arhivate.
-    expect(
-      screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual(['Active', 'Arhivate']);
+    // The tab already says Formulare: the active list needs no heading.
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     const feedback = card('Feedback după eveniment');
     expect(feedback).toHaveTextContent('3 întrebări · de la Recrut');
     expect(feedback).toHaveTextContent('Răspunsuri separate pe fiecare loc');
@@ -291,10 +298,21 @@ describe('Administrare › Formulare (R67, #1234)', () => {
       within(inscriere).queryByRole('list', { name: 'Locuri' }),
     ).toBeNull();
 
-    // The archived Form apart, marked, and only for BC.
-    const archived = screen.getByRole('list', { name: 'Formulare arhivate' });
-    expect(within(archived).getByRole('article')).toHaveTextContent('Arhivat');
-    expect(within(activeList()).queryByText('Sondaj vechi')).toBeNull();
+    // The archived Form is in the archive, behind a button with its count
+    // under the last active Form (2026-12-04).
+    expect(screen.queryByText('Sondaj vechi')).toBeNull();
+    expect(
+      screen.queryByRole('list', { name: 'Formulare arhivate' }),
+    ).toBeNull();
+    expect(archiveLink()).toHaveTextContent('Formulare arhivate1');
+    expect(archiveLink()).toHaveAttribute(
+      'href',
+      '/administrare/formulare?arhiva=1',
+    );
+    expect(
+      activeList().compareDocumentPosition(archiveLink()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     // Editează: the card itself opens the editor.
     expect(
@@ -310,6 +328,21 @@ describe('Administrare › Formulare (R67, #1234)', () => {
         .map((item) => item.textContent),
     ).toEqual(['Duplică', 'Arhivează', 'Șterge']);
     await user.keyboard('{Escape}');
+    expect((await axe.run(container)).violations).toEqual([]);
+
+    // The archive: only the archived Form, marked, with its own menu, and
+    // the way back.
+    const archived = await openArchive(user);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Arhivate',
+    );
+    expect(within(archived).getByRole('article')).toHaveTextContent('Arhivat');
+    expect(screen.queryByRole('list', { name: 'Formulare active' })).toBeNull();
+    expect(screen.queryByText('Feedback după eveniment')).toBeNull();
+    // No Creează from the archive.
+    expect(
+      screen.queryByRole('button', { name: 'Creează formular' }),
+    ).toBeNull();
     const archivedMenu = await openMenu(user, 'Sondaj vechi');
     expect(
       within(archivedMenu)
@@ -317,8 +350,9 @@ describe('Administrare › Formulare (R67, #1234)', () => {
         .map((item) => item.textContent),
     ).toEqual(['Duplică', 'Scoate din arhivă', 'Șterge']);
     await user.keyboard('{Escape}');
-
     expect((await axe.run(container)).violations).toEqual([]);
+    await user.click(screen.getByRole('link', { name: 'Formulare active' }));
+    expect(activeList()).toBeVisible();
 
     // Creează opens a blank Form.
     await user.click(screen.getByRole('button', { name: 'Creează formular' }));
@@ -346,6 +380,19 @@ describe('Administrare › Formulare (R67, #1234)', () => {
       screen.queryByRole('list', { name: 'Formulare arhivate' }),
     ).toBeNull();
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: /^Formulare arhivate/ }),
+    ).toBeNull();
+  });
+
+  it('opens the archive only for BC: a Group Manager at ?arhiva=1 sees their list', () => {
+    show({
+      canWrite: false,
+      forms: [FEEDBACK],
+      at: '/administrare/formulare?arhiva=1',
+    });
+    expect(within(activeList()).getAllByRole('article')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'Formulare active' })).toBeNull();
   });
 
   it('says so when there is no Form yet, in each one’s words', () => {
@@ -356,42 +403,97 @@ describe('Administrare › Formulare (R67, #1234)', () => {
       ),
     ).toBeVisible();
     bc.unmount();
+    // Every Form archived: none active, and the archive still under it.
+    const onlyArchived = show({ canWrite: true, forms: [VECHI] });
+    expect(
+      screen.getByText(
+        'Niciun formular activ. Scrie unul cu „Creează formular”.',
+      ),
+    ).toBeVisible();
+    expect(archiveLink()).toBeVisible();
+    onlyArchived.unmount();
+    // An empty archive, reached by its address.
+    const emptyArchive = show({
+      canWrite: true,
+      forms: [FEEDBACK],
+      at: '/administrare/formulare?arhiva=1',
+    });
+    expect(screen.getByText('Niciun formular arhivat.')).toBeVisible();
+    emptyArchive.unmount();
     show({ canWrite: false, forms: [] });
     expect(
       screen.getByText('Niciun formular pentru nivelul tău încă.'),
     ).toBeVisible();
   });
 
-  it('archives and brings back a Form, and opens a duplicate on its own page', async () => {
+  it('archives a Form with its Responses after asking, brings it back, and opens a duplicate on its own page', async () => {
     const user = userEvent.setup();
     api.act.mockResolvedValue(1);
-    show({ canWrite: true });
+    show({
+      canWrite: true,
+      states: new Map([
+        [
+          1,
+          {
+            locked: true,
+            inUse: true,
+            places: [
+              { kind: 'event', id: 7, title: 'Atelier de vară', groupId: 5 },
+              { kind: 'announcement', id: 9, title: 'Întrebări', groupId: 5 },
+            ],
+          },
+        ],
+        [2, { locked: false, inUse: false, places: [] }],
+      ]),
+    });
 
+    // Arhivează asks first, and says what goes into the archive with it.
     await user.click(
       within(await openMenu(user, 'Feedback după eveniment')).getByRole(
         'menuitem',
         { name: 'Arhivează' },
       ),
     );
+    let dialog = await screen.findByRole('dialog', {
+      name: 'Arhivezi formularul „Feedback după eveniment”?',
+    });
+    expect(api.act).not.toHaveBeenCalled();
+    expect(dialog).toHaveTextContent(
+      'Intră în arhivă cu răspunsurile lui: nu mai poate fi pus nicăieri, nimeni nu-i mai răspunde și răspunsurile le citesc doar BC și Moderatorul.',
+    );
+    // The items still carrying it, whose readers stop answering there.
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Eveniment · Atelier de vară', 'Anunț · Întrebări']);
+    expect(dialog).toHaveTextContent(
+      'La un eveniment, codul de prezență merge în continuare, dar formularul nu se mai trimite, deci nici punctele lui nu vin.',
+    );
+    expect((await axe.run(dialog)).violations).toEqual([]);
+    await user.click(within(dialog).getByRole('button', { name: 'Arhivează' }));
     expect(api.act).toHaveBeenCalledWith({ action: 'archive', formId: 1 });
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Formularul „Feedback după eveniment” a fost arhivat.',
+      'Formularul „Feedback după eveniment” a fost arhivat, cu răspunsurile lui.',
     );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
+    // Renunță archives nothing; a Form placed nowhere names no item.
+    api.act.mockClear();
     await user.click(
-      within(await openMenu(user, 'Sondaj vechi')).getByRole('menuitem', {
-        name: 'Scoate din arhivă',
-      }),
+      within(await openMenu(user, 'Înscriere la training')).getByRole(
+        'menuitem',
+        { name: 'Arhivează' },
+      ),
     );
-    expect(api.act).toHaveBeenLastCalledWith({
-      action: 'unarchive',
-      formId: 3,
-    });
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Formularul „Sondaj vechi” a fost scos din arhivă.',
-    );
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('list')).toBeNull();
+    expect(dialog).not.toHaveTextContent('La un eveniment');
+    await user.click(within(dialog).getByRole('button', { name: 'Renunță' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.act).not.toHaveBeenCalled();
 
-    // A refusal in the app's words.
+    // A refusal in the app's words, in the dialog.
     api.act.mockRejectedValueOnce(
       new CommandError({ code: 'PT409', message: 'form_archived' }, 'x'),
     );
@@ -401,9 +503,13 @@ describe('Administrare › Formulare (R67, #1234)', () => {
         { name: 'Arhivează' },
       ),
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Arhivează' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Formularul este deja arhivat.',
     );
+    await user.click(within(dialog).getByRole('button', { name: 'Renunță' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     api.act.mockResolvedValueOnce(42);
     await user.click(
@@ -419,6 +525,25 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     const where = await screen.findByTestId('where');
     expect(where).toHaveTextContent('/administrare/formulare/42');
     expect(where.dataset.state).toContain('Copia a fost creată');
+  });
+
+  it('brings an archived Form back from the archive, at once', async () => {
+    const user = userEvent.setup();
+    api.act.mockResolvedValue(3);
+    show({ canWrite: true, at: '/administrare/formulare?arhiva=1' });
+    await user.click(
+      within(await openMenu(user, 'Sondaj vechi')).getByRole('menuitem', {
+        name: 'Scoate din arhivă',
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.act).toHaveBeenLastCalledWith({
+      action: 'unarchive',
+      formId: 3,
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Formularul „Sondaj vechi” a fost scos din arhivă, cu răspunsurile lui.',
+    );
   });
 
   it('deletes for good only a Form nobody answered and nothing carries', async () => {
@@ -455,6 +580,12 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     expect(
       within(dialog).queryByRole('button', { name: 'Șterge definitiv' }),
     ).toBeNull();
+    // Arhivează instead asks as the menu's does.
+    await user.click(within(dialog).getByRole('button', { name: 'Arhivează' }));
+    dialog = await screen.findByRole('dialog', {
+      name: 'Arhivezi formularul „Feedback după eveniment”?',
+    });
+    expect(api.act).not.toHaveBeenCalled();
     api.act.mockResolvedValueOnce(1);
     await user.click(within(dialog).getByRole('button', { name: 'Arhivează' }));
     expect(api.act).toHaveBeenCalledWith({ action: 'archive', formId: 1 });
@@ -477,7 +608,8 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Păstrează' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    // Neither: deleted for good, archived or not.
+    // Neither: deleted for good, archived or not (from the archive).
+    await openArchive(user);
     await user.click(
       within(await openMenu(user, 'Sondaj vechi')).getByRole('menuitem', {
         name: 'Șterge',
@@ -585,15 +717,49 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
   });
 
   it('offers BC no Postează on an archived Form', () => {
-    show({ canWrite: true, mayPlace: true });
+    const active = show({ canWrite: true, mayPlace: true });
     expect(
       within(card('Feedback după eveniment')).getByRole('button', {
         name: /^Postează/,
       }),
     ).toBeVisible();
+    active.unmount();
+    show({
+      canWrite: true,
+      mayPlace: true,
+      at: '/administrare/formulare?arhiva=1',
+    });
     expect(
       within(card('Sondaj vechi')).queryByRole('button', { name: /^Postează/ }),
     ).toBeNull();
+  });
+
+  it('reads the active Forms’ locuri beside Filtrează and the archived ones from the archive (2026-12-04)', async () => {
+    const user = userEvent.setup();
+    const archivedLoc = loc(50, VECHI.id, {
+      formArchivedAt: '2026-12-04T10:00:00Z',
+    });
+    const onlyArchived = show({ canWrite: true, locs: [archivedLoc] });
+    // The archived Form's loc is not counted among the active ones.
+    expect(screen.queryByRole('link', { name: 'Răspunsuri' })).toBeNull();
+    onlyArchived.unmount();
+
+    show({ canWrite: true, locs: [loc(41, FEEDBACK.id), archivedLoc] });
+    expect(screen.getByRole('link', { name: 'Răspunsuri' })).toHaveAttribute(
+      'href',
+      '/administrare/formulare/raspunsuri',
+    );
+    await openArchive(user);
+    const answers = screen.getByRole('link', { name: 'Răspunsuri' });
+    expect(answers).toHaveAttribute(
+      'href',
+      '/administrare/formulare/raspunsuri?arhiva=1',
+    );
+    await user.click(answers);
+    const where = screen.getByTestId('where');
+    expect(JSON.parse(where.dataset.state ?? 'null')).toMatchObject({
+      from: { to: '/administrare/formulare?arhiva=1', label: 'Arhivate' },
+    });
   });
 
   it('opens Răspunsuri from the card for a viewer who reads one of its locuri, and from beside Filtrează for all of them', async () => {

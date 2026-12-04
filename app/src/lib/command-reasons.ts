@@ -892,7 +892,7 @@ const REASON_COPY = new Map<string, string>([
   ],
   ['resource_not_found', 'Resursa nu mai este disponibilă. Reîncarcă pagina.'],
   ['invalid_resource', 'Resursa nu mai este disponibilă. Reîncarcă pagina.'],
-  ['invalid_resource_target', 'Alege fie o adresă, fie un formular.'],
+  ['invalid_resource_target', 'Alege fie un link, fie un formular.'],
   ['invalid_resource_min_level', 'Alege nivelul minim din listă.'],
   ['resource_group_required', 'Alege grupul resursei.'],
   [
@@ -909,7 +909,14 @@ const REASON_COPY = new Map<string, string>([
   ],
   // The Resource form's own checks (#1238): the server says only
   // invalid_resource_target for either half left empty.
-  ['resource_url_required', 'Scrie adresa pe care o deschide resursa.'],
+  ['resource_url_required', 'Scrie linkul pe care îl deschide resursa.'],
+  /* A Resource's link in Resurse's words (resourceFailure renames the
+     Attached Link reasons to these, 2026-12-04). */
+  [
+    'resource_url_invalid',
+    'Linkul trebuie să înceapă cu http:// sau https://.',
+  ],
+  ['resource_url_too_long', 'Linkul are cel mult 4096 de caractere.'],
   ['resource_form_required', 'Alege formularul pe care îl deschide resursa.'],
   /* ---- Presence (R67, #1239): adding it, the Presence Code, giving it ---- */
   [

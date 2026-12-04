@@ -14,10 +14,14 @@ import { countLabel } from '../../../components/delete-for-good/delete-text';
 import { formatBucharestShortDay } from '../../../lib/calendar-time';
 import type { InstanceMode, QuestionType } from '../../../lib/schemas/form';
 import type { WordingChange } from '../../../queries/forms';
+import { ARCHIVE_PARAM } from '../../forms/form-paths';
 
 /** Administrare › Formulare, and where a Form is written. */
 export const FORMULARE_PATH = '/administrare/formulare';
 export const NEW_FORM_PATH = `${FORMULARE_PATH}/nou`;
+
+/** Formulare's archive: the archived Forms, their Responses with them. */
+export const FORMULARE_ARCHIVE_PATH = `${FORMULARE_PATH}?${ARCHIVE_PARAM}=1`;
 
 export function formEditorPath(formId: number): string {
   return `${FORMULARE_PATH}/${formId}`;

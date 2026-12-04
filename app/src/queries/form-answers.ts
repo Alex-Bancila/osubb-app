@@ -85,6 +85,11 @@ export type FormInstanceSummary = {
    * for a loc on an Event, otherwise when its Form was placed (2026-12-04).
    */
   datedAt: string;
+  /**
+   * When its Form was archived, its Responses with it; null while active.
+   * Only BC and the Moderator are ever given an archived Form's loc.
+   */
+  formArchivedAt: string | null;
   /** This loc's own Responses, never a figure across locuri. */
   responseCount: number;
   /** The item carrying a separate loc now; null once it is closed. */
@@ -122,6 +127,7 @@ export async function fetchFormInstances(
       answersStoppedAt: (row.answers_stopped_at as string | null) ?? null,
       createdAt: row.created_at,
       datedAt: row.dated_at,
+      formArchivedAt: (row.form_archived_at as string | null) ?? null,
       responseCount: row.response_count ?? 0,
       item: kind && itemId !== null ? { kind, id: itemId } : null,
     };
@@ -217,6 +223,8 @@ export type FormInstanceView = {
     title: string;
     description: string | null;
     instanceMode: InstanceMode;
+    /** Archived with its Responses: no loc of it takes an answer. */
+    archivedAt: string | null;
   };
   questions: InstanceQuestion[];
   items: InstanceItem[];
@@ -313,6 +321,7 @@ export function readFormInstanceView(data: Json): FormInstanceView {
       title: asString(form.title) ?? '',
       description: asString(form.description),
       instanceMode: instanceMode(form.instance_mode),
+      archivedAt: asString(form.archived_at),
     },
     questions: asArray(root.questions)
       .map((raw) => {
