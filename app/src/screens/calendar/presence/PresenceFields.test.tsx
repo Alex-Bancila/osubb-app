@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,6 +36,23 @@ vi.mock('../../../queries/forms', () => {
 });
 vi.mock('../../../queries/reference', async (importActual) => ({
   ...(await importActual<typeof import('../../../queries/reference')>()),
+  useGroups: () => ({
+    data: new Map([
+      [
+        7,
+        {
+          id: 7,
+          name: 'Educațional',
+          short: 'EDU',
+          category: 'department',
+          path: [7],
+          is_organization: false,
+          color: null,
+        },
+      ],
+    ]),
+    isPending: false,
+  }),
   // #985's base points; a Nota's multiplier.
   useEvaluationScale: () => ({
     data: {
@@ -169,6 +186,38 @@ describe('Prezență cu cod in the Event form (R67, #1241)', () => {
     expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({
       presence: { formId: 7, difficulty: 3, rating: 4 },
     });
+  });
+
+  it('opens OSUBB’s rating guide beside the pickers, and what it sets lands in the fields (R67 follow-up)', async () => {
+    const user = userEvent.setup();
+    show({ presence: true, presenceFormId: 7 });
+    // No guide before the points are asked for.
+    expect(
+      screen.queryByRole('button', { name: 'Ghid de evaluare' }),
+    ).not.toBeInTheDocument();
+    await user.click(pointsBox());
+    await user.click(screen.getByRole('button', { name: 'Ghid de evaluare' }));
+    const guide = await screen.findByRole('dialog', {
+      name: 'Ghid de evaluare',
+    });
+    await user.click(
+      within(guide).getByRole('button', { name: 'Note și dificultăți' }),
+    );
+    await user.click(
+      within(guide).getByRole('button', { name: 'Setează Nota 4' }),
+    );
+    await user.click(within(guide).getByRole('button', { name: 'Gata' }));
+    expect(screen.getByRole('spinbutton', { name: 'Nota' })).toHaveAttribute(
+      'aria-valuenow',
+      '4',
+    );
+  });
+
+  it('offers no guide to who cannot set the points', () => {
+    show({ groupId: 1, presence: true, presenceFormId: 7 });
+    expect(
+      screen.queryByRole('button', { name: 'Ghid de evaluare' }),
+    ).not.toBeInTheDocument();
   });
 
   it('sends a Presence without points when they are not ticked', async () => {

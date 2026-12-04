@@ -35,7 +35,9 @@ import {
   type PresencePoints,
   type PresencePointsPreview,
 } from '../../../queries/event-presence';
+import { useEvent } from '../../../queries/events';
 import { useEvaluationScale } from '../../../queries/reference';
+import { RatingGuideDialog } from '../../tracker/RatingGuideDialog';
 import {
   formLastMinute,
   pointsChangeLines,
@@ -317,6 +319,7 @@ export function ChangePointsDialog({
 }) {
   const id = useId();
   const scale = useEvaluationScale().data;
+  const groupId = useEvent(eventId).data?.groupId ?? null;
   const change = useSetEventPresencePoints();
   const hadPoints = current.difficulty !== null && current.rating !== null;
   const [open, setOpen] = useState(false);
@@ -447,6 +450,19 @@ export function ChangePointsDialog({
             </div>
             {withPoints && (
               <>
+                <RatingGuideDialog
+                  groupId={groupId}
+                  selection={{
+                    difficulty: difficulty === '' ? null : Number(difficulty),
+                    rating: rating === '' ? null : Number(rating),
+                  }}
+                  onSet={(patch) => {
+                    if (patch.difficulty !== undefined)
+                      setDifficulty(String(patch.difficulty));
+                    if (patch.rating !== undefined)
+                      setRating(String(patch.rating));
+                  }}
+                />
                 <DifficultyPicker
                   label="Dificultate"
                   prompt="Aceeași pentru toți cei care trimit formularul."

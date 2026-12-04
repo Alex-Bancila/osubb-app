@@ -252,8 +252,27 @@ describe('live change signals (#961)', () => {
           LIVE,
         ),
       );
+      // A Resource's title also names where its Form is placed (Formulare).
       if (table === 'resources')
-        expect(invalidate, table).toHaveBeenCalledTimes(1);
+        expect(invalidate, table).toHaveBeenCalledTimes(2);
+      unmount();
+    }
+  });
+
+  // Fails if Formulare keeps an item's old title, or misses a single Form
+  // placed on an Announcement (no form_instances row is written for it).
+  it('a change of an Event, an Announcement or a Resource refreshes Formulare', async () => {
+    for (const table of ['events', 'announcements', 'resources']) {
+      resetSupabaseMock();
+      const { invalidate, unmount } = setup();
+      const { onChange } = await joined();
+      act(() => onChange({ payload: { table, op: 'UPDATE' } }));
+      await waitFor(() =>
+        expect(invalidate, table).toHaveBeenCalledWith(
+          { queryKey: keys.forms.all },
+          LIVE,
+        ),
+      );
       unmount();
     }
   });

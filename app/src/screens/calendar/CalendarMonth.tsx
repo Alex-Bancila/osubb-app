@@ -30,6 +30,7 @@ import {
   dayKeyHeading,
   daySummary,
   eventIsPast,
+  eventIsUnderWay,
   eventRangeForDays,
   filterEvents,
   filterTasks,
@@ -501,6 +502,7 @@ export function CalendarMonth({
                           groups={groups}
                           relevance={relevanceOf(event)}
                           past={eventIsPast(event, now)}
+                          underWay={eventIsUnderWay(event, now)}
                           manageable
                           onReview={onReview}
                         />

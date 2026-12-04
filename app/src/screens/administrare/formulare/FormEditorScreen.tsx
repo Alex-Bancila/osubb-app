@@ -6,9 +6,15 @@ import {
   type DragEvent,
   type FormEvent,
 } from 'react';
-import { useParams } from 'react-router';
-import { Copy, Lock, Plus } from 'lucide-react';
-import { BackLink, Page, PageHeader } from '../../../components/layout';
+import { cn } from 'cn';
+import { Link, useLocation, useParams } from 'react-router';
+import { Copy, Lock, MessageSquareText, Plus } from 'lucide-react';
+import {
+  BackLink,
+  backLinkState,
+  Page,
+  PageHeader,
+} from '../../../components/layout';
 import { ErrorState, Loading } from '../../../components/states';
 import {
   Alert,
@@ -16,11 +22,15 @@ import {
   AlertTitle,
 } from '../../../components/ui/alert';
 import { Badge } from '../../../components/ui/badge';
-import { Button } from '../../../components/ui/button';
+import { Button, buttonVariants } from '../../../components/ui/button';
 import { FieldError } from '../../../components/ui/field';
 import { Input, Textarea } from '../../../components/ui/input';
 import { InfoHint } from '../../../components/ui/info-hint';
-import { SegmentedRadio } from '../../../components/ui/segmented-radio';
+import {
+  RadioCard,
+  RadioGroup,
+  RadioGroupItem,
+} from '../../../components/ui/radio-group';
 import { Toast } from '../../../components/ui/toast';
 import { Select } from '../../../components/ui/select';
 import { describeFailure } from '../../../lib/command-reasons';
@@ -42,6 +52,8 @@ import {
   type FormDetail,
   type WordingChange,
 } from '../../../queries/forms';
+import { useFormInstances } from '../../../queries/form-answers';
+import { locToRead, responsesPath } from '../../forms/form-paths';
 import {
   copyQuestion,
   draftFromForm,
@@ -97,10 +109,11 @@ function historyByQuestion(
 
 /**
  * Writing a Form (R67 §D page 2, Direction 1): one page of cards — the
- * title and description, the settings (the kind, chosen once, and the Minimum
- * Level), then a card per question — saved whole by `create_form` or
- * `update_form`. BC and the Moderator only (the route asks `manageRoles`; the
- * server asks live level ≥ 6 again).
+ * title and description, the settings (the kind, which changes until the
+ * Form is placed or answered, #1231, and the Minimum Level), then a card per
+ * question — saved whole by `create_form` or `update_form`. BC and the
+ * Moderator only (the route asks `manageRoles`; the server asks live level
+ * ≥ 6 again). Once the Form has a loc, Răspunsuri opens its newest one.
  *
  * Once the Form has a Response it is locked (decision 10): the page says why
  * and offers Duplică, and only the words can change. A question reworded
@@ -114,7 +127,15 @@ export default function FormEditorScreen() {
   const states = useFormStates(formId !== null);
 
   if (!editing)
-    return <FormEditor key="new" form={null} locked={false} reload={null} />;
+    return (
+      <FormEditor
+        key="new"
+        form={null}
+        locked={false}
+        inUse={false}
+        reload={null}
+      />
+    );
 
   if (formId === null || form.data === null)
     return (
@@ -161,6 +182,7 @@ export default function FormEditorScreen() {
       key={formId}
       form={form.data}
       locked={states.data?.get(formId)?.locked === true}
+      inUse={states.data?.get(formId)?.inUse === true}
       reload={async () => {
         // A failed read keeps the last data it had: that is not what was
         // stored, so it does not count as reading the save back.
@@ -174,15 +196,20 @@ export default function FormEditorScreen() {
 function FormEditor({
   form,
   locked,
+  inUse,
   reload,
 }: {
   /** The saved Form; `null` while a new one is written. */
   form: FormDetail | null;
+  /** It has a Response (decision 10). */
   locked: boolean;
+  /** An item carries one of its locuri. */
+  inUse: boolean;
   /** Reads the saved Form again, after a save. */
   reload: (() => Promise<FormDetail | null>) | null;
 }) {
   const formElementId = useId();
+  const location = useLocation();
   const opened = useReceipt();
   const coarse = useCoarsePointer();
   const save = useSaveForm();
@@ -198,13 +225,32 @@ function FormEditor({
   const [target, setTarget] = useState<number | null>(null);
   const dirty = fingerprint(draft) !== saved;
   const guard = useLeaveGuard(dirty, FORMULARE_PATH);
+  // The kind changes until the Form is placed or answered (#1231). Once it
+  // is fixed the page shows, and the save sends, the stored kind.
+  const kindFixed: KindFixed | null =
+    form === null ? null : locked ? 'answered' : inUse ? 'placed' : null;
+  const storedKind = form?.instanceMode;
   // One value per draft: a message stays while the value it judged is the
   // same one, and a list (the questions, a question's options) is judged by
   // identity.
-  const input = useMemo(() => formInput(draft), [draft]);
+  const input = useMemo(
+    () =>
+      formInput(
+        kindFixed && storedKind
+          ? { ...draft, instanceMode: storedKind }
+          : draft,
+      ),
+    [draft, kindFixed, storedKind],
+  );
   const validation = useFormValidation(formSchema, input, fieldForReason);
   const busy = save.isPending || action.isPending;
   const isNew = form === null;
+  // Răspunsuri from the Form itself (#1231): its newest loc with answers, or
+  // its newest, once there is something to read there -- a single Form has
+  // its one loc from the start.
+  const locs = useFormInstances({ formId: form?.id ?? 0 }, form !== null);
+  const newestLoc =
+    form && (locked || inUse) ? locToRead(locs.data ?? []) : undefined;
   // While a save runs the draft holds still: what is read back (or the page
   // a new Form opens on) replaces it, and a change made meanwhile would be
   // lost without the page asking.
@@ -337,9 +383,24 @@ function FormEditor({
           form?.archivedAt ? <Badge variant="secondary">Arhivat</Badge> : null
         }
         actions={
-          <Button type="submit" form={formElementId} disabled={busy}>
-            {saveLabel}
-          </Button>
+          <>
+            {/* The answers, from the Form itself: its newest loc, with the
+                back link returning here. Outline: Save is the one filled
+                button on the page. */}
+            {form && newestLoc && (
+              <Link
+                to={responsesPath(newestLoc.instanceId)}
+                state={backLinkState(location, form.title)}
+                className={cn(buttonVariants({ variant: 'outline' }))}
+              >
+                <MessageSquareText aria-hidden="true" />
+                Răspunsuri
+              </Link>
+            )}
+            <Button type="submit" form={formElementId} disabled={busy}>
+              {saveLabel}
+            </Button>
+          </>
         }
       />
 
@@ -430,7 +491,8 @@ function FormEditor({
         <SheetCard className="grid gap-5">
           <KindField
             draft={draft}
-            isNew={isNew}
+            fixed={kindFixed}
+            storedKind={storedKind ?? null}
             slot={validation.slot('instanceMode')}
             error={validation.errorProps('instanceMode')}
             onChange={(instanceMode) => update({ instanceMode })}
@@ -543,40 +605,54 @@ function FormEditor({
   );
 }
 
+/** Why a Form's kind no longer changes (#1231). */
+type KindFixed = 'answered' | 'placed';
+
+const KIND_FIXED_REASON: Record<KindFixed, string> = {
+  answered: 'nu se mai schimbă: formularul are răspunsuri',
+  placed: 'nu se mai schimbă cât timp formularul e pus undeva',
+};
+
 /**
- * Where the answers go (decision 5): chosen once, when the Form is created,
- * and shown read-only afterwards — `update_form` takes no kind.
+ * Where the answers go (decision 5, #1231): a choice the writer must make —
+ * no default, each option a card that says what it means — and changes until
+ * the Form is placed or answered. Then it is shown fixed, with why. The
+ * cards are the product owner's call over DESIGN.md's segmented control: an
+ * unpicked segment read as a bar, not as a choice still owed.
  */
 function KindField({
   draft,
-  isNew,
+  fixed,
+  storedKind,
   slot,
   error,
   onChange,
 }: {
   draft: FormDraft;
-  isNew: boolean;
+  fixed: KindFixed | null;
+  /** The saved Form's kind; `null` for a new Form. */
+  storedKind: InstanceMode | null;
   slot: { ref: (element: HTMLElement | null) => void };
   error: { id: string; children: string | undefined };
   onChange: (mode: InstanceMode) => void;
 }) {
   const legendId = useId();
-  const hintId = useId();
-  if (!isNew && draft.instanceMode !== '')
+  const optionId = useId();
+  if (fixed && storedKind)
     return (
       <div className="grid gap-2">
         <p className="m-0 text-sm font-semibold">
           Unde ajung răspunsurile{' '}
           <span className="font-normal text-muted-foreground">
-            · ales la creare, nu se mai schimbă
+            · {KIND_FIXED_REASON[fixed]}
           </span>
         </p>
         <p
           data-slot="form-kind"
           className="m-0 rounded-md bg-muted px-3 py-2.5 text-sm"
         >
-          <strong>{INSTANCE_MODE_LABEL[draft.instanceMode]}.</strong>{' '}
-          {INSTANCE_MODE_HINT[draft.instanceMode]}
+          <strong>{INSTANCE_MODE_LABEL[storedKind]}.</strong>{' '}
+          {INSTANCE_MODE_HINT[storedKind]}
         </p>
       </div>
     );
@@ -585,30 +661,39 @@ function KindField({
       <p id={legendId} className="m-0 text-sm font-semibold">
         Unde ajung răspunsurile{' '}
         <span className="font-normal text-muted-foreground">
-          · se alege acum, o singură dată
+          · se poate schimba până când formularul e pus undeva
         </span>
       </p>
-      <SegmentedRadio<InstanceMode | ''>
+      <RadioGroup
         aria-labelledby={legendId}
-        aria-describedby={
-          [draft.instanceMode !== '' && hintId, error.children && error.id]
-            .filter(Boolean)
-            .join(' ') || undefined
-        }
+        aria-describedby={error.children ? error.id : undefined}
+        aria-invalid={error.children ? true : undefined}
         value={draft.instanceMode}
         onValueChange={(value) => onChange(value as InstanceMode)}
-        options={INSTANCE_MODES.map((mode) => ({
-          value: mode,
-          label: INSTANCE_MODE_LABEL[mode],
-        }))}
-      />
-      {/* Chosen once and for good: what the choice means stays on the page
-          (DESIGN.md rule 6), for the one picked. */}
-      {draft.instanceMode !== '' && (
-        <p id={hintId} className="m-0 text-sm text-muted-foreground">
-          {INSTANCE_MODE_HINT[draft.instanceMode]}
-        </p>
-      )}
+        className="sm:grid-cols-2"
+      >
+        {INSTANCE_MODES.map((mode) => (
+          <RadioCard key={mode} className="items-start">
+            <RadioGroupItem
+              value={mode}
+              aria-labelledby={`${optionId}-${mode}-label`}
+              aria-describedby={`${optionId}-${mode}-hint`}
+              className="mt-0.5"
+            />
+            <span className="grid gap-0.5 text-sm">
+              <span id={`${optionId}-${mode}-label`} className="font-medium">
+                {INSTANCE_MODE_LABEL[mode]}
+              </span>
+              <span
+                id={`${optionId}-${mode}-hint`}
+                className="text-muted-foreground"
+              >
+                {INSTANCE_MODE_HINT[mode]}
+              </span>
+            </span>
+          </RadioCard>
+        ))}
+      </RadioGroup>
       <FieldError {...error} />
     </div>
   );

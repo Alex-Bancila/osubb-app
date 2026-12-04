@@ -18,6 +18,9 @@ const api = vi.hoisted(() => ({
   coarse: false,
   forms: new Map<number, FormDetail>(),
   locked: new Set<number>(),
+  inUse: new Set<number>(),
+  /** Each Form's locuri ids, newest first (`form_instance_list`). */
+  locs: new Map<number, number[]>(),
   statesFail: false,
   save: vi.fn(),
   act: vi.fn(),
@@ -41,7 +44,11 @@ vi.mock('../../../queries/forms', () => ({
         ? new Map(
             [...api.forms.keys()].map((id) => [
               id,
-              { locked: api.locked.has(id), inUse: false },
+              {
+                locked: api.locked.has(id),
+                inUse: api.inUse.has(id),
+                places: [],
+              },
             ]),
           )
         : undefined,
@@ -68,6 +75,16 @@ vi.mock('../../../queries/forms', () => ({
           (error: unknown) => handlers?.onError?.(error),
         );
     },
+  }),
+}));
+vi.mock('../../../queries/form-answers', () => ({
+  useFormInstances: (filters: { formId?: number }, enabled: boolean) => ({
+    data: enabled
+      ? (api.locs.get(filters.formId ?? 0) ?? []).map((instanceId) => ({
+          instanceId,
+          formId: filters.formId,
+        }))
+      : undefined,
   }),
 }));
 import FormEditorScreen from './FormEditorScreen';
@@ -141,6 +158,10 @@ function open(path: string, from = '/administrare/formulare') {
       <Routes>
         <Route path="/administrare/formulare" element={<Where />} />
         <Route
+          path="/administrare/formulare/raspunsuri/:instanceId"
+          element={<Where />}
+        />
+        <Route
           path="/administrare/formulare/nou"
           element={<FormEditorScreen />}
         />
@@ -196,6 +217,8 @@ beforeEach(() => {
   api.coarse = false;
   api.forms = new Map([[ANSWERED.id, ANSWERED]]);
   api.locked = new Set();
+  api.inUse = new Set();
+  api.locs = new Map();
   api.statesFail = false;
   api.save.mockReset();
   api.act.mockReset();
@@ -222,10 +245,18 @@ describe('writing a Form (R67, #1234)', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Formular nou' }),
     ).toBeVisible();
-    // The kind is chosen once, now: no default.
+    // The kind is a choice to make: no default, each option saying what it
+    // means, and no Răspunsuri before the Form exists.
     expect(screen.getAllByRole('radio')).toHaveLength(2);
     for (const radio of screen.getAllByRole('radio'))
       expect(radio).not.toBeChecked();
+    expect(
+      screen.getByRole('radio', { name: 'Răspunsuri separate pe fiecare loc' }),
+    ).toHaveAccessibleDescription(
+      /Doar acest fel se poate pune pe un eveniment/,
+    );
+    expect(screen.getByText(/se poate schimba până când/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Răspunsuri' })).toBeNull();
 
     // Nothing is created before the kind is chosen.
     await user.type(
@@ -638,7 +669,7 @@ describe('a Form with Responses (decision 10)', () => {
     ).toBeEnabled();
 
     // Fixed: each question's type and Obligatoriu, the order, the options'
-    // number, the Minimum Level; the kind is read-only on every saved Form.
+    // number, the Minimum Level, and the kind, which says why (#1231).
     // (Base UI marks a disabled Select or Switch `data-disabled`.)
     for (const number of [1, 2]) {
       expect(
@@ -668,6 +699,9 @@ describe('a Form with Responses (decision 10)', () => {
     expect(document.querySelector('[data-slot="form-kind"]')).toHaveTextContent(
       'Răspunsuri separate pe fiecare loc.',
     );
+    expect(
+      screen.getByText('· nu se mai schimbă: formularul are răspunsuri'),
+    ).toBeVisible();
 
     // A question reworded after the first Response says what it asked before.
     await user.click(
@@ -764,7 +798,7 @@ describe('a Form with Responses (decision 10)', () => {
       }),
     ).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Copia a fost creată. Schimb-o cum vrei, apoi salveaz-o.',
+      'Copia a fost creată. Schimb-o cum vrei, inclusiv unde ajung răspunsurile, apoi salveaz-o.',
     );
     // Said once: a reload of the copy does not say it again.
     await waitFor(() =>
@@ -775,10 +809,129 @@ describe('a Form with Responses (decision 10)', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Copia a fost creată.',
     );
-    // The copy is not locked: its types can change.
+    // The copy is not locked: its types can change, and so can its kind,
+    // which starts as its source's (#1231).
     expect(
       screen.getByRole('combobox', { name: 'Tipul întrebării 1' }),
     ).not.toHaveAttribute('data-disabled');
+    expect(
+      screen.getByRole('radio', { name: 'Răspunsuri separate pe fiecare loc' }),
+    ).toBeChecked();
+  });
+});
+
+describe('the kind, until the Form is placed (#1231)', () => {
+  it('changes on a saved Form placed nowhere, and the save sends it', async () => {
+    const user = userEvent.setup();
+    api.save.mockResolvedValue(5);
+    const { container } = open('/administrare/formulare/5');
+
+    const separate = await screen.findByRole('radio', {
+      name: 'Răspunsuri separate pe fiecare loc',
+    });
+    expect(separate).toBeChecked();
+    expect(screen.getByText(/se poate schimba până când/)).toBeVisible();
+    expect(document.querySelector('[data-slot="form-kind"]')).toBeNull();
+    expect((await axe.run(container)).violations).toEqual([]);
+
+    await user.click(
+      screen.getByRole('radio', { name: /Un singur set de răspunsuri/ }),
+    );
+    await user.click(headerButton('Salvează'));
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+    const [save] = api.save.mock.calls[0] as [FormSave];
+    expect(save).toMatchObject({
+      kind: 'update',
+      formId: 5,
+      values: { instanceMode: 'single' },
+    });
+  });
+
+  it('is fixed while the Form is placed, saying why, and the save keeps it', async () => {
+    const user = userEvent.setup();
+    api.inUse = new Set([ANSWERED.id]);
+    api.save.mockResolvedValue(5);
+    open('/administrare/formulare/5');
+
+    await screen.findByRole('textbox', { name: 'Titlu' });
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(document.querySelector('[data-slot="form-kind"]')).toHaveTextContent(
+      'Răspunsuri separate pe fiecare loc.',
+    );
+    expect(
+      screen.getByText('· nu se mai schimbă cât timp formularul e pus undeva'),
+    ).toBeVisible();
+    // Placed but unanswered: the questions still change.
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await user.type(screen.getByRole('textbox', { name: 'Titlu' }), '!');
+    await user.click(headerButton('Salvează'));
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+    const [save] = api.save.mock.calls[0] as [FormSave];
+    expect(save.values.instanceMode).toBe('separate');
+  });
+
+  it('says why when the server refuses a change of kind', async () => {
+    const user = userEvent.setup();
+    api.save.mockRejectedValue(
+      new CommandError({ code: 'PT409', message: 'form_kind_locked' }, 'x'),
+    );
+    open('/administrare/formulare/5');
+    await user.click(
+      await screen.findByRole('radio', { name: /Un singur set de răspunsuri/ }),
+    );
+    await user.click(headerButton('Salvează'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'nu mai poți schimba unde ajung răspunsurile',
+    );
+  });
+});
+
+describe('Răspunsuri from the Form (#1231)', () => {
+  it('opens the newest loc, with a way back to the Form', async () => {
+    const user = userEvent.setup();
+    api.locs = new Map([[ANSWERED.id, [31, 12]]]);
+    api.inUse = new Set([ANSWERED.id]);
+    open('/administrare/formulare/5');
+
+    const link = await screen.findByRole('link', { name: 'Răspunsuri' });
+    expect(link).toHaveAttribute(
+      'href',
+      '/administrare/formulare/raspunsuri/31',
+    );
+    // Beside Save, never a second filled button.
+    expect(link.closest('[data-slot="page-actions"]')).not.toBeNull();
+    expect(link.className).not.toMatch(/\bbg-primary\b/);
+
+    await user.click(link);
+    const where = await screen.findByTestId('where');
+    expect(where).toHaveTextContent('/administrare/formulare/raspunsuri/31');
+    expect(JSON.parse(where.dataset.state ?? 'null')).toEqual({
+      from: { to: '/administrare/formulare/5', label: ANSWERED.title },
+    });
+  });
+
+  it('is not offered while the Form has no loc', async () => {
+    open('/administrare/formulare/5');
+    await screen.findByRole('textbox', { name: 'Titlu' });
+    expect(screen.queryByRole('link', { name: 'Răspunsuri' })).toBeNull();
+  });
+
+  it('is not offered while nothing could be read there: a single Form placed nowhere and unanswered', async () => {
+    api.forms.set(6, { ...ANSWERED, id: 6, instanceMode: 'single' });
+    api.locs = new Map([[6, [60]]]);
+    open('/administrare/formulare/6');
+    await screen.findByRole('textbox', { name: 'Titlu' });
+    expect(screen.queryByRole('link', { name: 'Răspunsuri' })).toBeNull();
+  });
+
+  it('is offered on an answered Form even once nothing carries it', async () => {
+    api.locked = new Set([ANSWERED.id]);
+    api.locs = new Map([[ANSWERED.id, [31]]]);
+    open('/administrare/formulare/5');
+    expect(
+      await screen.findByRole('link', { name: 'Răspunsuri' }),
+    ).toHaveAttribute('href', '/administrare/formulare/raspunsuri/31');
   });
 });
 

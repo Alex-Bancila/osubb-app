@@ -18,7 +18,9 @@ import {
   eventAccentColor,
   eventGroupIcon,
   eventGroupLabel,
+  eventIsOver,
   eventIsPast,
+  eventIsUnderWay,
   eventRangeForDays,
   eventRelevance,
   eventTimeLabel,
@@ -814,5 +816,44 @@ describe('the day list of several-day Events', () => {
       endsAt: '2026-10-24T17:00:00.000Z',
     });
     expect(eventIsPast(meeting, Date.parse('2026-10-24T16:00:00Z'))).toBe(true);
+  });
+});
+
+describe('an Event under way (2026-12-04)', () => {
+  // Saturday 24 October 2026, 18:00–20:00 in Romania (UTC+3).
+  const meeting = event({
+    startsAt: '2026-10-24T15:00:00.000Z',
+    endsAt: '2026-10-24T17:00:00.000Z',
+  });
+
+  it('is under way from its start until its end, and over at the end', () => {
+    const at = (iso: string) => Date.parse(iso);
+    expect(eventIsUnderWay(meeting, at('2026-10-24T14:59:00Z'))).toBe(false);
+    expect(eventIsUnderWay(meeting, at('2026-10-24T16:00:00Z'))).toBe(true);
+    expect(eventIsOver(meeting, at('2026-10-24T16:59:00Z'))).toBe(false);
+    expect(eventIsOver(meeting, at('2026-10-24T17:00:00Z'))).toBe(true);
+    expect(eventIsUnderWay(meeting, at('2026-10-24T17:00:00Z'))).toBe(false);
+  });
+
+  it('with no end, is under way until midnight after its day in Romania', () => {
+    const open = event({ startsAt: meeting.startsAt, endsAt: null });
+    // Midnight of the 25th in Romania is 21:00 UTC on the 24th.
+    expect(eventIsUnderWay(open, Date.parse('2026-10-24T20:59:00Z'))).toBe(
+      true,
+    );
+    expect(eventIsOver(open, Date.parse('2026-10-24T21:00:00Z'))).toBe(true);
+  });
+
+  it('is never said of an all-day or several-day Event, which takes RSVP until it ends', () => {
+    const weekend = spanning(1, '2026-10-24', '2026-10-26', {
+      startsAt: '2026-10-23T21:00:00.000Z',
+      endsAt: '2026-10-26T22:00:00.000Z',
+    });
+    expect(eventIsUnderWay(weekend, Date.parse('2026-10-25T09:00:00Z'))).toBe(
+      false,
+    );
+    expect(eventIsOver(weekend, Date.parse('2026-10-25T09:00:00Z'))).toBe(
+      false,
+    );
   });
 });

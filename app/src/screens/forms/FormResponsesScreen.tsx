@@ -25,6 +25,11 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { Select } from '../../components/ui/select';
+import { useGroups } from '../../queries/reference';
+import {
+  formatBucharestShortDay,
+  formatBucharestTime,
+} from '../../lib/calendar-time';
 import { useCapability } from '../../lib/capabilities';
 import { describeFailure } from '../../lib/command-reasons';
 import {
@@ -38,7 +43,7 @@ import {
 } from '../../queries/form-answers';
 import { SheetCard } from '../administrare/formulare/QuestionCard';
 import { FORMULARE_PATH } from '../administrare/formulare/form-text';
-import { ITEM_PAGE, responsesPath, routeId } from './form-paths';
+import { ITEM_PAGE, locToRead, responsesPath, routeId } from './form-paths';
 import { answersLabel } from './forms-text';
 import { QuestionResultCard } from './QuestionResults';
 import { ResponsesByPerson } from './ResponsesByPerson';
@@ -61,10 +66,37 @@ function locName(loc: Pick<FormInstanceSummary, 'label' | 'formTitle'>) {
   return loc.label ?? loc.formTitle;
 }
 
-/** What the picker says after a loc's name. */
-function locMeta(loc: FormInstanceSummary): string {
+/**
+ * A loc's date as Acasă writes one, `vin., 4 dec., 13:43`: the comma keeps
+ * it whole inside a line of "·".
+ */
+function locDate(loc: Pick<FormInstanceSummary, 'datedAt'>): string {
+  return `${formatBucharestShortDay(loc.datedAt)}, ${formatBucharestTime(loc.datedAt)}`;
+}
+
+/**
+ * What the picker says after a loc's name: its date, which the list runs
+ * newest first by (an Event's start, else when the Form was placed there;
+ * 2026-12-04), where it is (its item's kind and Group, "închis" once the item
+ * is gone, "un singur set" for the one set that has no item), then whether it
+ * takes answers and how many it has. The Form's title joins only where the
+ * list holds locuri of several Forms.
+ */
+function locMeta(
+  loc: FormInstanceSummary,
+  groupName: string | null,
+  withForm: boolean,
+): string {
+  const where =
+    loc.instanceMode === 'single'
+      ? ['Un singur set', 'toate locurile']
+      : loc.item
+        ? [ITEM_PAGE[loc.item.kind].noun, groupName]
+        : [];
   return [
-    loc.instanceMode === 'single' ? 'Un singur set' : loc.formTitle,
+    locDate(loc),
+    withForm && loc.instanceMode !== 'single' ? loc.formTitle : null,
+    ...where,
     loc.closedAt ? 'Închis' : loc.answersStoppedAt ? 'Oprit' : null,
     answersLabel(loc.responseCount),
   ]
@@ -72,7 +104,16 @@ function locMeta(loc: FormInstanceSummary): string {
     .join(' · ');
 }
 
-function LocOption({ loc }: { loc: FormInstanceSummary }) {
+function LocOption({
+  loc,
+  withForm,
+}: {
+  loc: FormInstanceSummary;
+  withForm: boolean;
+}) {
+  const groups = useGroups();
+  const groupName =
+    loc.groupId === null ? null : (groups.data?.get(loc.groupId)?.name ?? null);
   return (
     // Stacked in the list; one line in the closed picker, where the name
     // wins the room and a phone leaves the rest to the heading above.
@@ -81,7 +122,7 @@ function LocOption({ loc }: { loc: FormInstanceSummary }) {
         {locName(loc)}
       </span>
       <span className="text-xs text-muted-foreground in-data-[slot=select]:min-w-0 in-data-[slot=select]:truncate in-data-[slot=select]:max-sm:hidden">
-        {locMeta(loc)}
+        {locMeta(loc, groupName, withForm)}
       </span>
     </span>
   );
@@ -102,9 +143,10 @@ function LocPicker({
 }) {
   const pickerId = useId();
   const listed = locs.some((loc) => loc.instanceId === view.instance.id);
+  const severalForms = new Set(locs.map((loc) => loc.formId)).size > 1;
   const options = locs.map((loc) => ({
     value: String(loc.instanceId),
-    label: <LocOption loc={loc} />,
+    label: <LocOption loc={loc} withForm={severalForms} />,
   }));
   if (!listed)
     options.unshift({
@@ -406,7 +448,9 @@ export default function FormResponsesScreen() {
   const navigate = useNavigate();
   const mode = readView(params.get('vedere'));
   const locs = useFormInstances();
-  const newest = locs.data?.[0]?.instanceId ?? null;
+  // The newest loc with answers, as Formulare and the editor open it: by
+  // date, the newest may be an Event still to come, with nothing to read.
+  const newest = locToRead(locs.data ?? [])?.instanceId ?? null;
   const instanceId = rawId === undefined ? newest : routed;
   const view = useFormInstanceView(instanceId);
   const back = <BackLink to={FORMULARE_PATH} label="Formulare" />;

@@ -3,14 +3,17 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import {
   Archive,
   ArchiveRestore,
+  CalendarDays,
   ChevronDown,
   ClipboardList,
   Copy,
   FolderOpen,
+  History,
   Megaphone,
   MessageSquareText,
   Plus,
   Trash2,
+  type LucideIcon,
 } from 'lucide-react';
 import { cn } from 'cn';
 import { countLabel } from '../../../components/delete-for-good/delete-text';
@@ -25,6 +28,7 @@ import {
 import { WorkFilter } from '../../../components/work-filter/WorkFilter';
 import { Empty, ErrorState, Loading } from '../../../components/states';
 import { Badge } from '../../../components/ui/badge';
+import { buttonVariants } from '../../../components/ui/button';
 import { ActionMenu } from '../../../components/ui/menu';
 import { Toast } from '../../../components/ui/toast';
 import { formatBucharestShortDay } from '../../../lib/calendar-time';
@@ -36,6 +40,7 @@ import { chosenGroupId, type WorkFilterLevels } from '../../../lib/work-filter';
 import {
   useFormInstances,
   type FormInstanceSummary,
+  type FormItemKind,
 } from '../../../queries/form-answers';
 import {
   useFormAction,
@@ -47,6 +52,8 @@ import {
 } from '../../../queries/forms';
 import { useGroups } from '../../../queries/reference';
 import {
+  ITEM_PAGE,
+  locToRead,
   postInAnnouncementsPath,
   postInResourcesPath,
   RESPONSES_PATH,
@@ -73,13 +80,117 @@ const ACTION_FAILED: Record<Exclude<FormAction, 'delete'>, string> = {
   unarchive: 'Nu am putut scoate formularul din arhivă. Reîncearcă.',
 };
 
+/** The icon the app's navigation gives each kind of item. */
+const PLACE_ICON: Record<FormItemKind, LucideIcon> = {
+  announcement: Megaphone,
+  resource: FolderOpen,
+  event: CalendarDays,
+};
+
+/** At most this many places on a card; the rest are counted. */
+const PLACES_SHOWN = 3;
+
+type PlaceEntry = {
+  key: string;
+  /** `null` for a closed loc: nothing carries it, so no kind is known. */
+  kind: FormItemKind | null;
+  title: string;
+  closed: boolean;
+};
+
 /**
- * One Form in the list: its title, its kind, its Minimum Level and its size;
- * for BC and the Moderator the card itself opens the editor, and it says
- * whether the Form has Responses or sits on an item. The one visible button
- * is **Postează** for everyone who may place the Form: În Anunțuri or În
- * Resurse (decision 14). Behind ⋯: Răspunsuri when they read one of its
- * locuri, and for BC Duplică, Arhivează and Șterge.
+ * Where a Form is placed (#1231), newest first: the items carrying it now,
+ * then the closed locuri that kept answers. BC and the Moderator read every
+ * item from `form_states().places`, a single set's carriers included; anyone
+ * else, the separate locuri they read. Under a chosen Group, only there.
+ */
+function placeEntries(
+  state: FormState | undefined,
+  locs: readonly FormInstanceSummary[],
+  canWrite: boolean,
+  groupId: number | undefined,
+): PlaceEntry[] {
+  const open: PlaceEntry[] = canWrite
+    ? (state?.places ?? [])
+        .filter((place) => groupId === undefined || place.groupId === groupId)
+        .map((place) => ({
+          key: `${place.kind}-${place.id}`,
+          kind: place.kind,
+          title: place.title,
+          closed: false,
+        }))
+    : locs.flatMap((loc) =>
+        loc.item && loc.closedAt === null
+          ? [
+              {
+                key: `${loc.item.kind}-${loc.item.id}`,
+                kind: loc.item.kind,
+                title: loc.label ?? loc.formTitle,
+                closed: false,
+              },
+            ]
+          : [],
+      );
+  // A closed loc matters for its answers; an empty one is no place at all.
+  const closed = locs
+    .filter((loc) => loc.closedAt !== null && loc.responseCount > 0)
+    .map((loc) => ({
+      key: `closed-${loc.instanceId}`,
+      kind: null,
+      title: loc.label ?? loc.formTitle,
+      closed: true,
+    }));
+  return [...open, ...closed];
+}
+
+/** The places, quiet: muted text, the item's own icon, three then "+n". */
+function FormPlaces({ entries }: { entries: readonly PlaceEntry[] }) {
+  if (entries.length === 0) return null;
+  const shown = entries.slice(0, PLACES_SHOWN);
+  const more = entries.length - shown.length;
+  return (
+    <ul
+      aria-label="Locuri"
+      className="m-0 grid list-none gap-0.5 p-0 text-sm text-muted-foreground"
+    >
+      {shown.map((entry) => {
+        const Icon = entry.kind ? PLACE_ICON[entry.kind] : History;
+        return (
+          <li
+            key={entry.key}
+            data-slot="form-place"
+            className="flex min-w-0 items-center gap-1.5"
+          >
+            <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="min-w-0 truncate">
+              {entry.kind
+                ? `${ITEM_PAGE[entry.kind].noun} · ${entry.title}`
+                : entry.title}
+            </span>
+            {entry.closed && <span className="shrink-0">· închis</span>}
+          </li>
+        );
+      })}
+      {more > 0 && (
+        <li className="pl-5">
+          <span aria-hidden="true">+{more}</span>
+          <span className="sr-only">
+            și încă {countLabel(more, 'loc', 'locuri')}
+          </span>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/**
+ * One Form in the list: its title, its kind, its Minimum Level and where it
+ * is placed (#1231). For BC and the Moderator the card itself opens the
+ * editor, and it says whether the Form has Responses; for anyone else who
+ * reads one of its locuri, the card opens Răspunsuri on the newest. The one
+ * visible button is **Postează** for everyone who may place the Form: În
+ * Anunțuri or În Resurse (decision 14). Behind ⋯, for BC: Răspunsuri when
+ * they read one of its locuri, Duplică, Arhivează and Șterge.
  */
 function FormCard({
   form,
@@ -87,6 +198,7 @@ function FormCard({
   canWrite,
   mayPlace,
   locs,
+  groupId,
   busy,
   statesPending,
   onAction,
@@ -99,6 +211,8 @@ function FormCard({
   mayPlace: boolean;
   /** This Form's locuri the viewer reads, newest first. */
   locs: readonly FormInstanceSummary[];
+  /** The Group the list is narrowed to, if any. */
+  groupId: number | undefined;
   busy: boolean;
   /** Whether the Forms' states are still being read: Șterge waits for them. */
   statesPending: boolean;
@@ -112,8 +226,10 @@ function FormCard({
   const KindIcon = INSTANCE_MODE_ICON[form.instanceMode];
   const archived = form.archivedAt !== null;
   const place = mayPlace && !archived;
-  const newest = locs[0];
-  const hasMenu = Boolean(newest) || canWrite;
+  // Răspunsuri opens on its newest loc with answers, or its newest.
+  const newest = locToRead(locs);
+  // Below BC the card is the way to the answers; BC's opens the editor.
+  const readsAnswers = !canWrite && newest !== undefined;
   return (
     <article
       aria-labelledby={titleId}
@@ -121,7 +237,7 @@ function FormCard({
       className={cn(
         panelBoxClass,
         'relative flex h-full flex-col gap-3',
-        canWrite && 'pressable',
+        (canWrite || readsAnswers) && 'pressable',
       )}
     >
       {canWrite && (
@@ -129,6 +245,14 @@ function FormCard({
         <Link
           to={formEditorPath(form.id)}
           aria-label={`Editează formularul ${form.title}`}
+          className={cn('absolute inset-0 rounded-[inherit]', focusRingClass)}
+        />
+      )}
+      {readsAnswers && (
+        <Link
+          to={responsesPath(newest.instanceId)}
+          state={backLinkState(location, 'Formulare')}
+          aria-label={`Răspunsuri la formularul ${form.title}`}
           className={cn('absolute inset-0 rounded-[inherit]', focusRingClass)}
         />
       )}
@@ -150,10 +274,10 @@ function FormCard({
           <p className="m-0 text-sm text-muted-foreground">
             {questionCount(form.questionCount)} · de la{' '}
             {minimumLevelText(form.minLevel)}
-            {newest && ` · ${countLabel(locs.length, 'loc', 'locuri')}`}
             {canWrite &&
               ` · schimbat ${formatBucharestShortDay(form.updatedAt)}`}
           </p>
+          <FormPlaces entries={placeEntries(state, locs, canWrite, groupId)} />
         </div>
       </div>
 
@@ -164,12 +288,9 @@ function FormCard({
         </Badge>
         {archived && <Badge variant="secondary">Arhivat</Badge>}
         {canWrite && state?.locked && <Badge>Are răspunsuri</Badge>}
-        {canWrite && state?.inUse && (
-          <Badge>Pus pe un anunț sau o resursă</Badge>
-        )}
       </div>
 
-      {(place || hasMenu) && (
+      {(place || canWrite) && (
         <div className="mt-auto flex items-center justify-end gap-2">
           {place && (
             <ActionMenu
@@ -197,7 +318,7 @@ function FormCard({
               ]}
             />
           )}
-          {hasMenu && (
+          {canWrite && (
             <div ref={menuRef} className="relative z-10">
               <ActionMenu
                 label={`Mai multe pentru ${form.title}`}
@@ -210,42 +331,38 @@ function FormCard({
                         state: backLinkState(location, 'Formulare'),
                       }),
                   },
-                  ...(canWrite
-                    ? [
-                        {
-                          label: 'Duplică',
-                          icon: Copy,
-                          disabled: busy,
-                          onSelect: () => onAction('duplicate', form),
-                        },
-                        archived
-                          ? {
-                              label: 'Scoate din arhivă',
-                              icon: ArchiveRestore,
-                              disabled: busy,
-                              onSelect: () => onAction('unarchive', form),
-                            }
-                          : {
-                              label: 'Arhivează',
-                              icon: Archive,
-                              disabled: busy,
-                              onSelect: () => onAction('archive', form),
-                            },
-                        {
-                          label: 'Șterge',
-                          icon: Trash2,
-                          destructive: true,
-                          disabled: busy || statesPending,
-                          onSelect: () =>
-                            onDelete(
-                              form,
-                              menuRef.current?.querySelector<HTMLElement>(
-                                '[data-slot="action-menu"]',
-                              ) ?? null,
-                            ),
-                        },
-                      ]
-                    : []),
+                  {
+                    label: 'Duplică',
+                    icon: Copy,
+                    disabled: busy,
+                    onSelect: () => onAction('duplicate', form),
+                  },
+                  archived
+                    ? {
+                        label: 'Scoate din arhivă',
+                        icon: ArchiveRestore,
+                        disabled: busy,
+                        onSelect: () => onAction('unarchive', form),
+                      }
+                    : {
+                        label: 'Arhivează',
+                        icon: Archive,
+                        disabled: busy,
+                        onSelect: () => onAction('archive', form),
+                      },
+                  {
+                    label: 'Șterge',
+                    icon: Trash2,
+                    destructive: true,
+                    disabled: busy || statesPending,
+                    onSelect: () =>
+                      onDelete(
+                        form,
+                        menuRef.current?.querySelector<HTMLElement>(
+                          '[data-slot="action-menu"]',
+                        ) ?? null,
+                      ),
+                  },
                 ]}
               />
             </div>
@@ -296,6 +413,7 @@ function FormList({
  */
 export default function FormulareTab() {
   const navigate = useNavigate();
+  const location = useLocation();
   const opened = useReceipt();
   const canWrite = useCapability('manageRoles').data === true;
   const mayPlace = useCapability('managesAnyGroup').data === true;
@@ -370,6 +488,7 @@ export default function FormulareTab() {
   const card = {
     states: states.data,
     locsByForm,
+    groupId,
     canWrite,
     mayPlace,
     busy: act.isPending,
@@ -400,18 +519,7 @@ export default function FormulareTab() {
         aria-label={canWrite ? undefined : 'Formulare'}
         className="flex flex-col gap-3"
       >
-        {(canWrite || (allLocs.data?.length ?? 0) > 0) && (
-          <SectionHeader
-            titleId={listId}
-            title={canWrite ? 'Active' : undefined}
-            // Every loc the viewer reads, a Form above their Level included.
-            action={
-              (allLocs.data?.length ?? 0) > 0
-                ? { label: 'Răspunsuri', to: RESPONSES_PATH }
-                : undefined
-            }
-          />
-        )}
+        {canWrite && <SectionHeader titleId={listId} title="Active" />}
         {failure && (
           <p role="alert" className="m-0 text-sm text-destructive">
             {failure}
@@ -425,6 +533,20 @@ export default function FormulareTab() {
           alwaysShowGroups
           preferredNotice={false}
           hint="Doar formularele puse pe ceva din grupul ales: un anunț al lui sau, pentru un singur set, un anunț care îl poartă acum."
+          // Every loc the viewer reads, a Form above their Level included:
+          // a button beside Filtrează, of its size (#1231).
+          trailing={
+            (allLocs.data?.length ?? 0) > 0 ? (
+              <Link
+                to={RESPONSES_PATH}
+                state={backLinkState(location, 'Formulare')}
+                className={cn(buttonVariants({ variant: 'outline' }))}
+              >
+                <MessageSquareText aria-hidden="true" />
+                Răspunsuri
+              </Link>
+            ) : undefined
+          }
         />
         {forms.isPending || (groupId !== undefined && groupLocs.isPending) ? (
           <Loading label="Se încarcă formularele…" />

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   FormInstanceResults,
   FormInstanceSummary,
@@ -90,7 +90,11 @@ vi.mock('../../queries/form-answers', async (importOriginal) => {
       const [nextFailed, setNextFailed] = useState(false);
       api.openAsked(instanceId, questionId, search);
       const all = api.open
-        .map((text, index) => ({ id: index + 1, text }))
+        .map((text, index) => ({
+          id: index + 1,
+          text,
+          memberId: index % 2 === 0 ? 'm-1' : 'm-2',
+        }))
         .filter((answer) => answer.text.includes(search));
       const shown = all.slice(0, pages * actual.OPEN_ANSWERS_PAGE);
       return {
@@ -253,6 +257,7 @@ function loc(
     closedAt: null,
     answersStoppedAt: null,
     createdAt: '2026-12-01T10:00:00Z',
+    datedAt: '2026-12-01T10:00:00Z',
     responseCount: 20,
     item: { kind: 'announcement', id: instanceId },
     ...extra,
@@ -355,6 +360,22 @@ beforeEach(() => {
 });
 
 describe('Răspunsuri by question (R67 §D page 3, #1235)', () => {
+  it('opens past a newer loc with nothing to read yet, an Event still to come (2026-12-04)', () => {
+    api.locs = [
+      loc(42, {
+        item: { kind: 'event', id: 9 },
+        label: 'Ședința de mâine',
+        datedAt: '2026-12-09T16:00:00Z',
+        responseCount: 0,
+      }),
+      loc(41),
+    ];
+    show('/administrare/formulare/raspunsuri');
+    expect(
+      screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
+    ).toHaveTextContent('Anunțul 41');
+  });
+
   it('opens on the newest loc the viewer reads, its own count only', () => {
     show('/administrare/formulare/raspunsuri');
     expect(
@@ -465,9 +486,9 @@ describe('Răspunsuri by question (R67 §D page 3, #1235)', () => {
       '1 răspuns găsit',
     );
     expect(
-      within(list())
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
+      Array.from(list().querySelectorAll('[data-slot="open-answer-text"]')).map(
+        (text) => text.textContent,
+      ),
     ).toEqual(['Răspuns 33']);
   });
 
@@ -541,7 +562,69 @@ describe('Răspunsuri by question (R67 §D page 3, #1235)', () => {
   });
 });
 
+describe('Răspunsuri: who answered what', () => {
+  it('names the author of each open answer, in Rezumat and by question', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/41');
+    const list = () =>
+      within(resultCard('Ce ai schimba?')).getByRole('list', {
+        name: 'Răspunsuri',
+      });
+    const items = within(list()).getAllByRole('listitem');
+    expect(
+      within(items[0] as HTMLElement).getByRole('button', {
+        name: 'Profilul membrului Ana Pop',
+      }),
+    ).toBeVisible();
+    expect(
+      within(items[1] as HTMLElement).getByRole('button', {
+        name: 'Profilul membrului Rad',
+      }),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Întrebare' }));
+    await user.click(screen.getByRole('combobox', { name: 'Întrebarea' }));
+    await user.click(screen.getByRole('option', { name: /Ce ai schimba/ }));
+    expect(
+      within(list()).getAllByRole('button', {
+        name: 'Profilul membrului Ana Pop',
+      }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('shows only counts under options and numbers, never who picked them (Alex, 2026-12-04)', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/41?vedere=intrebare');
+    const card = () =>
+      document.querySelector('[data-slot="question-result"]') as HTMLElement;
+    // A choice: the count and share of each option, no names.
+    expect(within(card()).getByText('15 · 75%')).toBeVisible();
+    expect(
+      within(card()).queryByRole('button', { name: /Profilul membrului/ }),
+    ).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Întrebarea următoare' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Întrebarea următoare' }),
+    );
+    // A scale: the counts and the average, no names.
+    expect(within(card()).getByText('3,75')).toBeVisible();
+    expect(
+      within(card()).queryByRole('button', { name: /Profilul membrului/ }),
+    ).toBeNull();
+  });
+});
+
 describe('Răspunsuri: the loc picker (R67, decision 4)', () => {
+  // The year joins a date only outside the current one: fixed in 2026.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('offers every loc the viewer reads, closed ones marked, a single set under its Form’s title', async () => {
     const user = userEvent.setup();
     api.locs = [
@@ -565,10 +648,38 @@ describe('Răspunsuri: the loc picker (R67, decision 4)', () => {
         screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
       ),
     ).toEqual([
-      'Anunțul 41Feedback după eveniment · 20 de răspunsuri',
-      'Anunțul 40Feedback după eveniment · Închis · 1 răspuns',
-      'Anunțul 39Feedback după eveniment · Oprit · 20 de răspunsuri',
-      'Chestionar anualUn singur set · 96 de răspunsuri',
+      'Anunțul 41mar., 1 dec., 12:00 · Feedback după eveniment · Anunț · IT · 20 de răspunsuri',
+      'Anunțul 40mar., 1 dec., 12:00 · Feedback după eveniment · Anunț · IT · Închis · 1 răspuns',
+      'Anunțul 39mar., 1 dec., 12:00 · Feedback după eveniment · Anunț · IT · Oprit · 20 de răspunsuri',
+      'Chestionar anualmar., 1 dec., 12:00 · Un singur set · toate locurile · 96 de răspunsuri',
+    ]);
+  });
+
+  it('says when and where each loc is: its date, its item’s kind and Group, closed once the item is gone, and the Form only where several Forms are listed', async () => {
+    const user = userEvent.setup();
+    api.locs = [
+      // An Event's loc is dated by the Event (2026-12-04), the server's
+      // dated_at; the list keeps the server's order, newest first.
+      loc(41, {
+        item: { kind: 'event', id: 9 },
+        label: 'Training',
+        datedAt: '2026-12-09T16:00:00Z',
+      }),
+      loc(40, {
+        closedAt: '2026-12-02T08:00:00Z',
+        item: null,
+        groupId: 6,
+        responseCount: 1,
+      }),
+      loc(39, { item: { kind: 'resource', id: 3 }, groupId: 6 }),
+    ];
+    show('/administrare/formulare/raspunsuri/41');
+    const combo = screen.getByRole('combobox', { name: 'Răspunsurile de la' });
+    // One Form: its title is the page's, not each row's.
+    expect(await optionNames(user, combo)).toEqual([
+      'Trainingmie., 9 dec., 18:00 · Eveniment · IT · 20 de răspunsuri',
+      'Anunțul 40mar., 1 dec., 12:00 · Închis · 1 răspuns',
+      'Anunțul 39mar., 1 dec., 12:00 · Resursă · PR · 20 de răspunsuri',
     ]);
   });
 

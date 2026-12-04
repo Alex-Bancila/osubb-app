@@ -810,6 +810,11 @@ const REASON_COPY = new Map<string, string>([
     'form_in_use',
     'Formularul este încă pus pe un anunț, un eveniment sau o resursă. Scoate-l de acolo, apoi șterge-l.',
   ],
+  // #1231: the kind changes only while the Form has never been placed.
+  [
+    'form_kind_locked',
+    'Formularul are deja răspunsuri sau este pus pe un anunț, un eveniment sau o resursă, așa că nu mai poți schimba unde ajung răspunsurile. Pentru altă alegere, folosește Duplică.',
+  ],
   ['form_archived', 'Formularul este deja arhivat.'],
   ['form_not_archived', 'Formularul nu este arhivat.'],
   [

@@ -445,6 +445,8 @@ it.each([
   'form_locked',
   'form_has_responses',
   'form_in_use',
+  // #1231: a change of kind once the Form has been placed or answered.
+  'form_kind_locked',
   'form_archived',
   'form_not_archived',
   'invalid_questions',
@@ -509,6 +511,17 @@ it('says a locked Form takes only new words, and where to go for more (R67 decis
   );
   expect(reasonCopy('form_description_too_long')).toBe(
     'Descrierea are cel mult 2000 de caractere.',
+  );
+});
+
+it('says why the kind no longer changes, and where to go for the other one (#1231)', () => {
+  expect(
+    commandErrorMessage(
+      { code: 'PT409', message: 'form_kind_locked' },
+      'fallback',
+    ),
+  ).toBe(
+    'Formularul are deja răspunsuri sau este pus pe un anunț, un eveniment sau o resursă, așa că nu mai poți schimba unde ajung răspunsurile. Pentru altă alegere, folosește Duplică.',
   );
 });
 

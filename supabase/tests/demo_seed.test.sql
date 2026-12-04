@@ -281,11 +281,14 @@ select ok(
                and activity.kind = 'interest_expressed') = 3
   ),
   'public + manager-selected Executor + two pending Candidates, each Candidate with an interest_expressed row');
--- No demo row carries a retired arrival-based Assignment path.
+-- No demo row carries a retired arrival-based Assignment path. completed_task
+-- is live (#915): create_completed_task and every Presence Task (R67, the
+-- seed's Presence Events) open their Assignment through it.
 select is(
   (select count(*) from task_activity activity
     where activity.kind = 'executor_assigned'
-      and activity.details ->> 'via' not in ('create', 'assign', 'select', 'reopen', 'request_approval')),
+      and activity.details ->> 'via' not in ('create', 'assign', 'select', 'reopen', 'request_approval',
+                                             'completed_task')),
   0::bigint,
   'every demo executor_assigned row names a live path -- no first-come or promotion history (#682)');
 

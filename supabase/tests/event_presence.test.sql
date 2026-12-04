@@ -15,7 +15,9 @@
 --   8. who reads;
 --   9. Member Deletion (R59);
 --  10. deleting the Event; its instance closed never before it was made
---      (#1255).
+--      (#1255);
+--  11. the loc list dates an Event's loc by the Event and runs newest first
+--      by that date (2026-12-04).
 --
 -- Fixture prefix 12390000-0000-0000-0000-0000000000NN.
 begin;
@@ -24,7 +26,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(92);
+select plan(94);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12390000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -559,6 +561,24 @@ select isnt((pg_temp.instance((select id from kept_instance))).closed_at, null, 
 select is((pg_temp.instance((select id from kept_instance))).closed_at,
           (pg_temp.instance((select id from kept_instance))).created_at,
   'when it was made, never before');
+
+-- ==================== 11. The loc list, dated ====================
+-- Every instance here was made in this transaction, so created_at alone
+-- would leave the Events in id order; their starts lie hours apart.
+
+select pg_temp.as_member(1);
+select is((select l.dated_at from public.form_instance_list() as l
+            where l.item_kind = 'event' and l.item_id = pg_temp.ev('Trecut #1239')),
+          now() - interval '5 hours',
+  'an Event''s loc is dated by the Event''s start, not when its Form was placed');
+select is((select array_agg(l.item_id order by l.ordinality)
+             from public.form_instance_list() with ordinality as l
+            where l.item_kind = 'event'),
+          (select array_agg(presence.event_id order by event.starts_at desc, presence.form_instance_id desc)
+             from public.event_presence as presence
+             join public.events as event on event.id = presence.event_id),
+  'the Events'' locuri run newest first by the Event''s start');
+reset role;
 
 select * from finish();
 rollback;

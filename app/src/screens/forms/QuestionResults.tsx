@@ -1,9 +1,11 @@
 import { useEffect, useId, useState } from 'react';
 import { Search } from 'lucide-react';
 import { countLabel } from '../../components/delete-for-good/delete-text';
+import { MemberName } from '../../components/member/MemberName';
 import { ErrorState, Loading } from '../../components/states';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { useMemberIdentities } from '../../queries/member-identities';
 import {
   OPEN_ANSWERS_PAGE,
   useOpenAnswers,
@@ -141,8 +143,7 @@ function useSettled(value: string, delay = 300): string {
 
 /**
  * The texts of an open question, 20 at a time with a search the server runs
- * (decided 2026-12-02), newest first and without names: who wrote what is
- * read by person.
+ * (decided 2026-12-02), newest first, each with the Member who wrote it.
  */
 export function OpenAnswers({
   instanceId,
@@ -159,6 +160,7 @@ export function OpenAnswers({
   const answers = useOpenAnswers(instanceId, questionId, search);
   const texts = answers.data?.pages.flatMap((page) => page.texts) ?? [];
   const total = answers.data?.pages[0]?.total ?? 0;
+  const names = useMemberIdentities(texts.map((answer) => answer.memberId));
 
   let list;
   if (answers.isPending) list = <Loading label="Se încarcă răspunsurile…" />;
@@ -191,7 +193,20 @@ export function OpenAnswers({
             key={answer.id}
             className="rounded-md bg-muted/70 px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"
           >
-            {answer.text}
+            <span className="grid gap-1">
+              <span data-slot="open-answer-author">
+                <MemberName
+                  size="sm"
+                  memberId={answer.memberId}
+                  fullName={
+                    names.data?.get(answer.memberId)?.fullName ?? 'Membru'
+                  }
+                  nickname={names.data?.get(answer.memberId)?.nickname}
+                  avatarColor={names.data?.get(answer.memberId)?.avatarColor}
+                />
+              </span>
+              <span data-slot="open-answer-text">{answer.text}</span>
+            </span>
           </li>
         ))}
       </ul>
@@ -256,8 +271,10 @@ export function OpenAnswers({
 /**
  * One question's answers on one loc (R67 §D page 3, by question): a count
  * and share per option, a count per number and the average for a scale, the
- * texts of an open question; the reworded mark on the question and on each
- * option (decision 10).
+ * texts of an open question, each with its author; the reworded mark on the
+ * question and on each option (decision 10). Options and numbers show only
+ * their counts, never who picked them: a list of names under each would grow
+ * with every answer (Alex, 2026-12-04). Who chose what is read by person.
  */
 export function QuestionResultCard({
   instanceId,

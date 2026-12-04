@@ -35,6 +35,11 @@ type EventCardProps = {
   relevance?: EventRelevance;
   /** Whether the Event has started: RSVP stays meaningful only before (ADR-0008). */
   past?: boolean;
+  /**
+   * Whether a started Event is not over yet (`eventIsUnderWay`): its card
+   * says so instead of "a avut loc".
+   */
+  underWay?: boolean;
   /** The `?event=<id>` landing. */
   highlighted?: boolean;
   /**
@@ -64,6 +69,7 @@ export default function EventCard({
   groups,
   relevance = 'own',
   past = false,
+  underWay = false,
   highlighted = false,
   showDay = false,
   manageable = false,
@@ -201,7 +207,14 @@ export default function EventCard({
       ) : (
         takesRsvp &&
         (past ? (
-          <p className="event-past">Evenimentul a avut loc.</p>
+          <p className="event-past">
+            {/* With no end, all that is known is that it has started. */}
+            {!underWay
+              ? 'Evenimentul a avut loc.'
+              : event.endsAt
+                ? 'Evenimentul e în desfășurare.'
+                : 'Evenimentul a început.'}
+          </p>
         ) : (
           <EventRsvpControls
             eventId={event.id}

@@ -150,6 +150,35 @@ describe('EventCard — the meta line', () => {
   });
 });
 
+describe('EventCard — a started Event (2026-12-04)', () => {
+  const note = () =>
+    screen
+      .getByRole('article', { name: 'Ședință Educațional' })
+      .querySelector('.event-past');
+
+  it('says an Event under way is under way, not that it took place', () => {
+    render(<EventCard answers={ANSWERS} event={event()} past underWay />);
+    expect(note()).toHaveTextContent('Evenimentul e în desfășurare.');
+  });
+
+  it('says only that it has started when it has no end', () => {
+    render(
+      <EventCard
+        answers={ANSWERS}
+        event={event({ endsAt: null, endTime: null })}
+        past
+        underWay
+      />,
+    );
+    expect(note()).toHaveTextContent('Evenimentul a început.');
+  });
+
+  it('says it took place once it is over', () => {
+    render(<EventCard answers={ANSWERS} event={event()} past />);
+    expect(note()).toHaveTextContent('Evenimentul a avut loc.');
+  });
+});
+
 describe('EventCard — Presence for the Member (R67, #1242)', () => {
   it('carries the Member’s own Presence block, on every card', () => {
     render(<EventCard answers={ANSWERS} event={event()} />);

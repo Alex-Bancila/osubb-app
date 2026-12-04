@@ -592,12 +592,45 @@ describe('Urmează', () => {
     group: orgGroup,
     startsAt: '2026-01-19T16:00:00.000Z',
   });
+  // 10:00–11:00 in Romania, over by the page's noon.
   const started = event({
     id: 14,
     title: 'Ședință de azi',
     groupId: 5,
     group: orgGroup,
     startsAt: '2026-01-15T08:00:00.000Z',
+    endsAt: '2026-01-15T09:00:00.000Z',
+    endTime: '11:00',
+  });
+
+  it('keeps an Event under way at the top, saying so (2026-12-04)', () => {
+    // 11:30–13:30 in Romania: under way at the page's noon.
+    const underWay = event({
+      id: 15,
+      title: 'Prezență la ședință',
+      groupId: 5,
+      group: orgGroup,
+      startsAt: '2026-01-15T09:30:00.000Z',
+      endsAt: '2026-01-15T11:30:00.000Z',
+      startTime: '11:30',
+      endTime: '13:30',
+    });
+    hooks.useEventsInRange.mockReturnValue(
+      query([started, organization, underWay]),
+    );
+    renderDashboard();
+
+    expect(rows().map((link) => link.textContent)).toEqual([
+      'Prezență la ședință',
+      'Adunare OSUBB',
+    ]);
+    const [row] = within(upNext()).getAllByRole('listitem') as [HTMLElement];
+    expect(within(row).getByText('În desfășurare')).toHaveClass(
+      'font-semibold',
+    );
+    expect(within(row).getByText('În desfășurare')).not.toHaveClass(
+      'text-destructive',
+    );
   });
 
   it('mixes my next deadlines and Relevant Events by date, each row linking to its full card', () => {

@@ -4,7 +4,8 @@
 --
 -- Sections:
 --   1. the write rule: only live level >= 6, every refusal form_manage_forbidden;
---   2. the kind, fixed at creation, and a single Form's one instance;
+--   2. the kind and a single Form's one instance; 2b. a change of kind and
+--      a placing serialize (#1231, two sessions over committed fixtures);
 --   3. who reads a Form: a Group Manager or Responsible anywhere, BC and the
 --      Moderator, at or above its Minimum Level; an archived one only at 6;
 --   4. every limit, with its boundary passing;
@@ -14,17 +15,21 @@
 --   6. Duplică;
 --   7. archive and unarchive;
 --   8. delete: with and without Responses, with an item on an instance;
---   9. BC's state read, and nothing for anyone else.
+--   9. BC's state read, and nothing for anyone else;
+--  10. a Group holding a Form Instance stays;
+--  11. the kind changes until the Form is placed or answered (#1231);
+--  12. where each Form is placed: form_states' places (#1231).
 --
 -- Responses are inserted directly by the owner: send_form_response is #1233's.
--- Fixture prefix 12320000-0000-0000-0000-0000000000NN.
+-- Fixture prefix 12320000-0000-0000-0000-0000000000NN; section 2b's committed
+-- fixtures 12310000-0000-0000-0000-0000000000NN.
 begin;
 \set osubb_test_suite true
 \ir _helpers.sql
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(124);
+select plan(163);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12320000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -68,6 +73,15 @@ $$;
 create function pg_temp.form_id(p_title text) returns bigint
 language sql stable security definer set search_path = '' as $$
   select id from public.forms where title = p_title
+$$;
+-- The questions of this suite's own Forms, looked up as the owner: a seeded
+-- database's Forms (seed.sql's R67 demo) stay outside the counts below.
+create function pg_temp.suite_question_ids() returns bigint[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(question.id), '{}'::bigint[])
+    from public.form_questions as question
+    join public.forms as form on form.id = question.form_id
+   where form.title like '%#1232'
 $$;
 create function pg_temp.snap(p_form bigint) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -208,12 +222,111 @@ select results_eq(
 select is((select count(*)::integer from public.form_instances where form_id = pg_temp.form_id('Feedback #1232')), 0,
   'a separate Form has no instance until it is placed');
 select is(
-  (select count(*)::integer from pg_catalog.pg_proc
-    where proname in ('update_form', 'update_form_impl') and 'p_instance_mode' = any (proargnames)),
-  0, 'update_form takes no kind: the kind is fixed at creation');
+  pg_catalog.pg_get_function_arguments('public.update_form(bigint, text, text, integer, jsonb, text)'::regprocedure),
+  'p_form_id bigint, p_title text, p_description text, p_min_level integer, p_questions jsonb, p_instance_mode text DEFAULT NULL::text',
+  'update_form takes the kind last, defaulting to null: an installed app that sends five arguments still saves (#1231)');
 select throws_ok(
   format('insert into public.form_instances (form_id) values (%s)', pg_temp.form_id('Moderator #1232')),
   '23505', null, 'a single Form never has a second instance (form_instances_single_uidx)');
+
+-- ==================== 2b. A change of kind and a placing serialize (#1231) ====================
+-- Two sessions over committed fixtures (prefix 12310000-...), so this runs
+-- before section 8 creates a table referencing form_instances: that DDL holds
+-- a lock on form_instances until this suite ends, and every placing writes
+-- there. Both sessions are one BC member, through test-only bridges that call
+-- the public commands; the Forms sit at level 6, out of every other
+-- section's reach, and are gone before section 3 reads.
+
+create extension if not exists dblink with schema extensions;
+select extensions.dblink_connect('forms_1231_setup', format(
+  'host=db.supabase.internal port=5432 dbname=%L user=postgres password=postgres', current_database()));
+select extensions.dblink_exec('forms_1231_setup', 'set lock_timeout = ''2s''');
+select extensions.dblink_exec('forms_1231_setup', $setup$
+  drop function if exists public.test_1231_kind(text, text);
+  drop function if exists public.test_1231_place(text);
+  delete from public.resources where title like 'Race % #1231';
+  delete from public.form_instances
+   where form_id in (select id from public.forms where title like 'Race % #1231');
+  delete from public.forms where title like 'Race % #1231';
+  delete from public.groups where name = 'Race #1231';
+  delete from auth.users where id = '12310000-0000-0000-0000-000000000001';
+  insert into auth.users (id, email) values ('12310000-0000-0000-0000-000000000001', 'bc.race.1231@test.local');
+  insert into public.profiles (id, full_name, email, role, status)
+  values ('12310000-0000-0000-0000-000000000001', 'Race BC #1231', 'bc.race.1231@test.local', 'bc', 'activ');
+  insert into public.groups (name, category, min_level) values ('Race #1231', 'department', 0);
+  insert into public.forms (title, instance_mode, min_level, created_by) values
+    ('Race kind first #1231',    'separate', 6, '12310000-0000-0000-0000-000000000001'),
+    ('Race placing first #1231', 'separate', 6, '12310000-0000-0000-0000-000000000001');
+  insert into public.form_questions (form_id, position, type, text)
+  select id, 1, 'short_text', 'Ce?' from public.forms where title like 'Race % #1231';
+  -- Test-only callable bridges, never a production grant.
+  create function public.test_1231_kind(p_title text, p_mode text) returns text
+  language plpgsql security definer set search_path = '' as $$
+  declare
+    v_form public.forms%rowtype;
+  begin
+    select * into v_form from public.forms where title = p_title;
+    return (public.update_form(v_form.id, v_form.title, v_form.description, v_form.min_level,
+                               private.form_questions_snapshot(v_form.id, true), p_mode)).instance_mode;
+  -- Any refusal comes back as text, so a wrong one fails an assertion by name.
+  exception when others then
+    return sqlstate || ':' || sqlerrm;
+  end;
+  $$;
+  create function public.test_1231_place(p_title text) returns text
+  language sql security definer set search_path = '' as $$
+    select (public.create_resource((select id from public.groups where name = 'Race #1231'),
+                                   'Race resursă ' || p_title, null, null,
+                                   (select id from public.forms where title = p_title), 6)).form_instance_id::text
+  $$;
+  revoke execute on function public.test_1231_kind(text, text), public.test_1231_place(text)
+    from public, anon, authenticated, service_role;
+  grant execute on function public.test_1231_kind(text, text), public.test_1231_place(text) to authenticated;
+$setup$);
+
+select pg_temp.test_login('12310000-0000-0000-0000-000000000001', '{"member_role":"bc","member_level":6}');
+reset role;
+
+-- A: the kind changes, held until A commits. B: a placing of the same Form.
+create temp table race1231_kind as select * from pg_temp.test_race(
+  $$ select public.test_1231_kind('Race kind first #1231', 'single') $$,
+  $$ select public.test_1231_place('Race kind first #1231') $$);
+select is((select result_a from race1231_kind), 'single', 'a Form nobody placed changes from separate to single');
+select ok((select b_waited from race1231_kind), 'a placing of that Form meanwhile waits for the change of kind');
+select ok(
+  (select instance.group_id is null and form.instance_mode = 'single'
+     from public.form_instances as instance
+     join public.forms as form on form.id = instance.form_id
+    where instance.id = (select result_b::bigint from race1231_kind)),
+  'and then lands on the Form''s one single instance, never on a separate one of the old kind');
+
+-- A: a placing, held until A commits. B: a change of kind of the same Form.
+create temp table race1231_place as select * from pg_temp.test_race(
+  $$ select public.test_1231_place('Race placing first #1231') $$,
+  $$ select public.test_1231_kind('Race placing first #1231', 'single') $$);
+select ok((select b_waited from race1231_place), 'a change of kind waits for a placing in flight');
+select is((select result_b from race1231_place), 'PT409:form_kind_locked',
+  'and is then refused: the Form is placed (PT409 form_kind_locked)');
+select results_eq(
+  $$ select form.instance_mode, instance.group_id is not null and instance.closed_at is null
+       from public.forms as form
+       join public.form_instances as instance on instance.form_id = form.id
+      where form.title = 'Race placing first #1231' $$,
+  $$ values ('separate', true) $$,
+  'the Form stays separate, with the open loc the placing made');
+
+select pg_temp.test_clear_jwt();
+select extensions.dblink_exec('forms_1231_setup', $cleanup$
+  drop function public.test_1231_kind(text, text);
+  drop function public.test_1231_place(text);
+  delete from public.resources where title like 'Race % #1231';
+  delete from public.form_instances
+   where form_id in (select id from public.forms where title like 'Race % #1231');
+  delete from public.forms where title like 'Race % #1231';
+  delete from public.groups where name = 'Race #1231';
+  delete from auth.users where id = '12310000-0000-0000-0000-000000000001';
+$cleanup$);
+select extensions.dblink_disconnect('forms_1231_setup');
 
 -- ==================== 3. Who reads a Form ====================
 
@@ -237,10 +350,11 @@ select pg_temp.as_member(4);
 select is(pg_temp.visible_forms(), array['Feedback #1232'],
   'a Group Manager at level 1 reads the Forms at or below their Level, never one above it or an archived one');
 select is(
-  (select count(*)::integer from public.form_questions),
+  (select count(*)::integer from public.form_questions where id = any (pg_temp.suite_question_ids())),
   (select count(*)::integer from public.form_questions where form_id = pg_temp.form_id('Feedback #1232')),
   'the Group Manager reads the questions of that Form only');
-select is((select count(*)::integer from public.form_question_options), 5,
+select is((select count(*)::integer from public.form_question_options
+            where question_id = any (pg_temp.suite_question_ids())), 5,
   'and its five options, nothing of a Form above their Level');
 reset role;
 select pg_temp.as_member(5);
@@ -708,6 +822,180 @@ select throws_ok(format('select public.delete_group(%s, %L)', pg_temp.g(), 'ever
   'PT409', 'group_has_form_instances', 'and so is an everything-mode delete: the instance and its Responses stay');
 reset role;
 select is((select count(*)::integer from public.groups where id = pg_temp.g()), 1, 'the Group is still there');
+
+-- ==================== 11. The kind changes until the Form is placed (#1231) ====================
+-- "Never placed": no Response on any instance and no item carrying one. A
+-- Group of its own, so section 10's count of Grup #1232's locuri holds.
+
+insert into public.groups (name, category, min_level) values ('Grup Locuri #1232', 'department', 0);
+create function pg_temp.g2() returns bigint language sql stable security definer set search_path = '' as $$
+  select id from public.groups where name = 'Grup Locuri #1232'
+$$;
+create function pg_temp.mode(p_title text) returns text
+language sql stable security definer set search_path = '' as $$
+  select instance_mode from public.forms where title = p_title
+$$;
+-- A Form's instances, oldest first: single or separate, and whether closed.
+create function pg_temp.instances(p_title text) returns text[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(case when instance.group_id is null then 'single' else 'separate' end
+                            || case when instance.closed_at is null then '' else ' closed' end
+                            order by instance.id), '{}'::text[])
+    from public.form_instances as instance
+   where instance.form_id = (select form.id from public.forms as form where form.title = p_title)
+$$;
+create function pg_temp.res(p_title text) returns bigint
+language sql stable security definer set search_path = '' as $$
+  select id from public.resources where title = p_title
+$$;
+create function pg_temp.ev(p_title text) returns bigint
+language sql stable security definer set search_path = '' as $$
+  select id from public.events where title = p_title
+$$;
+-- A save of the Form as it stands, with a kind.
+create function pg_temp.kind_change(p_title text, p_mode text) returns text language sql as $$
+  select format('select public.update_form(%s, %L, null, 0, %L, %L)', pg_temp.form_id(p_title), p_title,
+                pg_temp.snap(pg_temp.form_id(p_title)), p_mode)
+$$;
+
+select pg_temp.as_member(1);
+select lives_ok($$ select public.create_form('Fel #1231', null, 'separate', 0, pg_temp.one()) $$,
+  'BC creates a separate Form');
+select lives_ok($$ select public.create_form('Unic fel #1231', null, 'single', 0, pg_temp.one()) $$,
+  'and a single one');
+reset role;
+create temp table single1231 as
+select array_agg(id) as ids from public.form_instances where form_id = pg_temp.form_id('Unic fel #1231');
+
+select pg_temp.as_member(1);
+select lives_ok(
+  format('select public.update_form(%s, %L, %L, 0, %L)', pg_temp.form_id('Unic fel #1231'), 'Unic fel #1231',
+         'Descriere nouă.', pg_temp.snap(pg_temp.form_id('Unic fel #1231'))),
+  'a save without the kind, as an installed app sends it, still saves');
+select is(
+  (public.update_form(pg_temp.form_id('Unic fel #1231'), 'Unic fel #1231', 'Descriere nouă.', 0,
+                      pg_temp.snap(pg_temp.form_id('Unic fel #1231')), null)).instance_mode,
+  'single', 'and so does one naming no kind');
+reset role;
+select results_eq(
+  $$ select pg_temp.mode('Unic fel #1231'),
+            (select array_agg(id) from public.form_instances where form_id = pg_temp.form_id('Unic fel #1231'))
+              = (select ids from single1231) $$,
+  $$ values ('single', true) $$,
+  'both leave the kind as it was, and the single Form''s one instance with it');
+
+select pg_temp.as_member(1);
+select is((public.update_form(pg_temp.form_id('Fel #1231'), 'Fel #1231', null, 0,
+                              pg_temp.snap(pg_temp.form_id('Fel #1231')), 'single')).instance_mode,
+  'single', 'a Form placed nowhere and never answered changes from separate to single');
+reset role;
+select is(pg_temp.instances('Fel #1231'), array['single'],
+  'and gets its one single instance, as create_form makes it');
+select pg_temp.as_member(1);
+select is((public.update_form(pg_temp.form_id('Fel #1231'), 'Fel #1231', null, 0,
+                              pg_temp.snap(pg_temp.form_id('Fel #1231')), 'separate')).instance_mode,
+  'separate', 'and back from single to separate');
+reset role;
+select is(pg_temp.instances('Fel #1231'), '{}'::text[], 'which deletes the single instance nobody used');
+
+-- A copy made with Duplică has never been placed, whatever its source was.
+select pg_temp.as_member(1);
+select lives_ok(format('select public.duplicate_form(%s)', pg_temp.form_id('Unic fel #1231')),
+  'BC duplicates the single Form');
+reset role;
+create temp table kindcopy1231 as select max(id) as form_id from public.forms where title = 'Unic fel #1231';
+grant select on kindcopy1231 to authenticated;
+select pg_temp.as_member(1);
+select is((public.update_form((select form_id from kindcopy1231), 'Copie fel #1231', null, 0,
+                              pg_temp.snap((select form_id from kindcopy1231)), 'separate')).instance_mode,
+  'separate', 'and its copy changes to separate: a copy is placed nowhere');
+reset role;
+select is(pg_temp.instances('Copie fel #1231'), '{}'::text[], 'with no instance left until it is placed');
+
+-- Placed: the kind holds, everything else still saves.
+select pg_temp.as_member(1);
+select lives_ok(
+  format('select public.create_resource(%s, %L, null, null, %s)', pg_temp.g2(), 'Ghid fel #1231', pg_temp.form_id('Fel #1231')),
+  'BC places the separate Form on a Resource');
+select throws_ok(pg_temp.kind_change('Fel #1231', 'single'), 'PT409', 'form_kind_locked',
+  'once an item carries it the kind no longer changes: PT409 form_kind_locked');
+select lives_ok(
+  format('select public.update_form(%s, %L, %L, 0, %L, %L)', pg_temp.form_id('Fel #1231'), 'Fel #1231', 'Pus.',
+         pg_temp.snap(pg_temp.form_id('Fel #1231')), 'separate'),
+  'naming the kind it already has still saves the rest');
+reset role;
+select results_eq(
+  $$ select pg_temp.mode('Fel #1231'), pg_temp.instances('Fel #1231') $$,
+  $$ values ('separate', array['separate']) $$,
+  'the Form stays separate, its loc on the Resource untouched');
+
+-- Taken off before anyone answered: placed nowhere again.
+select pg_temp.as_member(1);
+select lives_ok(format('select public.delete_resource(%s)', pg_temp.res('Ghid fel #1231')),
+  'BC deletes the Resource, which closes its loc');
+select is((public.update_form(pg_temp.form_id('Fel #1231'), 'Fel #1231', 'Pus.', 0,
+                              pg_temp.snap(pg_temp.form_id('Fel #1231')), 'single')).instance_mode,
+  'single', 'with no item carrying it and no Response, the kind changes again');
+reset role;
+select is(pg_temp.instances('Fel #1231'), array['single'],
+  'and the closed, unanswered loc goes with the change: the single Form keeps only its one instance');
+
+-- Answered, carried by nothing: the Response alone holds the kind.
+insert into public.form_responses (instance_id, member_id, role_at)
+select id, pg_temp.u(6), 'voluntar' from public.form_instances where form_id = pg_temp.form_id('Unic fel #1231');
+select pg_temp.as_member(1);
+select throws_ok(pg_temp.kind_change('Unic fel #1231', 'separate'), 'PT409', 'form_kind_locked',
+  'a Form with a Response keeps its kind even when no item carries it');
+reset role;
+select is(pg_temp.mode('Unic fel #1231'), 'single', 'and stays single');
+
+select pg_temp.as_member(4);
+select throws_ok(pg_temp.kind_change('Fel #1231', 'both'), 'PT400', 'invalid_form_instance_mode',
+  'a kind other than separate or single is malformed for every caller, before the gate');
+reset role;
+
+-- ==================== 12. Where a Form is placed (#1231) ====================
+
+select pg_temp.as_member(1);
+select lives_ok($$ select public.create_form('Locuri unic #1231', null, 'single', 0, pg_temp.one()) $$,
+  'BC creates a single Form to place twice');
+select lives_ok($$ select public.create_form('Locuri separat #1231', null, 'separate', 0, pg_temp.one()) $$,
+  'a separate one to place on an Event');
+select lives_ok($$ select public.create_form('Nicăieri #1231', null, 'separate', 0, pg_temp.one()) $$,
+  'and one it places nowhere');
+select lives_ok(
+  format($$ insert into public.announcements (title, body, group_id, form_id) values ('Aici întrebări #1231', 'Text', %s, %s) $$,
+         pg_temp.g2(), pg_temp.form_id('Locuri unic #1231')),
+  'BC places the single Form on an Announcement');
+select lives_ok(
+  format('select public.create_resource(%s, %L, null, null, %s)', pg_temp.g2(), 'Ghid unic #1231', pg_temp.form_id('Locuri unic #1231')),
+  'and on a Resource');
+select lives_ok(
+  format($$ select public.create_event(p_title => 'Atelier #1231', p_type => 'activitate', p_group_id => %s,
+                                       p_starts_at => now() + interval '2 days', p_presence_form_id => %s) $$,
+         pg_temp.g2(), pg_temp.form_id('Locuri separat #1231')),
+  'and the separate Form on an Event''s Presence');
+select is(
+  (select array(select place->>'kind' || ':' || (place->>'title')
+                  from jsonb_array_elements(state.places) as place order by 1)
+     from public.form_states() as state where state.form_id = pg_temp.form_id('Locuri unic #1231')),
+  array['announcement:Aici întrebări #1231', 'resource:Ghid unic #1231'],
+  'BC reads every item carrying the single Form: the Announcement and the Resource pointing at its one instance');
+select results_eq(
+  format($$ select place->>'kind', (place->>'id')::bigint, place->>'title', (place->>'group_id')::bigint
+              from public.form_states() as state, jsonb_array_elements(state.places) as place
+             where state.form_id = %s $$, pg_temp.form_id('Locuri separat #1231')),
+  format($$ values ('event', %s::bigint, 'Atelier #1231', %s::bigint) $$, pg_temp.ev('Atelier #1231'), pg_temp.g2()),
+  'and the Event carrying the separate one, by its id, title and Group');
+select is((select places from public.form_states() where form_id = pg_temp.form_id('Nicăieri #1231')), '[]'::jsonb,
+  'a Form placed nowhere has no places');
+select is((select places from public.form_states() where form_id = pg_temp.form_id('Unic fel #1231')), '[]'::jsonb,
+  'nor has a single Form whose one instance no item points at');
+reset role;
+select pg_temp.as_member(5);
+select is((select count(*)::integer from public.form_states()), 0,
+  'a Group Responsible reads no Form''s places: below BC nothing tells where else a Form is placed');
+reset role;
 
 select * from finish();
 rollback;

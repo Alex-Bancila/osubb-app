@@ -298,6 +298,9 @@ next, stays on the page in the success colour and takes focus.
   the rest is a menu.
 - Use a dialog for a form, or a full-screen surface for three filter fields.
 - Use a native date input, a native drop-down, a radio card, or a two-option select.
+  One exception: a required choice with no default whose options each need a
+  sentence before choosing (a Form's kind) is radio cards, each with its
+  sentence, so it reads as a choice still to make.
 - Use red, a Group colour, or an emoji as decoration.
 - Repeat a page's title as a section heading under it.
 - Print "miercuri, 14 octombrie 2026, 23:59 (ora României)" on a card.
