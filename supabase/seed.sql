@@ -98,8 +98,9 @@ do $$ begin perform pg_temp.seed_password(); end $$;
 -- Candidate put the demo Task Points before it): ledger → Candidate/Retention
 -- Notifications → Promotion Candidates → Retention Signals → threshold changes
 -- → Role Evaluations → settings authors → role_history → evaluations →
--- activity → candidates → assignments → requests → tasks → campaigns → events
--- → announcements → projects → teams → auth.users.
+-- activity → candidates → assignments → requests → Presence (R67) → tasks →
+-- campaigns → events → announcements → Form Responses → Resources → Form
+-- Instances → Forms (R67) → Groups → auth.users.
 
 -- Do not silently remove demo-held positions in a real Member's Group.
 do $$
@@ -323,6 +324,21 @@ delete from completed_work_requests request
                  join profiles p on p.id = t.created_by
                 where t.id = request.task_id and p.email like '%@demo.osubb');
 
+-- R67: Presence before the Tasks it paid. An entry names the Task its Form
+-- gave (`event_presence_entries.task_id`, no `on delete`), so the Presence of
+-- a demo Event goes here, before the Tasks below; its entries, code secret
+-- and wrong-code record cascade from it, and its Form Instance is released
+-- (closed while it has Responses, which go with the Forms further down). A
+-- demo Member's entry at any other Event goes too: `member_id` pins the
+-- profile.
+delete from event_presence presence
+ using events e, profiles p
+ where presence.event_id = e.id and e.created_by = p.id and p.email like '%@demo.osubb';
+
+delete from event_presence_entries entry
+ using profiles p
+ where p.id = entry.member_id and p.email like '%@demo.osubb';
+
 -- One statement for the whole Task graph. Umbrella → Subtask
 -- (`parent_task_id`) and source → clone (`duplicated_from_task_id`) are
 -- self-references, and both sides are inside this delete: referential-integrity
@@ -342,6 +358,41 @@ delete from events e
 
 delete from announcements a
  using profiles p where a.created_by = p.id and p.email like '%@demo.osubb';
+
+-- R67: Forms, their Responses and Resources, after the Announcements and
+-- Events that carried their instances and before the Groups and profiles
+-- they name. None of `form_responses.member_id`, `forms.created_by`,
+-- `resources.created_by` or `form_instances.closed_by` has an `on delete`
+-- clause, nor do `form_answers.question_id` and `form_instances.form_id`, so
+-- the order is: Responses (their answers cascade) → Resources (a separate
+-- instance they carry closes) → instances → Forms (questions and options
+-- cascade). A demo Member's Response to a tester's Form goes too; a tester's
+-- instance closed by a demo account only forgets who closed it.
+delete from form_responses response
+ where exists (select 1 from profiles p
+                where p.id = response.member_id and p.email like '%@demo.osubb')
+    or exists (select 1
+                 from form_instances instance
+                 join forms form on form.id = instance.form_id
+                 join profiles author on author.id = form.created_by
+                where instance.id = response.instance_id
+                  and author.email like '%@demo.osubb');
+
+delete from resources resource
+ using profiles p where resource.created_by = p.id and p.email like '%@demo.osubb';
+
+update form_instances instance
+   set closed_by = null
+  from profiles p
+ where p.id = instance.closed_by and p.email like '%@demo.osubb';
+
+delete from form_instances instance
+ using forms form, profiles author
+ where form.id = instance.form_id and author.id = form.created_by
+   and author.email like '%@demo.osubb';
+
+delete from forms form
+ using profiles p where form.created_by = p.id and p.email like '%@demo.osubb';
 
 -- #586: Group commands now master these demo Groups. Remove only Groups
 -- created by the demo cohort after their work and Events have gone.
@@ -2013,3 +2064,566 @@ select assignment.member_id, 'task'::public.noti_kind, '✅',
    and assignment.ended_at is null
    and task.kind = 'task'
    and creator.email like '%@demo.osubb';
+
+-- ==================== Forms, Resurse and Presence (R67) ====================
+-- Enough of R67 to click through on a fresh database: three Forms written by
+-- BC in Formulare, placed on Announcements, Resources and Events; Responses
+-- from most of the cohort, so Răspunsuri has something in every view (by
+-- question, by person, the summary, and per loc and per Group for the single
+-- set); and four Events with Presence, in every state a manager meets:
+--
+--   (a) happening now -- began 30 minutes ago, ends in 90; its code shows.
+--       Three Members gave the code and sent the Form (paid), one gave only
+--       the code, and the Voluntar, BC and the Moderator are not present, so
+--       those logins can give the code live.
+--   (b) earlier today, ended; its Form open until the end of tomorrow. One
+--       Member sent it (paid), two still owe it. Seeded before 05:00 Romania
+--       time it falls on yesterday instead.
+--   (c) a week ago, with points; its Form closed. Two Members paid, the
+--       Moderator sent it and got no points (bc_or_moderator), one Member was
+--       taken off the list, one was present and never sent it.
+--   (d) twelve days ago, a Form but no points: everyone who sent it holds
+--       no_points_set; one gave only the code.
+--
+-- Everything goes through the app's commands as the person who would act
+-- (request.jwt.claims for this transaction only), the points included:
+-- send_form_response pays through private.evaluate_task, so nothing here
+-- writes points_ledger. Two things the commands cannot do, and the seed does
+-- directly, each commented where it happens:
+--   * Announcements have no command; they are inserted with their fan-out off,
+--     as the Announcements above are. announcements_place_form turns form_id
+--     into the instance.
+--   * Nothing can create an Event that has begun (create_event refuses a past
+--     start) or give a code outside its window, so every Event is inserted
+--     with its code window open now, run through the commands, and only then
+--     moved to its real day together with every timestamp the commands wrote
+--     (Presence, entries, Responses, and the paid Tasks with their
+--     Assignment, Evaluation, activity, ledger row and Notification), so each
+--     Presence Task looks as the command writes it on the day it was sent.
+
+-- Claims for one demo Member, from their live Profile, for this transaction.
+create or replace function pg_temp.seed_claims(p_member uuid)
+returns void language sql as $$
+  select set_config('request.jwt.claims',
+    (select jsonb_build_object('sub', profile.id, 'role', 'authenticated',
+              'app_metadata', jsonb_build_object('member_role', profile.role,
+                                                 'member_level', role.level))::text
+       from profiles profile join roles role on role.id = profile.role
+      where profile.id = p_member),
+    true)::void
+$$;
+
+-- A time of day, p_days from today, in Romania's time.
+create or replace function pg_temp.seed_local(p_days integer, p_time time)
+returns timestamptz language sql stable as $$
+  select (((now() at time zone 'Europe/Bucharest')::date + p_days) + p_time)
+           at time zone 'Europe/Bucharest'
+$$;
+
+-- The answers to a Form, one entry per question in its order: a number for a
+-- scale, the 1-based positions of the options chosen, a text, or null for a
+-- question left unanswered.
+create or replace function pg_temp.seed_answers(p_form_id bigint, p_spec jsonb)
+returns jsonb language sql stable as $$
+  select coalesce(jsonb_agg(
+           case
+             when question.type = 'scale' then
+               jsonb_build_object('question_id', question.id, 'scale', (given.value #>> '{}')::integer)
+             when question.type in ('single_choice', 'multiple_choice') then
+               jsonb_build_object('question_id', question.id, 'option_ids',
+                 (select jsonb_agg(option.id order by pick.place)
+                    from jsonb_array_elements_text(given.value) with ordinality as pick (position, place)
+                    join form_question_options option
+                      on option.question_id = question.id and option.position = pick.position::integer))
+             else jsonb_build_object('question_id', question.id, 'text', given.value #>> '{}')
+           end order by question.position), '[]'::jsonb)
+    from form_questions question
+    join jsonb_array_elements(p_spec) with ordinality as given (value, place)
+      on given.place = question.position
+   where question.form_id = p_form_id
+     and jsonb_typeof(given.value) <> 'null'
+$$;
+
+-- ---- Forms, written by BC in Formulare ----
+drop table if exists pg_temp.demo_form;
+create temp table demo_form (key text primary key, id bigint not null, created_at timestamptz not null);
+
+select pg_temp.seed_bc_claims();
+
+insert into pg_temp.demo_form (key, id, created_at)
+select 'feedback', form.id, now() - interval '30 days'
+  from public.create_form(
+    'Feedback după eveniment',
+    'Spune-ne cum a fost. Durează un minut și ne ajută să facem următorul eveniment mai bun.',
+    'separate', 0,
+    '[{"type": "scale", "text": "Cât de mulțumit ești de eveniment?", "required": true,
+       "scale_min_label": "Deloc", "scale_max_label": "Foarte mulțumit"},
+      {"type": "single_choice", "text": "Ai participa din nou la un eveniment de acest fel?", "required": true,
+       "options": [{"label": "Da"}, {"label": "Poate"}, {"label": "Nu"}]},
+      {"type": "multiple_choice", "text": "Ce ți-a plăcut cel mai mult?",
+       "options": [{"label": "Organizarea"}, {"label": "Oamenii"}, {"label": "Locația"},
+                   {"label": "Activitățile"}, {"label": "Informațiile primite"}]},
+      {"type": "long_text", "text": "Ce am putea face mai bine data viitoare?"},
+      {"type": "short_text", "text": "Un cuvânt care descrie evenimentul"}]'::jsonb) as form;
+
+insert into pg_temp.demo_form (key, id, created_at)
+select 'festival', form.id, now() - interval '20 days'
+  from public.create_form(
+    'Înscriere voluntari — Festivalul Studențesc',
+    'Alege ziua și rolurile în care vrei să ajuți la festival. Te contactăm înainte cu programul turelor.',
+    'separate', 0,
+    '[{"type": "single_choice", "text": "În ce zi poți ajuta cel mai mult?", "required": true,
+       "options": [{"label": "Vineri"}, {"label": "Sâmbătă"}, {"label": "Duminică"}]},
+      {"type": "multiple_choice", "text": "Ce roluri ți-ar plăcea?", "required": true,
+       "options": [{"label": "Logistică"}, {"label": "Promovare"}, {"label": "Primirea invitaților"},
+                   {"label": "Fotografie"}]},
+      {"type": "short_text", "text": "Mărimea tricoului", "required": true},
+      {"type": "scale", "text": "Câtă experiență ai la evenimente mari?",
+       "scale_min_label": "Deloc", "scale_max_label": "Multă"},
+      {"type": "long_text", "text": "Altceva ce ar trebui să știm?"}]'::jsonb) as form;
+
+-- A single Form: one set of answers, read only by BC and the Moderator,
+-- carried below by an Announcement and a Resource.
+insert into pg_temp.demo_form (key, id, created_at)
+select 'satisfaction', form.id, now() - interval '9 days'
+  from public.create_form(
+    'Chestionar de satisfacție OSUBB — 2026',
+    'Răspunsurile le citesc doar BC și Moderatorul. Ne ajută să planificăm anul următor.',
+    'single', 0,
+    '[{"type": "scale", "text": "Cât de mulțumit ești de activitatea ta în OSUBB?", "required": true,
+       "scale_min_label": "Deloc", "scale_max_label": "Foarte mulțumit"},
+      {"type": "single_choice", "text": "Cât de des folosești aplicația?", "required": true,
+       "options": [{"label": "Zilnic"}, {"label": "Săptămânal"}, {"label": "Rar"}]},
+      {"type": "multiple_choice", "text": "Ce ți-ar plăcea să facem mai des?",
+       "options": [{"label": "Traininguri"}, {"label": "Evenimente sociale"},
+                   {"label": "Proiecte cu alte organizații"}, {"label": "Ședințe de departament"}]},
+      {"type": "long_text", "text": "Ce ai schimba la OSUBB?"}]'::jsonb) as form;
+
+-- ---- Two Announcements carrying Forms ----
+-- No command writes an Announcement, so these are inserted directly as the
+-- Announcements above are: claims cleared (so the approval stamp approves
+-- them) and the fan-out off, so a re-seed on staging notifies nobody.
+-- announcements_place_form gives the separate Form its own instance and
+-- points the single one at its set.
+drop table if exists pg_temp.demo_form_item;
+create temp table demo_form_item (key text primary key, kind text not null, id bigint not null,
+                                  instance_id bigint, created_at timestamptz not null);
+
+select set_config('request.jwt.claims', '', true);
+alter table announcements disable trigger announcements_fan_out;
+with placed as (
+  insert into announcements (title, body, priority, pinned, published_at, created_by, group_id, audience, deadline, form_id)
+  values
+    ('Feedback: Ziua porților deschise',
+     'Mulțumim tuturor celor care au fost la **Ziua porților deschise**! Spune-ne în formularul de mai jos ce a mers și ce nu.',
+     'normal', false, now() - interval '4 days', 'd0000000-0000-0000-0000-000000000007',
+     (select id from groups where name = 'Educațional'), 'local', null,
+     (select id from pg_temp.demo_form where key = 'feedback')),
+    ('Chestionarul anual de satisfacție',
+     'Avem nevoie de părerea ta despre anul acesta în OSUBB. Răspunsurile le citesc doar BC și Moderatorul.',
+     'important', false, now() - interval '7 days', 'd0000000-0000-0000-0000-000000000007',
+     (select id from groups where is_organization), 'org', now() + interval '10 days',
+     (select id from pg_temp.demo_form where key = 'satisfaction'))
+  returning id, title, form_instance_id, published_at
+)
+insert into pg_temp.demo_form_item (key, kind, id, instance_id, created_at)
+select case placed.title when 'Feedback: Ziua porților deschise' then 'a1' else 'a2' end,
+       'announcement', placed.id, placed.form_instance_id, placed.published_at
+  from placed;
+alter table announcements enable trigger announcements_fan_out;
+
+-- ---- Resurse: lasting addresses and two Forms ----
+-- Each written by whoever may: BC on the Organization Group and Educațional,
+-- the Festival's Manager and the Logistics Team's Responsible on theirs.
+select pg_temp.seed_claims('d0000000-0000-0000-0000-000000000005');
+insert into pg_temp.demo_form_item (key, kind, id, instance_id, created_at)
+select 'r1', 'resource', resource.id, resource.form_instance_id, now() - interval '15 days'
+  from public.create_resource(pg_temp.seed_group_id('Festivalul Studențesc 2026'),
+         'Înscriere voluntari la festival',
+         'Completează formularul ca să intri în turele de voluntariat.',
+         null, (select id from pg_temp.demo_form where key = 'festival'), 0) as resource;
+
+select pg_temp.seed_claims('d0000000-0000-0000-0000-000000000004');
+insert into pg_temp.demo_form_item (key, kind, id, instance_id, created_at)
+select 'stand', 'resource', resource.id, null, now() - interval '12 days'
+  from public.create_resource(pg_temp.seed_group_id('Echipa Logistică'),
+         'Materiale pentru standul de recrutare',
+         'Lista de materiale, fluturașii și roll-up-ul, gata de printat.',
+         'https://example.com/osubb/stand-recrutare', null, 0) as resource;
+
+select pg_temp.seed_bc_claims();
+insert into pg_temp.demo_form_item (key, kind, id, instance_id, created_at)
+select 'r2', 'resource', resource.id, resource.form_instance_id, now() - interval '7 days'
+  from public.create_resource((select id from groups where is_organization),
+         'Chestionarul anual de satisfacție',
+         'Același chestionar ca în anunț: un singur set de răspunsuri.',
+         null, (select id from pg_temp.demo_form where key = 'satisfaction'), 0) as resource;
+insert into pg_temp.demo_form_item (key, kind, id, instance_id, created_at)
+select 'guide', 'resource', resource.id, null, now() - interval '25 days'
+  from public.create_resource((select id from groups where is_organization),
+         'Ghidul voluntarului OSUBB',
+         'Tot ce trebuie să știi în prima lună: cine ce face, cum se dau punctele, unde găsești oamenii.',
+         'https://example.com/osubb/ghidul-voluntarului', null, 0) as resource;
+-- Minimum Level 1: a Recrut does not see this one.
+insert into pg_temp.demo_form_item (key, kind, id, instance_id, created_at)
+select 'drive', 'resource', resource.id, null, now() - interval '18 days'
+  from public.create_resource((select id from groups where name = 'Educațional'),
+         'Drive-ul Educațional',
+         'Prezentări, exerciții și materialele de la traininguri.',
+         'https://example.com/osubb/drive-educational', null, 1) as resource;
+
+-- ---- Responses to the Announcements and Resources ----
+-- p_via names the item a single Form is answered through, so the set shows
+-- where each Response came from; a separate Form's instance is its item's.
+drop table if exists pg_temp.demo_form_response;
+create temp table demo_form_response (
+  item_key  text not null,
+  form_key  text not null,
+  member_id uuid not null,
+  ago       interval not null,
+  answers   jsonb not null
+);
+insert into pg_temp.demo_form_response (item_key, form_key, member_id, ago, answers) values
+  ('a1', 'feedback', 'd0000000-0000-0000-0000-000000000001', interval '3 days 20 hours',
+   '[5, [1], [2, 4], "Mai multe pauze între ateliere.", "Energic"]'),
+  ('a1', 'feedback', 'd0000000-0000-0000-0000-000000000002', interval '3 days 5 hours',
+   '[4, [1], [1, 2], null, "Util"]'),
+  ('a1', 'feedback', 'd0000000-0000-0000-0000-000000000005', interval '2 days 22 hours',
+   '[3, [2], [3], "Sala a fost prea mică pentru câți am venit.", null]'),
+  ('r1', 'festival', 'd0000000-0000-0000-0000-000000000002', interval '13 days',
+   '[[2], [1, 3], "M", 2, "Pot aduce și o prelungitoare."]'),
+  ('r1', 'festival', 'd0000000-0000-0000-0000-000000000003', interval '11 days 4 hours',
+   '[[1], [2, 4], "L", 4, null]'),
+  ('r1', 'festival', 'd0000000-0000-0000-0000-000000000006', interval '9 days 2 hours',
+   '[[3], [1], "XL", 5, "Pot coordona tura de duminică."]'),
+  ('a2', 'satisfaction', 'd0000000-0000-0000-0000-000000000001', interval '6 days 3 hours',
+   '[4, [1], [1, 2], "Mai multe activități pentru recruți."]'),
+  ('a2', 'satisfaction', 'd0000000-0000-0000-0000-000000000002', interval '5 days 20 hours',
+   '[5, [2], [2], null]'),
+  ('a2', 'satisfaction', 'd0000000-0000-0000-0000-000000000003', interval '4 days 1 hour',
+   '[3, [2], [1, 3], "Ședințe mai scurte."]'),
+  ('a2', 'satisfaction', 'd0000000-0000-0000-0000-000000000004', interval '2 days 6 hours',
+   '[4, [1], [3, 4], null]'),
+  ('r2', 'satisfaction', 'd0000000-0000-0000-0000-000000000005', interval '5 days 2 hours',
+   '[4, [1], [1, 2, 3], "Un calendar comun cu celelalte organizații."]'),
+  ('r2', 'satisfaction', 'd0000000-0000-0000-0000-000000000006', interval '3 days 8 hours',
+   '[5, [1], [3], null]'),
+  ('r2', 'satisfaction', 'd0000000-0000-0000-0000-000000000008', interval '1 day 2 hours',
+   '[2, [3], [4], "Prea multe mesaje pe grupuri; aplicația ajută."]');
+
+do $$
+declare
+  v_row      record;
+  v_response public.form_responses%rowtype;
+begin
+  for v_row in
+    select response.*, item.kind, item.id as item_id, item.instance_id, form.id as form_id,
+           form.key = 'satisfaction' as single
+      from pg_temp.demo_form_response response
+      join pg_temp.demo_form_item item on item.key = response.item_key
+      join pg_temp.demo_form form on form.key = response.form_key
+     order by response.ago desc
+  loop
+    perform pg_temp.seed_claims(v_row.member_id);
+    v_response := public.send_form_response(
+      v_row.instance_id, pg_temp.seed_answers(v_row.form_id, v_row.answers),
+      case when v_row.single then v_row.kind end,
+      case when v_row.single then v_row.item_id end);
+    -- The command stamps now(); the demo spreads the Responses over the days
+    -- their item has stood. Claims are cleared first: nothing these two
+    -- tables run reads them, but no direct write here runs as a Member.
+    perform set_config('request.jwt.claims', '', true);
+    update form_responses set sent_at = now() - v_row.ago, created_at = now() - v_row.ago
+     where id = v_response.id;
+    update form_answers set created_at = now() - v_row.ago
+     where response_id = v_response.id;
+  end loop;
+end;
+$$;
+
+-- ---- Four Events with Presence ----
+drop table if exists pg_temp.demo_presence_event;
+create temp table demo_presence_event (
+  key            text primary key,
+  title          text not null,
+  type           public.event_type not null,
+  group_id       bigint not null,
+  manager_id     uuid not null,
+  location       text,
+  description    text,
+  difficulty     integer,
+  rating         integer,
+  starts_at      timestamptz not null,
+  ends_at        timestamptz not null,
+  created_before interval not null,
+  id             bigint
+);
+insert into pg_temp.demo_presence_event
+  (key, title, type, group_id, manager_id, location, description, difficulty, rating,
+   starts_at, ends_at, created_before)
+values
+  -- (a) Now. Dificultate 2, Nota 4: 4 points.
+  ('a', 'Ședința de pregătire a festivalului', 'sedinta',
+   pg_temp.seed_group_id('Festivalul Studențesc 2026'), 'd0000000-0000-0000-0000-000000000005',
+   'Sala 305', 'Împărțim turele și verificăm lista de materiale.', 2, 4,
+   now() - interval '30 minutes', now() + interval '90 minutes', interval '5 days'),
+  -- (b) Earlier today, ended. Dificultate 2, Nota 3: 2 points.
+  ('b', 'Inventarul depozitului după târg', 'activitate',
+   pg_temp.seed_group_id('Echipa Logistică'), 'd0000000-0000-0000-0000-000000000004',
+   'Depozitul OSUBB', 'Numărăm ce a rămas după târg și notăm ce lipsește.', 2, 3,
+   now() - interval '5 hours', now() - interval '3 hours', interval '4 days'),
+  -- (c) A week ago, 17:00-19:00. Dificultate 3, Nota 5: 9 points.
+  ('c', 'Training de prim ajutor', 'activitate',
+   (select id from groups where name = 'Diverse'), 'd0000000-0000-0000-0000-000000000006',
+   'Sala 210', 'Training practic cu un instructor de prim ajutor.', 3, 5,
+   pg_temp.seed_local(-7, '17:00'), pg_temp.seed_local(-7, '19:00'), interval '10 days'),
+  -- (d) Twelve days ago, 18:00-20:00. A Form, no points.
+  ('d', 'Seara de cunoaștere a voluntarilor festivalului', 'eveniment',
+   pg_temp.seed_group_id('Festivalul Studențesc 2026'), 'd0000000-0000-0000-0000-000000000005',
+   'Cafeneaua din campus', 'Ne cunoaștem înainte de festival, la o seară de jocuri.', null, null,
+   pg_temp.seed_local(-12, '18:00'), pg_temp.seed_local(-12, '20:00'), interval '9 days');
+
+-- Who gave the code, and when after the start; who sent the Form, and when;
+-- who was taken off the list. Paid Members send it on the Event's day, so
+-- every Presence Task is dated on it.
+drop table if exists pg_temp.demo_presence_entry;
+create temp table demo_presence_entry (
+  event_key     text not null,
+  member_id     uuid not null,
+  code_after    interval not null,
+  sent_after    interval,
+  removed_after interval,
+  answers       jsonb
+);
+insert into pg_temp.demo_presence_entry (event_key, member_id, code_after, sent_after, removed_after, answers) values
+  -- (a) Activ, Recrut and BCE paid; Vot present without the Form.
+  ('a', 'd0000000-0000-0000-0000-000000000003', interval '2 minutes',  interval '5 minutes',  null,
+   '[5, [1], [2, 4], null, "Productiv"]'),
+  ('a', 'd0000000-0000-0000-0000-000000000001', interval '3 minutes',  interval '12 minutes', null,
+   '[4, [1], [1], "Să primim agenda înainte.", null]'),
+  ('a', 'd0000000-0000-0000-0000-000000000006', interval '4 minutes',  interval '20 minutes', null,
+   '[4, [2], [1, 5], null, null]'),
+  ('a', 'd0000000-0000-0000-0000-000000000004', interval '6 minutes',  null, null, null),
+  -- (b) Recrut paid; Activ and Voluntar owe the Form.
+  ('b', 'd0000000-0000-0000-0000-000000000001', interval '5 minutes',  interval '2 hours 20 minutes', null,
+   '[3, [2], [4], "A durat mai mult decât era anunțat.", "Obositor"]'),
+  ('b', 'd0000000-0000-0000-0000-000000000003', interval '7 minutes',  null, null, null),
+  ('b', 'd0000000-0000-0000-0000-000000000002', interval '10 minutes', null, null, null),
+  -- (c) Recrut and Activ paid; the Moderator sent it (bc_or_moderator); Vot
+  -- taken off the next morning; Raluca present, never sent it.
+  ('c', 'd0000000-0000-0000-0000-000000000001', interval '3 minutes',  interval '2 hours 25 minutes', null,
+   '[5, [1], [4, 5], null, "Necesar"]'),
+  ('c', 'd0000000-0000-0000-0000-000000000003', interval '5 minutes',  interval '5 hours 30 minutes', null,
+   '[5, [1], [1, 4, 5], "Încă o sesiune practică.", null]'),
+  ('c', 'd0000000-0000-0000-0000-000000000008', interval '8 minutes',  interval '2 hours 10 minutes', null,
+   '[4, [1], [5], null, null]'),
+  ('c', 'd0000000-0000-0000-0000-000000000004', interval '10 minutes', null, interval '17 hours', null),
+  ('c', 'd0000000-0000-0000-0000-000000000005', interval '12 minutes', null, null, null),
+  -- (d) Voluntar, Activ (the next morning) and BCE sent it; Recrut only gave
+  -- the code.
+  ('d', 'd0000000-0000-0000-0000-000000000002', interval '4 minutes',  interval '2 hours 15 minutes', null,
+   '[5, [1], [2], null, "Prietenos"]'),
+  ('d', 'd0000000-0000-0000-0000-000000000003', interval '6 minutes',  interval '16 hours 30 minutes', null,
+   '[4, [2], [2, 3], "Muzica a fost prea tare.", null]'),
+  ('d', 'd0000000-0000-0000-0000-000000000006', interval '9 minutes',  interval '3 hours', null,
+   '[4, [1], [2], null, null]'),
+  ('d', 'd0000000-0000-0000-0000-000000000001', interval '11 minutes', null, null, null);
+
+do $$
+declare
+  v_event    record;
+  v_entry    record;
+  v_event_id bigint;
+  v_form_id  bigint := (select id from pg_temp.demo_form where key = 'feedback');
+  v_instance bigint;
+  v_code     text;
+  v_result   jsonb;
+begin
+  for v_event in select * from pg_temp.demo_presence_event order by key loop
+    -- No command creates an Event that has begun, so each is inserted with
+    -- its code window open now and moved to its day below. Claims cleared:
+    -- the approval stamp approves a write that names no Member.
+    perform set_config('request.jwt.claims', '', true);
+    insert into events (title, type, group_id, min_level, starts_at, ends_at, location, description, created_by)
+    values (v_event.title, v_event.type, v_event.group_id, 0,
+            now() - interval '30 minutes', now() + interval '90 minutes',
+            v_event.location, v_event.description, v_event.manager_id)
+    returning id into v_event_id;
+    update pg_temp.demo_presence_event set id = v_event_id where key = v_event.key;
+
+    -- The manager sets Presence with the Form and the points, and shows the code.
+    perform pg_temp.seed_claims(v_event.manager_id);
+    perform public.set_event_presence(v_event_id, v_form_id, v_event.difficulty, v_event.rating);
+    v_code := public.presence_code(v_event_id)->>'code';
+    select form_instance_id into v_instance from event_presence where event_id = v_event_id;
+
+    -- Each Member gives it. A wrong code is returned, not raised.
+    for v_entry in
+      select * from pg_temp.demo_presence_entry where event_key = v_event.key order by code_after
+    loop
+      perform pg_temp.seed_claims(v_entry.member_id);
+      v_result := public.give_presence_code(v_event_id, v_code);
+      if not (v_result ? 'already_present') then
+        raise exception 'seed: presence code refused at %: %', v_event.title, v_result;
+      end if;
+    end loop;
+
+    -- Those who send the Form; the command pays them, or keeps the reason.
+    for v_entry in
+      select * from pg_temp.demo_presence_entry
+       where event_key = v_event.key and sent_after is not null
+       order by sent_after
+    loop
+      perform pg_temp.seed_claims(v_entry.member_id);
+      perform public.send_form_response(v_instance, pg_temp.seed_answers(v_form_id, v_entry.answers), null, null);
+    end loop;
+
+    -- The manager takes one off the list.
+    for v_entry in
+      select * from pg_temp.demo_presence_entry
+       where event_key = v_event.key and removed_after is not null
+    loop
+      perform pg_temp.seed_claims(v_event.manager_id);
+      perform public.remove_event_presence(v_event_id, v_entry.member_id);
+    end loop;
+  end loop;
+  perform set_config('request.jwt.claims', '', true);
+end;
+$$;
+
+-- Now each Event moves to its day, and every timestamp the commands stamped
+-- with now() moves with it. These are direct writes because no command
+-- dates anything in the past; claims are cleared above, so the approval
+-- stamp keeps each Event approved.
+update events event
+   set starts_at  = fixture.starts_at,
+       ends_at    = fixture.ends_at,
+       created_at = fixture.starts_at - fixture.created_before
+  from pg_temp.demo_presence_event fixture
+ where event.id = fixture.id;
+
+update event_presence_entries entry
+   set code_given_at = fixture.starts_at + presence.code_after,
+       created_at    = fixture.starts_at + presence.code_after,
+       form_sent_at  = case when entry.form_sent_at is not null then fixture.starts_at + presence.sent_after end,
+       removed_at    = case when entry.removed_at is not null then fixture.starts_at + presence.removed_after end
+  from pg_temp.demo_presence_entry presence
+  join pg_temp.demo_presence_event fixture on fixture.key = presence.event_key
+ where entry.event_id = fixture.id and entry.member_id = presence.member_id;
+
+-- The first code given, and the Form open until the end of the day after
+-- the Event's real day (closed for (c) and (d)), as the commands compute it.
+update event_presence presence
+   set started_at      = (select min(entry.code_given_at) from event_presence_entries entry
+                           where entry.event_id = presence.event_id),
+       form_open_until = private.presence_form_open_until(fixture.starts_at, fixture.ends_at),
+       created_at      = fixture.starts_at - fixture.created_before + interval '10 minutes'
+  from pg_temp.demo_presence_event fixture
+ where presence.event_id = fixture.id;
+
+update form_instances instance
+   set created_at = presence.created_at
+  from event_presence presence
+  join pg_temp.demo_presence_event fixture on fixture.id = presence.event_id
+ where instance.id = presence.form_instance_id;
+
+update form_responses response
+   set sent_at = entry.form_sent_at, created_at = entry.form_sent_at
+  from event_presence presence
+  join pg_temp.demo_presence_event fixture on fixture.id = presence.event_id
+  join event_presence_entries entry on entry.event_id = presence.event_id
+ where response.instance_id = presence.form_instance_id
+   and response.member_id = entry.member_id;
+
+update form_answers answer
+   set created_at = response.sent_at
+  from form_responses response
+  join event_presence presence on presence.form_instance_id = response.instance_id
+  join pg_temp.demo_presence_event fixture on fixture.id = presence.event_id
+ where answer.response_id = response.id;
+
+-- The Tasks the Forms paid, dated when their Form was sent: the Task, its
+-- Assignment (ended when completed, as every completed demo Task's is), its
+-- Evaluation and activity, its ledger row and its "Task evaluat"
+-- Notification. Only the dates move; the points stay as evaluate_task wrote
+-- them.
+drop table if exists pg_temp.demo_presence_task;
+create temp table demo_presence_task as
+select entry.task_id, entry.form_sent_at as at
+  from event_presence_entries entry
+  join pg_temp.demo_presence_event fixture on fixture.id = entry.event_id
+ where entry.task_id is not null;
+
+update tasks task
+   set created_at = paid.at, deadline = paid.at, completed_at = paid.at
+  from pg_temp.demo_presence_task paid
+ where task.id = paid.task_id;
+
+update task_assignments assignment
+   set assigned_at = paid.at, ended_at = paid.at
+  from pg_temp.demo_presence_task paid
+ where assignment.task_id = paid.task_id;
+
+-- Evaluations and activity are append-only: their guards refuse every
+-- update. They are off for these two statements only, inside this file's one
+-- transaction (see the header), to move the dates and nothing else.
+alter table task_evaluations disable trigger task_evaluations_guard_change;
+alter table task_activity disable trigger task_activity_reject_change;
+update task_evaluations evaluation
+   set evaluated_at = paid.at, created_at = paid.at
+  from pg_temp.demo_presence_task paid
+ where evaluation.task_id = paid.task_id;
+update task_activity activity
+   set occurred_at = paid.at, created_at = paid.at
+  from pg_temp.demo_presence_task paid
+ where activity.task_id = paid.task_id;
+alter table task_activity enable trigger task_activity_reject_change;
+alter table task_evaluations enable trigger task_evaluations_guard_change;
+
+-- Only the ledger row's date: points_ledger_guard_award_instant checks
+-- inserts alone, and the row stays the one evaluate_task wrote.
+update points_ledger ledger
+   set created_at = paid.at
+  from pg_temp.demo_presence_task paid
+ where ledger.task_id = paid.task_id;
+
+update notifications notification
+   set created_at = paid.at
+  from pg_temp.demo_presence_task paid
+ where notification.task_id = paid.task_id;
+
+-- The "Prezență retrasă" Notification remove_event_presence sent.
+update notifications notification
+   set created_at = entry.removed_at
+  from event_presence_entries entry
+  join pg_temp.demo_presence_event fixture on fixture.id = entry.event_id
+ where entry.removed_at is not null
+   and notification.member_id = entry.member_id
+   and notification.dedupe_key = 'event:' || entry.event_id::text || ':presence_removed';
+
+-- ---- The Forms' own dates ----
+-- create_form and create_resource stamp now() as well; the demo's Forms and
+-- Resources have stood for weeks.
+update forms form
+   set created_at = fixture.created_at
+  from pg_temp.demo_form fixture
+ where form.id = fixture.id;
+
+update resources resource
+   set created_at = fixture.created_at
+  from pg_temp.demo_form_item fixture
+ where fixture.kind = 'resource' and resource.id = fixture.id;
+
+-- Each item's own instance from the day it was placed; the single set from
+-- the day its Form was written.
+update form_instances instance
+   set created_at = fixture.created_at
+  from pg_temp.demo_form_item fixture
+ where instance.id = fixture.instance_id
+   and instance.group_id is not null;
+
+update form_instances instance
+   set created_at = fixture.created_at
+  from pg_temp.demo_form fixture
+ where instance.form_id = fixture.id
+   and instance.group_id is null;
