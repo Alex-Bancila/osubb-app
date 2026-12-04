@@ -185,10 +185,18 @@ function show() {
 
 const section = (name: RegExp) =>
   screen.getByRole('region', { name }) as HTMLElement;
-const row = (name: string) =>
-  screen
-    .getByRole('button', { name: new RegExp(name) })
-    .closest('li') as HTMLElement;
+/** Opens a row's "⋯" menu and picks **Scoate din prezență**. */
+async function pickRemove(
+  user: ReturnType<typeof userEvent.setup>,
+  member: string,
+) {
+  await user.click(
+    screen.getByRole('button', { name: `Mai multe pentru ${member}` }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Scoate din prezență' }),
+  );
+}
 
 beforeEach(() => {
   mock.event = event();
@@ -230,11 +238,12 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Atelier de vară' }),
     ).toBeVisible();
-    const stats = document.querySelector('[data-slot="presence-stats"]');
-    expect(stats).toHaveTextContent('Prezenți3');
-    expect(stats).toHaveTextContent('Au trimis formularul2');
-    expect(stats).toHaveTextContent('Doar codul1');
-    expect(stats).toHaveTextContent('Scoși din prezență1');
+    // The count of those present sits beside the title; the sections hold
+    // the rest.
+    expect(screen.getByText('3 prezenți')).toBeVisible();
+    expect(
+      document.querySelector('[data-slot="presence-stats"]'),
+    ).not.toBeInTheDocument();
 
     const withPoints = section(/^Formular trimis, cu puncte/);
     expect(withPoints).toHaveTextContent('Ana Pop');
@@ -254,18 +263,14 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
     const removed = section(/^Scoși din prezență/);
     expect(removed).toHaveTextContent('Dan Moldovan');
     expect(
-      within(removed).queryByRole('button', { name: /Scoate din prezență/ }),
+      within(removed).queryByRole('button', { name: /Mai multe pentru/ }),
     ).not.toBeInTheDocument();
   });
 
   it('takes a Member with points off the list after naming the points lost', async () => {
     const user = userEvent.setup();
     show();
-    await user.click(
-      within(row('Scoate din prezență: Ana Pop')).getByRole('button', {
-        name: 'Scoate din prezență: Ana Pop',
-      }),
-    );
+    await pickRemove(user, 'Ana Pop');
     const dialog = screen.getByRole('dialog', {
       name: 'Scoți membrul din prezență?',
     });
@@ -287,6 +292,20 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
     );
   });
 
+  it('returns focus to the row’s menu when the confirmation is dismissed', async () => {
+    const user = userEvent.setup();
+    show();
+    await pickRemove(user, 'Ana Pop');
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Renunță',
+      }),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Mai multe pentru Ana Pop' }),
+    ).toHaveFocus();
+  });
+
   it('says a Member with no Task loses no points, and keeps a refusal in the dialog', async () => {
     const user = userEvent.setup();
     mock.remove.mockRejectedValue({
@@ -294,11 +313,7 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
       message: 'presence_removed',
     });
     show();
-    await user.click(
-      screen.getByRole('button', {
-        name: 'Scoate din prezență: Ioana Mureșan',
-      }),
-    );
+    await pickRemove(user, 'Ioana Mureșan');
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Nu are puncte pentru această prezență.');
     await user.click(
@@ -510,7 +525,7 @@ describe('Prezență, the list of those present (R67, #1241)', () => {
       screen.queryByRole('link', { name: /Arată codul/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: 'Vezi răspunsurile' }),
+      screen.queryByRole('link', { name: /Răspunsuri/ }),
     ).not.toBeInTheDocument();
   });
 

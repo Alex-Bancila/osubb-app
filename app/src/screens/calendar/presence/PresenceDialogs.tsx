@@ -1,10 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 
 import { MemberName } from '../../../components/member/MemberName';
-import {
-  memberDisplayName,
-  type MemberIdentity,
-} from '../../../components/member/member-identity';
+import type { MemberIdentity } from '../../../components/member/member-identity';
 import { DifficultyPicker } from '../../../components/tasks/DifficultyPicker';
 import { RatingPicker } from '../../../components/tasks/RatingPicker';
 import { Button } from '../../../components/ui/button';
@@ -59,6 +56,9 @@ function ConfirmDialog({
   trigger,
   triggerLabel,
   triggerVariant = 'outline',
+  open: controlledOpen,
+  onOpenChange,
+  returnFocus,
   title,
   body,
   confirmLabel,
@@ -69,8 +69,14 @@ function ConfirmDialog({
 }: {
   /** The trigger's accessible name when it differs from its words. */
   triggerLabel?: string;
-  trigger: ReactNode;
+  /** Absent when a menu item opens the dialog (`open`, `onOpenChange`). */
+  trigger?: ReactNode;
   triggerVariant?: 'outline' | 'default';
+  /** Controlled: the caller opens and closes it. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Where focus goes when it closes, for a dialog opened from a menu. */
+  returnFocus?: () => HTMLElement | null;
   title: string;
   body: ReactNode;
   confirmLabel: string;
@@ -80,7 +86,12 @@ function ConfirmDialog({
   /** Runs the command; throws its refusal. */
   onConfirm: () => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const [error, setError] = useState<string | null>(null);
   return (
     <Dialog
@@ -91,20 +102,24 @@ function ConfirmDialog({
         setError(null);
       }}
     >
-      <Button
-        type="button"
-        variant={triggerVariant}
-        size="sm"
-        className="min-h-11"
-        aria-label={triggerLabel}
-        onClick={() => {
-          setError(null);
-          setOpen(true);
-        }}
+      {trigger !== undefined && (
+        <Button
+          type="button"
+          variant={triggerVariant}
+          size="sm"
+          className="min-h-11"
+          aria-label={triggerLabel}
+          onClick={() => {
+            setError(null);
+            setOpen(true);
+          }}
+        >
+          {trigger}
+        </Button>
+      )}
+      <DialogContent
+        finalFocus={returnFocus ? () => returnFocus() ?? true : undefined}
       >
-        {trigger}
-      </Button>
-      <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -153,21 +168,28 @@ export function RemovePresenceDialog({
   eventId,
   member,
   points,
+  open,
+  onOpenChange,
+  returnFocus,
   onDone,
 }: {
   eventId: number;
-  /** Named through MemberName; the plain name only labels the trigger. */
   member: MemberIdentity;
   /** The points their Presence Task carries; null when they have none. */
   points: number | null;
+  /** Opened from the row's "⋯" menu, which owns the state. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The row's "⋯" button, where focus returns. */
+  returnFocus: () => HTMLElement | null;
   onDone: OnDone;
 }) {
   const remove = useRemoveEventPresence();
-  const name = memberDisplayName(member.nickname, member.fullName);
   return (
     <ConfirmDialog
-      trigger="Scoate din prezență"
-      triggerLabel={`Scoate din prezență: ${name}`}
+      open={open}
+      onOpenChange={onOpenChange}
+      returnFocus={returnFocus}
       title="Scoți membrul din prezență?"
       destructive
       confirmLabel="Scoate din prezență"

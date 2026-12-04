@@ -37,7 +37,7 @@ export function FormPickerNote({
       className={cn(
         'm-0 flex gap-2 rounded-md border px-3 py-2.5 text-sm',
         tone === 'warning'
-          ? 'border-(--warning) bg-(--warning-050)'
+          ? 'border-border bg-(--warning-050)'
           : 'border-border bg-muted/60',
       )}
     >

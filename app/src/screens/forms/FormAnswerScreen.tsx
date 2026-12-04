@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { CheckCircle2, Lock } from 'lucide-react';
 import { BackLink, Page, PageHeader } from '../../components/layout';
 import { MemberName } from '../../components/member/MemberName';
-import { usePageTitleId } from '../../components/layout/page-context';
 import { ErrorState, Loading } from '../../components/states';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -25,7 +31,6 @@ import {
 } from '../../queries/form-answers';
 import { useMyProfile } from '../../queries/profile';
 import { useGroups, useRoles } from '../../queries/reference';
-import { SheetCard } from '../administrare/formulare/QuestionCard';
 import {
   answerErrors,
   answersPayload,
@@ -45,7 +50,7 @@ import {
   viaFromSearch,
 } from './form-paths';
 import { ITEM_WORDS } from './forms-text';
-import { FilledForm, QuestionField } from './QuestionField';
+import { FilledForm, QuestionField, QuestionsBox } from './QuestionField';
 import { PresenceOnForm } from '../presence/PresenceOnForm';
 
 /** Where the back link goes when the page was opened without one. */
@@ -74,76 +79,69 @@ function useAnsweringAs(memberId: string | null, roleId: string | null) {
   };
 }
 
-/** The Form's own sheet: where it sits, its title, and who answers. */
-function FormHeader({
+/** The page's title; the item it sits on, which the reader cannot see otherwise. */
+function FormTitle({
   view,
   via,
+}: {
+  view: FormInstanceView;
+  via: FormVia | null;
+}) {
+  const groups = useGroups();
+  const item = via
+    ? view.items.find((each) => each.kind === via.kind && each.id === via.id)
+    : undefined;
+  const groupName = item ? groups.data?.get(item.groupId)?.name : undefined;
+  const where = item
+    ? [ITEM_PAGE[item.kind].noun, groupName].filter(Boolean).join(' · ')
+    : null;
+  return <PageHeader title={view.form.title} description={where} />;
+}
+
+/** The box's first block: the Form's description and who answers. */
+function FormIntro({
+  view,
   memberId,
   roleId,
   answering,
 }: {
   view: FormInstanceView;
-  via: FormVia | null;
   memberId: string;
   /** The Role a sent Response recorded; the Member's own Role otherwise. */
   roleId: string | null;
   answering: boolean;
 }) {
-  const titleId = usePageTitleId();
-  const groups = useGroups();
   const { identity, role } = useAnsweringAs(memberId, roleId);
-  const item = via
-    ? view.items.find((each) => each.kind === via.kind && each.id === via.id)
-    : undefined;
-  const groupName = item ? groups.data?.get(item.groupId)?.name : undefined;
-  const eyebrow = item
-    ? [ITEM_PAGE[item.kind].noun, groupName].filter(Boolean).join(' · ')
-    : 'Formular';
-  const required = view.questions.some((question) => question.required);
   return (
-    <SheetCard accent className="grid gap-0 p-0 sm:p-0">
-      <div className="grid gap-2 p-4 sm:p-6">
-        <p className="m-0 text-sm font-semibold text-(--red-600)">{eyebrow}</p>
-        <h1
-          id={titleId}
-          className="m-0 text-[length:var(--fs-xl)] leading-tight font-extrabold tracking-[-0.02em] text-balance wrap-anywhere md:text-[length:var(--fs-2xl)]"
-        >
-          {view.form.title}
-        </h1>
-        {view.form.description && (
-          <p className="m-0 leading-relaxed whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-            {view.form.description}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-4 py-3 text-sm sm:px-6">
-        <p
-          data-slot="answering-as"
-          className="m-0 inline-flex flex-wrap items-center gap-x-1.5"
-        >
-          <Lock
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground"
-          />
-          {answering ? 'Răspunzi ca' : 'Ai răspuns ca'}{' '}
-          {identity ? (
-            // The full name too: it is what the Response records.
-            <MemberName {...identity} size="sm" showFullName wrap />
-          ) : (
-            <span>…</span>
-          )}
-          {role && (
-            <>
-              {' '}
-              <span className="text-muted-foreground">· {role}</span>
-            </>
-          )}
+    <div className="grid gap-3">
+      {view.form.description && (
+        <p className="m-0 leading-relaxed whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+          {view.form.description}
         </p>
-        {answering && required && (
-          <p className="m-0 text-(--red-600)">* Obligatoriu</p>
+      )}
+      <p
+        data-slot="answering-as"
+        className="m-0 inline-flex flex-wrap items-center gap-x-1.5 text-sm"
+      >
+        <Lock
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+        {answering ? 'Răspunzi ca' : 'Ai răspuns ca'}{' '}
+        {identity ? (
+          // The full name too: it is what the Response records.
+          <MemberName {...identity} size="sm" showFullName wrap />
+        ) : (
+          <span>…</span>
         )}
-      </div>
-    </SheetCard>
+        {role && (
+          <>
+            {' '}
+            <span className="text-muted-foreground">· {role}</span>
+          </>
+        )}
+      </p>
+    </div>
   );
 }
 
@@ -185,10 +183,13 @@ function AnswerForm({
   view,
   memberId,
   via,
+  intro,
 }: {
   view: FormInstanceView;
   memberId: string;
   via: FormVia;
+  /** The box's first block. */
+  intro: ReactNode;
 }) {
   const instanceId = view.instance.id;
   const questions = view.questions;
@@ -263,15 +264,17 @@ function AnswerForm({
       aria-label={view.form.title}
       className="grid gap-3"
     >
-      {questions.map((question) => (
-        <QuestionField
-          key={question.id}
-          question={question}
-          value={fitted[question.id]}
-          onChange={(value) => update(question.id, value)}
-          error={errors.get(question.id) ?? null}
-        />
-      ))}
+      <QuestionsBox lead={intro}>
+        {questions.map((question) => (
+          <QuestionField
+            key={question.id}
+            question={question}
+            value={fitted[question.id]}
+            onChange={(value) => update(question.id, value)}
+            error={errors.get(question.id) ?? null}
+          />
+        ))}
+      </QuestionsBox>
       {general && (
         <p role="alert" className="m-0 text-sm text-destructive">
           {general}
@@ -324,18 +327,20 @@ function closedText(view: FormInstanceView): { title: string; text: string } {
 function SentResponse({
   view,
   response,
+  intro,
 }: {
   view: FormInstanceView;
   response: OwnResponse;
+  intro: ReactNode;
 }) {
   return (
     <>
       <div
         role="status"
         data-slot="form-sent"
-        className="grid gap-1 rounded-md border border-(--success) bg-(--success-050) p-4"
+        className="grid gap-1 rounded-md border border-border bg-(--success-050) p-4"
       >
-        <p className="m-0 flex items-start gap-2 font-semibold text-(--success)">
+        <p className="m-0 flex items-start gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
           <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           Răspunsul tău a fost trimis pe{' '}
           {formatBucharestShortDay(response.sentAt)}, la{' '}
@@ -345,7 +350,11 @@ function SentResponse({
           Mai jos e exact ce ai trimis. Nu se mai poate schimba.
         </p>
       </div>
-      <FilledForm questions={view.questions} answers={response.answers} />
+      <FilledForm
+        questions={view.questions}
+        answers={response.answers}
+        lead={intro}
+      />
     </>
   );
 }
@@ -420,18 +429,21 @@ export default function FormAnswerScreen() {
       ? closedText(data)
       : null;
 
+  const intro = (
+    <FormIntro
+      view={data}
+      memberId={memberId}
+      roleId={own?.roleAt ?? null}
+      answering={state === 'open'}
+    />
+  );
+
   return (
     <Page width="reading" data-form-state={state}>
       {back}
-      <FormHeader
-        view={data}
-        via={via ?? wanted}
-        memberId={memberId}
-        roleId={own?.roleAt ?? null}
-        answering={state === 'open'}
-      />
+      <FormTitle view={data} via={via ?? wanted} />
       {event && <PresenceOnForm eventId={event.id} />}
-      {own && <SentResponse view={data} response={own} />}
+      {own && <SentResponse view={data} response={own} intro={intro} />}
       {state === 'open' && via && (
         <AnswerForm
           // A new loc is a new draft.
@@ -439,8 +451,10 @@ export default function FormAnswerScreen() {
           view={data}
           memberId={memberId}
           via={via}
+          intro={intro}
         />
       )}
+      {state === 'closed' && <QuestionsBox>{intro}</QuestionsBox>}
       {why && (
         <Alert data-slot="form-closed">
           <AlertTitle>{why.title}</AlertTitle>

@@ -41,7 +41,7 @@ function ResponseHeader({
   const role = roles.data?.get(response.roleAt)?.name ?? response.roleAt;
   const item = response.via ? ITEM_PAGE[response.via.kind] : null;
   return (
-    <SheetCard accent data-slot="response-header" className="grid gap-2">
+    <SheetCard data-slot="response-header" className="grid gap-2">
       <MemberName memberId={response.memberId} {...name} wrap />
       {removed && (
         <Badge

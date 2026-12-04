@@ -19,11 +19,9 @@ import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { FieldError } from '../../../components/ui/field';
 import { Input, Textarea } from '../../../components/ui/input';
-import {
-  RadioCard,
-  RadioGroup,
-  RadioGroupItem,
-} from '../../../components/ui/radio-group';
+import { InfoHint } from '../../../components/ui/info-hint';
+import { SegmentedRadio } from '../../../components/ui/segmented-radio';
+import { Toast } from '../../../components/ui/toast';
 import { Select } from '../../../components/ui/select';
 import { describeFailure } from '../../../lib/command-reasons';
 import { MINIMUM_LEVEL_LADDER } from '../../../lib/minimum-level';
@@ -56,6 +54,7 @@ import {
   type QuestionDraft,
 } from './form-draft';
 import {
+  COPY_RECEIPT,
   formEditorPath,
   FORMULARE_PATH,
   INSTANCE_MODE_HINT,
@@ -121,7 +120,7 @@ export default function FormEditorScreen() {
     return (
       <Page>
         <BackToFormulare />
-        <PageHeader eyebrow="Administrare" title="Formular" />
+        <PageHeader title="Formular" />
         <p role="alert" className="m-0">
           Formularul nu există sau a fost șters.
         </p>
@@ -137,7 +136,7 @@ export default function FormEditorScreen() {
     return (
       <Page>
         <BackToFormulare />
-        <PageHeader eyebrow="Administrare" title="Formular" />
+        <PageHeader title="Formular" />
         <ErrorState
           error={formFailed ? form.error : states.error}
           text="Nu am putut încărca formularul."
@@ -271,8 +270,7 @@ function FormEditor({
         {
           onSuccess: (copyId) => {
             const state: FormulareState = {
-              receipt:
-                'Copia a fost creată. Schimb-o cum vrei, apoi salveaz-o.',
+              receipt: COPY_RECEIPT,
             };
             guard.leave(formEditorPath(copyId), { state });
           },
@@ -334,7 +332,6 @@ function FormEditor({
     <Page width="reading">
       <BackToFormulare />
       <PageHeader
-        eyebrow="Administrare"
         title={form ? form.title : 'Formular nou'}
         badge={
           form?.archivedAt ? <Badge variant="secondary">Arhivat</Badge> : null
@@ -346,7 +343,9 @@ function FormEditor({
         }
       />
 
-      {receipt && (
+      {/* The copy's receipt names what to do next, so it stays on the page;
+          the others only confirm. */}
+      {receipt === COPY_RECEIPT && (
         <p
           role="status"
           className="m-0 text-sm text-emerald-700 dark:text-emerald-400"
@@ -390,26 +389,34 @@ function FormEditor({
         aria-label={form ? `Formularul ${form.title}` : 'Formular nou'}
         className="flex flex-col gap-3"
       >
-        <SheetCard accent className="grid gap-4">
+        <SheetCard className="grid gap-4">
           <div className="grid gap-1.5">
+            <label
+              htmlFor={`${formElementId}-title`}
+              className="text-sm font-semibold"
+            >
+              Titlu
+            </label>
             <Input
               {...validation.field('title')}
-              aria-label="Titlul formularului"
-              placeholder="Titlul formularului"
+              id={`${formElementId}-title`}
               value={draft.title}
               onChange={(event) => update({ title: event.target.value })}
-              className="h-auto border-0 border-b border-border bg-transparent px-0 py-2 text-[length:var(--fs-xl)] leading-tight font-extrabold shadow-none dark:bg-transparent"
             />
             <FieldError {...validation.errorProps('title')} />
           </div>
           <div className="grid gap-1.5">
+            <label
+              htmlFor={`${formElementId}-description`}
+              className="text-sm font-semibold"
+            >
+              Descriere (opțional)
+            </label>
             <Textarea
               {...validation.field('description')}
-              aria-label="Descrierea formularului"
-              placeholder="Descrierea formularului (opțional)"
+              id={`${formElementId}-description`}
               value={draft.description}
               onChange={(event) => update({ description: event.target.value })}
-              className="min-h-14 [field-sizing:content]"
             />
             <FieldError {...validation.errorProps('description')} />
           </div>
@@ -429,12 +436,22 @@ function FormEditor({
             onChange={(instanceMode) => update({ instanceMode })}
           />
           <div className="grid gap-1.5 sm:max-w-xs">
-            <label
-              htmlFor={`${formElementId}-level`}
-              className="text-sm font-semibold"
-            >
-              Nivel minim
-            </label>
+            <div className="flex items-center gap-1">
+              <label
+                htmlFor={`${formElementId}-level`}
+                className="text-sm font-semibold"
+              >
+                Nivel minim
+              </label>
+              <InfoHint
+                label="Despre nivelul minim"
+                id={`${formElementId}-level-hint`}
+              >
+                Cine are un rol într-un grup și e cel puțin la acest nivel vede
+                formularul și îl poate pune pe un anunț, un eveniment sau o
+                resursă. Cine răspunde ține de locul unde e pus.
+              </InfoHint>
+            </div>
             <Select
               {...validation.field('minLevel', `${formElementId}-level-hint`)}
               id={`${formElementId}-level`}
@@ -443,14 +460,6 @@ function FormEditor({
               disabled={locked}
               onValueChange={(level) => update({ minLevel: Number(level) })}
             />
-            <p
-              id={`${formElementId}-level-hint`}
-              className="m-0 text-sm text-muted-foreground"
-            >
-              Cine are un rol într-un grup și e cel puțin la acest nivel vede
-              formularul și îl poate pune pe un anunț, un eveniment sau o
-              resursă. Cine răspunde ține de locul unde e pus.
-            </p>
             <FieldError {...validation.errorProps('minLevel')} />
           </div>
         </SheetCard>
@@ -519,11 +528,15 @@ function FormEditor({
         )}
 
         <div className="flex justify-end pt-2">
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" variant="outline" disabled={busy}>
             {saveLabel}
           </Button>
         </div>
       </form>
+
+      {receipt && receipt !== COPY_RECEIPT && (
+        <Toast onClose={() => setReceipt(null)}>{receipt}</Toast>
+      )}
 
       {guard.dialog}
     </Page>
@@ -548,6 +561,7 @@ function KindField({
   onChange: (mode: InstanceMode) => void;
 }) {
   const legendId = useId();
+  const hintId = useId();
   if (!isNew && draft.instanceMode !== '')
     return (
       <div className="grid gap-2">
@@ -574,27 +588,27 @@ function KindField({
           · se alege acum, o singură dată
         </span>
       </p>
-      <RadioGroup
+      <SegmentedRadio<InstanceMode | ''>
         aria-labelledby={legendId}
-        aria-describedby={error.children ? error.id : undefined}
+        aria-describedby={
+          [draft.instanceMode !== '' && hintId, error.children && error.id]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         value={draft.instanceMode}
         onValueChange={(value) => onChange(value as InstanceMode)}
-        className="sm:grid-cols-2"
-      >
-        {INSTANCE_MODES.map((mode) => (
-          <RadioCard key={mode} className="items-start py-3">
-            <RadioGroupItem value={mode} className="mt-0.5" />
-            <span className="grid gap-1">
-              <span className="text-sm font-semibold">
-                {INSTANCE_MODE_LABEL[mode]}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                {INSTANCE_MODE_HINT[mode]}
-              </span>
-            </span>
-          </RadioCard>
-        ))}
-      </RadioGroup>
+        options={INSTANCE_MODES.map((mode) => ({
+          value: mode,
+          label: INSTANCE_MODE_LABEL[mode],
+        }))}
+      />
+      {/* Chosen once and for good: what the choice means stays on the page
+          (DESIGN.md rule 6), for the one picked. */}
+      {draft.instanceMode !== '' && (
+        <p id={hintId} className="m-0 text-sm text-muted-foreground">
+          {INSTANCE_MODE_HINT[draft.instanceMode]}
+        </p>
+      )}
       <FieldError {...error} />
     </div>
   );

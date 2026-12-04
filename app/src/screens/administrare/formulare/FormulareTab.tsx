@@ -3,12 +3,12 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import {
   Archive,
   ArchiveRestore,
+  ChevronDown,
   ClipboardList,
   Copy,
   FolderOpen,
   Megaphone,
   MessageSquareText,
-  Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -25,8 +25,8 @@ import {
 import { WorkFilter } from '../../../components/work-filter/WorkFilter';
 import { Empty, ErrorState, Loading } from '../../../components/states';
 import { Badge } from '../../../components/ui/badge';
-import { buttonVariants } from '../../../components/ui/button';
 import { ActionMenu } from '../../../components/ui/menu';
+import { Toast } from '../../../components/ui/toast';
 import { formatBucharestShortDay } from '../../../lib/calendar-time';
 import { useCapability } from '../../../lib/capabilities';
 import { describeFailure } from '../../../lib/command-reasons';
@@ -54,6 +54,7 @@ import {
 } from '../../forms/form-paths';
 import { FormDeleteDialog } from './FormDeleteDialog';
 import {
+  COPY_RECEIPT,
   formEditorPath,
   INSTANCE_MODE_ICON,
   INSTANCE_MODE_LABEL,
@@ -62,8 +63,6 @@ import {
   useReceipt,
   type FormulareState,
 } from './form-text';
-
-type Notice = { tone: 'done' | 'failed'; text: string };
 
 /** By Group only, as on Anunțuri: a Form has no Campaign or dates. */
 const FILTER_LEVELS: WorkFilterLevels = { campaign: false, dates: false };
@@ -75,11 +74,12 @@ const ACTION_FAILED: Record<Exclude<FormAction, 'delete'>, string> = {
 };
 
 /**
- * One Form in the list: its title (for BC the way into the editor), its kind,
- * its Minimum Level and its size; for BC and the Moderator also whether it has
- * Responses or sits on an item, and Editează with Duplică, Arhivează and
- * Șterge behind ⋯. For everyone who may place it, **Postează în Anunțuri**
- * and **Postează în Resurse** (decision 14), and **Răspunsuri** when they read one of its locuri.
+ * One Form in the list: its title, its kind, its Minimum Level and its size;
+ * for BC and the Moderator the card itself opens the editor, and it says
+ * whether the Form has Responses or sits on an item. The one visible button
+ * is **Postează** for everyone who may place the Form: În Anunțuri or În
+ * Resurse (decision 14). Behind ⋯: Răspunsuri when they read one of its
+ * locuri, and for BC Duplică, Arhivează and Șterge.
  */
 function FormCard({
   form,
@@ -107,26 +107,36 @@ function FormCard({
 }) {
   const titleId = useId();
   const location = useLocation();
+  const navigate = useNavigate();
   const menuRef = useRef<HTMLDivElement>(null);
   const KindIcon = INSTANCE_MODE_ICON[form.instanceMode];
   const archived = form.archivedAt !== null;
   const place = mayPlace && !archived;
   const newest = locs[0];
+  const hasMenu = Boolean(newest) || canWrite;
   return (
     <article
       aria-labelledby={titleId}
       data-slot="form-card"
-      className={cn(panelBoxClass, 'flex h-full flex-col gap-3')}
+      className={cn(
+        panelBoxClass,
+        'relative flex h-full flex-col gap-3',
+        canWrite && 'pressable',
+      )}
     >
+      {canWrite && (
+        // The whole card opens the editor; the menus sit above this link.
+        <Link
+          to={formEditorPath(form.id)}
+          aria-label={`Editează formularul ${form.title}`}
+          className={cn('absolute inset-0 rounded-[inherit]', focusRingClass)}
+        />
+      )}
       <div className="flex min-w-0 items-start gap-3">
         <span
           aria-hidden="true"
-          className={cn(
-            'grid size-10 shrink-0 place-items-center rounded-md',
-            archived
-              ? 'bg-muted text-muted-foreground'
-              : 'bg-primary/10 text-primary',
-          )}
+          // The same muted tile as a Resource's row: red is not decoration.
+          className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"
         >
           <ClipboardList className="size-5" />
         </span>
@@ -135,23 +145,12 @@ function FormCard({
             id={titleId}
             className="m-0 text-base leading-snug font-bold wrap-break-word"
           >
-            {canWrite ? (
-              <Link
-                to={formEditorPath(form.id)}
-                className={cn(
-                  'rounded-sm text-foreground no-underline underline-offset-4 hover:underline',
-                  focusRingClass,
-                )}
-              >
-                {form.title}
-              </Link>
-            ) : (
-              form.title
-            )}
+            {form.title}
           </h3>
           <p className="m-0 text-sm text-muted-foreground">
             {questionCount(form.questionCount)} · de la{' '}
             {minimumLevelText(form.minLevel)}
+            {newest && ` · ${countLabel(locs.length, 'loc', 'locuri')}`}
             {canWrite &&
               ` · schimbat ${formatBucharestShortDay(form.updatedAt)}`}
           </p>
@@ -170,102 +169,83 @@ function FormCard({
         )}
       </div>
 
-      {(canWrite || place || newest) && (
-        <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3">
+      {(place || hasMenu) && (
+        <div className="mt-auto flex items-center justify-end gap-2">
           {place && (
-            <Link
-              to={postInAnnouncementsPath(form.id)}
-              data-slot="post-in-announcements"
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                'no-underline',
-              )}
-            >
-              <Megaphone aria-hidden="true" />
-              Postează în Anunțuri{' '}
-              <span className="sr-only">formularul {form.title}</span>
-            </Link>
+            <ActionMenu
+              className="relative z-10"
+              trigger={
+                <>
+                  <Megaphone aria-hidden="true" />
+                  Postează{' '}
+                  <span className="sr-only">formularul {form.title}</span>
+                  <ChevronDown aria-hidden="true" />
+                </>
+              }
+              items={[
+                {
+                  label: 'În Anunțuri',
+                  icon: Megaphone,
+                  onSelect: () =>
+                    void navigate(postInAnnouncementsPath(form.id)),
+                },
+                {
+                  label: 'În Resurse',
+                  icon: FolderOpen,
+                  onSelect: () => void navigate(postInResourcesPath(form.id)),
+                },
+              ]}
+            />
           )}
-          {place && (
-            <Link
-              to={postInResourcesPath(form.id)}
-              data-slot="post-in-resources"
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                'no-underline',
-              )}
-            >
-              <FolderOpen aria-hidden="true" />
-              Postează în Resurse{' '}
-              <span className="sr-only">formularul {form.title}</span>
-            </Link>
-          )}
-          {newest && (
-            <Link
-              to={responsesPath(newest.instanceId)}
-              state={backLinkState(location, 'Formulare')}
-              data-slot="form-responses-link"
-              className={cn(
-                buttonVariants({ variant: 'ghost', size: 'sm' }),
-                'no-underline',
-              )}
-            >
-              <MessageSquareText aria-hidden="true" />
-              Răspunsuri · {countLabel(locs.length, 'loc', 'locuri')}{' '}
-              <span className="sr-only">pentru {form.title}</span>
-            </Link>
-          )}
-          {canWrite && (
-            <div
-              ref={menuRef}
-              className="ml-auto flex items-center justify-end gap-2"
-            >
-              <Link
-                to={formEditorPath(form.id)}
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'no-underline',
-                )}
-              >
-                <Pencil aria-hidden="true" />
-                Editează{' '}
-                <span className="sr-only">formularul {form.title}</span>
-              </Link>
+          {hasMenu && (
+            <div ref={menuRef} className="relative z-10">
               <ActionMenu
                 label={`Mai multe pentru ${form.title}`}
                 items={[
-                  {
-                    label: 'Duplică',
-                    icon: Copy,
-                    disabled: busy,
-                    onSelect: () => onAction('duplicate', form),
-                  },
-                  archived
-                    ? {
-                        label: 'Scoate din arhivă',
-                        icon: ArchiveRestore,
-                        disabled: busy,
-                        onSelect: () => onAction('unarchive', form),
-                      }
-                    : {
-                        label: 'Arhivează',
-                        icon: Archive,
-                        disabled: busy,
-                        onSelect: () => onAction('archive', form),
-                      },
-                  {
-                    label: 'Șterge',
-                    icon: Trash2,
-                    destructive: true,
-                    disabled: busy || statesPending,
+                  newest && {
+                    label: 'Răspunsuri',
+                    icon: MessageSquareText,
                     onSelect: () =>
-                      onDelete(
-                        form,
-                        menuRef.current?.querySelector<HTMLElement>(
-                          '[data-slot="action-menu"]',
-                        ) ?? null,
-                      ),
+                      void navigate(responsesPath(newest.instanceId), {
+                        state: backLinkState(location, 'Formulare'),
+                      }),
                   },
+                  ...(canWrite
+                    ? [
+                        {
+                          label: 'Duplică',
+                          icon: Copy,
+                          disabled: busy,
+                          onSelect: () => onAction('duplicate', form),
+                        },
+                        archived
+                          ? {
+                              label: 'Scoate din arhivă',
+                              icon: ArchiveRestore,
+                              disabled: busy,
+                              onSelect: () => onAction('unarchive', form),
+                            }
+                          : {
+                              label: 'Arhivează',
+                              icon: Archive,
+                              disabled: busy,
+                              onSelect: () => onAction('archive', form),
+                            },
+                        {
+                          label: 'Șterge',
+                          icon: Trash2,
+                          destructive: true,
+                          disabled: busy || statesPending,
+                          onSelect: () =>
+                            onDelete(
+                              form,
+                              menuRef.current?.querySelector<HTMLElement>(
+                                '[data-slot="action-menu"]',
+                              ) ?? null,
+                            ),
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </div>
@@ -347,9 +327,9 @@ export default function FormulareTab() {
   );
   const states = useFormStates(canWrite);
   const act = useFormAction();
-  const [notice, setNotice] = useState<Notice | null>(() =>
-    opened ? { tone: 'done', text: opened } : null,
-  );
+  // A receipt only confirms: a Toast. A refusal stays on the page.
+  const [receipt, setReceipt] = useState<string | null>(opened);
+  const [failure, setFailure] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<FormSummary | null>(null);
   const deleteTrigger = useRef<HTMLElement | null>(null);
   const listId = useId();
@@ -364,32 +344,25 @@ export default function FormulareTab() {
   const archived = all.filter((form) => form.archivedAt !== null);
 
   function run(action: Exclude<FormAction, 'delete'>, form: FormSummary) {
-    setNotice(null);
+    setReceipt(null);
+    setFailure(null);
     act.mutate(
       { action, formId: form.id },
       {
         onSuccess: (id) => {
           if (action === 'duplicate') {
-            const state: FormulareState = {
-              receipt:
-                'Copia a fost creată. Schimb-o cum vrei, apoi salveaz-o.',
-            };
+            const state: FormulareState = { receipt: COPY_RECEIPT };
             void navigate(formEditorPath(id), { state });
             return;
           }
-          setNotice({
-            tone: 'done',
-            text:
-              action === 'archive'
-                ? `Formularul „${form.title}” a fost arhivat. Nu mai poate fi pus nicăieri; răspunsurile lui rămân.`
-                : `Formularul „${form.title}” a fost scos din arhivă.`,
-          });
+          setReceipt(
+            action === 'archive'
+              ? `Formularul „${form.title}” a fost arhivat. Nu mai poate fi pus nicăieri; răspunsurile lui rămân.`
+              : `Formularul „${form.title}” a fost scos din arhivă.`,
+          );
         },
         onError: (error) =>
-          setNotice({
-            tone: 'failed',
-            text: describeFailure(error, ACTION_FAILED[action]).message,
-          }),
+          setFailure(describeFailure(error, ACTION_FAILED[action]).message),
       },
     );
   }
@@ -403,7 +376,8 @@ export default function FormulareTab() {
     statesPending: canWrite && states.isPending === true,
     onAction: run,
     onDelete: (form: FormSummary, trigger: HTMLElement | null) => {
-      setNotice(null);
+      setReceipt(null);
+      setFailure(null);
       deleteTrigger.current = trigger;
       setDeleting(form);
     },
@@ -424,34 +398,23 @@ export default function FormulareTab() {
       <section
         aria-labelledby={canWrite ? listId : undefined}
         aria-label={canWrite ? undefined : 'Formulare'}
-        className="space-y-4"
+        className="flex flex-col gap-3"
       >
-        <SectionHeader
-          titleId={listId}
-          title={canWrite ? 'Active' : undefined}
-          // Every loc the viewer reads, a Form above their Level included.
-          action={
-            (allLocs.data?.length ?? 0) > 0
-              ? { label: 'Răspunsuri', to: RESPONSES_PATH }
-              : undefined
-          }
-          description={
-            canWrite
-              ? 'Le scrii aici; cine are un rol într-un grup le pune pe anunțurile, evenimentele și resursele lui.'
-              : 'Formularele pe care le poți pune pe un anunț, un eveniment sau o resursă din grupurile tale.'
-          }
-        />
-        {notice && (
-          <p
-            role={notice.tone === 'done' ? 'status' : 'alert'}
-            className={cn(
-              'm-0 text-sm',
-              notice.tone === 'done'
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-destructive',
-            )}
-          >
-            {notice.text}
+        {(canWrite || (allLocs.data?.length ?? 0) > 0) && (
+          <SectionHeader
+            titleId={listId}
+            title={canWrite ? 'Active' : undefined}
+            // Every loc the viewer reads, a Form above their Level included.
+            action={
+              (allLocs.data?.length ?? 0) > 0
+                ? { label: 'Răspunsuri', to: RESPONSES_PATH }
+                : undefined
+            }
+          />
+        )}
+        {failure && (
+          <p role="alert" className="m-0 text-sm text-destructive">
+            {failure}
           </p>
         )}
         <WorkFilter
@@ -496,12 +459,8 @@ export default function FormulareTab() {
       </section>
 
       {canWrite && archived.length > 0 && (
-        <section aria-labelledby={archivedId} className="space-y-4">
-          <SectionHeader
-            titleId={archivedId}
-            title="Arhivate"
-            description="Nu mai pot fi puse nicăieri. Răspunsurile lor rămân."
-          />
+        <section aria-labelledby={archivedId} className="flex flex-col gap-3">
+          <SectionHeader titleId={archivedId} title="Arhivate" />
           <FormList label="Formulare arhivate" forms={archived} {...card} />
         </section>
       )}
@@ -514,13 +473,11 @@ export default function FormulareTab() {
         }}
         returnFocus={() => deleteTrigger.current}
         onDeleted={(form) =>
-          setNotice({
-            tone: 'done',
-            text: `Formularul „${form.title}” a fost șters definitiv.`,
-          })
+          setReceipt(`Formularul „${form.title}” a fost șters definitiv.`)
         }
         onArchive={(form) => run('archive', form)}
       />
+      {receipt && <Toast onClose={() => setReceipt(null)}>{receipt}</Toast>}
     </>
   );
 }

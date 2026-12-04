@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from 'cn';
+import { panelBoxClass, SubHeading } from '../../../components/layout';
 import { Button } from '../../../components/ui/button';
 import { FieldError } from '../../../components/ui/field';
 import { Input, Textarea } from '../../../components/ui/input';
@@ -46,20 +47,17 @@ const TYPE_OPTIONS = QUESTION_TYPES.map((type) => {
   };
 });
 
-/** The card a Form is drawn on (Direction 1): Google Forms' sheet. */
-export function SheetCard({
-  accent = false,
-  className,
-  ...props
-}: ComponentProps<'div'> & { accent?: boolean }) {
+/**
+ * The box a Form's blocks are drawn in: the app's one panel box
+ * (`panelBoxClass`: 13 px radius, 16 px padding, 1 px border), so a Form
+ * reads as any other panel. No accent edge: red is not decoration
+ * (DESIGN.md, Colors).
+ */
+export function SheetCard({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="sheet-card"
-      className={cn(
-        'relative min-w-0 rounded-md border border-border bg-card p-4 text-card-foreground shadow-(--sh-sm) sm:p-6',
-        accent && 'border-t-8 border-t-primary',
-        className,
-      )}
+      className={cn('relative', panelBoxClass, className)}
       {...props}
     />
   );
@@ -169,7 +167,7 @@ export function QuestionCard({
         drag.target && 'ring-2 ring-primary',
       )}
     >
-      <div className="flex min-h-6 items-center gap-2 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">
+      <div className="flex min-h-6 items-center gap-2">
         {drag.enabled && !locked && (
           <span
             draggable
@@ -183,7 +181,9 @@ export function QuestionCard({
             <GripVertical className="size-4" />
           </span>
         )}
-        <span>{name}</span>
+        <SubHeading as="p" variant="label">
+          {name}
+        </SubHeading>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">

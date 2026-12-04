@@ -229,7 +229,7 @@ describe('writing a Form (R67, #1234)', () => {
 
     // Nothing is created before the kind is chosen.
     await user.type(
-      screen.getByRole('textbox', { name: 'Titlul formularului' }),
+      screen.getByRole('textbox', { name: 'Titlu' }),
       'Înscriere la training',
     );
     await user.type(
@@ -248,7 +248,7 @@ describe('writing a Form (R67, #1234)', () => {
       screen.getByRole('radio', { name: /Un singur set de răspunsuri/ }),
     );
     await user.type(
-      screen.getByRole('textbox', { name: 'Descrierea formularului' }),
+      screen.getByRole('textbox', { name: 'Descriere (opțional)' }),
       'Pentru sesiunea din ianuarie.',
     );
     await chooseOption(
@@ -477,7 +477,7 @@ describe('writing a Form (R67, #1234)', () => {
     const user = userEvent.setup();
     open('/administrare/formulare/5', '/administrare/formulare?from=back-test');
     const title = await screen.findByRole('textbox', {
-      name: 'Titlul formularului',
+      name: 'Titlu',
     });
 
     // Nothing changed: the way out is free.
@@ -538,10 +538,7 @@ describe('writing a Form (R67, #1234)', () => {
         </Routes>
       </BrowserRouter>,
     );
-    await user.type(
-      await screen.findByRole('textbox', { name: 'Titlul formularului' }),
-      '!',
-    );
+    await user.type(await screen.findByRole('textbox', { name: 'Titlu' }), '!');
     act(() => window.history.back());
     const dialog = await leaveDialog();
     await user.click(
@@ -569,7 +566,7 @@ describe('writing a Form (R67, #1234)', () => {
     api.refetch.mockResolvedValue({ isError: true, data: ANSWERED });
     open('/administrare/formulare/5');
     const title = await screen.findByRole('textbox', {
-      name: 'Titlul formularului',
+      name: 'Titlu',
     });
     await user.type(title, ' 2026');
     await user.click(headerButton('Salvează'));
@@ -598,7 +595,7 @@ describe('writing a Form (R67, #1234)', () => {
     api.save.mockResolvedValue(5);
     open('/administrare/formulare/5');
     await user.type(
-      await screen.findByRole('textbox', { name: 'Titlul formularului' }),
+      await screen.findByRole('textbox', { name: 'Titlu' }),
       ' 2026',
     );
     const renamed: FormDetail = {
@@ -680,10 +677,7 @@ describe('a Form with Responses (decision 10)', () => {
     expect((await axe.run(container)).violations).toEqual([]);
 
     // The words can change: the title, a question, an option, a scale label.
-    await user.type(
-      screen.getByRole('textbox', { name: 'Titlul formularului' }),
-      ' 2026',
-    );
+    await user.type(screen.getByRole('textbox', { name: 'Titlu' }), ' 2026');
     const question = screen.getByRole('textbox', {
       name: 'Textul întrebării 1',
     });
@@ -732,10 +726,7 @@ describe('a Form with Responses (decision 10)', () => {
       new CommandError({ code: 'PT409', message: 'form_locked' }, 'x'),
     );
     open('/administrare/formulare/5');
-    await user.type(
-      await screen.findByRole('textbox', { name: 'Titlul formularului' }),
-      '!',
-    );
+    await user.type(await screen.findByRole('textbox', { name: 'Titlu' }), '!');
     await user.click(headerButton('Salvează'));
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.at(-1)).toHaveTextContent(
@@ -753,10 +744,7 @@ describe('a Form with Responses (decision 10)', () => {
       title: 'Feedback după eveniment (copie)',
     });
     open('/administrare/formulare/5');
-    await user.type(
-      await screen.findByRole('textbox', { name: 'Titlul formularului' }),
-      '!',
-    );
+    await user.type(await screen.findByRole('textbox', { name: 'Titlu' }), '!');
     await user.click(screen.getByRole('button', { name: 'Duplică' }));
     const dialog = await leaveDialog();
     expect(api.act).not.toHaveBeenCalled();
@@ -812,8 +800,6 @@ describe('a Form that is not there', () => {
     api.statesFail = true;
     open('/administrare/formulare/5');
     expect(screen.getByText('Nu am putut încărca formularul.')).toBeVisible();
-    expect(
-      screen.queryByRole('textbox', { name: 'Titlul formularului' }),
-    ).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Titlu' })).toBeNull();
   });
 });

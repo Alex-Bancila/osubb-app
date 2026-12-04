@@ -364,7 +364,9 @@ describe('Răspunsuri by question (R67 §D page 3, #1235)', () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByRole('heading', { level: 2, name: '20 de răspunsuri' }),
+      within(
+        document.querySelector('[data-slot=page-header]') as HTMLElement,
+      ).getByText('20 de răspunsuri'),
     ).toBeVisible();
     expect(
       screen.getByRole('combobox', { name: 'Răspunsurile de la' }),

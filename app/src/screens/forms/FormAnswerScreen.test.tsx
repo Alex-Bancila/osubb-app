@@ -166,7 +166,7 @@ function show(path = '/formular/31?anunt=4') {
 
 const card = (text: string) =>
   screen
-    .getByRole('heading', { level: 2, name: new RegExp(`^${text}`) })
+    .getByText(new RegExp(`^${text}`))
     .closest<HTMLElement>('[data-question-id]') as HTMLElement;
 
 beforeEach(() => {
@@ -203,14 +203,17 @@ describe('Answering a Form (R67 §D page 4, #1235)', () => {
         name: 'Profilul membrului Anuța',
       }),
     ).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(screen.getByText('* Obligatoriu')).toBeVisible();
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5);
+    // Required is the default and unmarked; only optional ones say so.
+    expect(screen.queryByText('* Obligatoriu')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-question-id]')).toHaveLength(5);
+    expect(screen.getAllByText('(opțional)')).toHaveLength(3);
+    expect(card('Cum te cheamă pe Discord?')).not.toHaveTextContent(
+      '(opțional)',
+    );
+    expect(card('Ce ai schimba?')).toHaveTextContent('(opțional)');
     expect(
-      screen.getByRole('heading', {
-        level: 2,
-        name: 'Cum te cheamă pe Discord? (obligatoriu)',
-      }),
-    ).toBeVisible();
+      screen.getByRole('textbox', { name: 'Cum te cheamă pe Discord?' }),
+    ).toHaveAttribute('aria-required', 'true');
     expect(
       screen.getByText('Odată trimis, răspunsul nu se mai schimbă.'),
     ).toBeVisible();
@@ -663,7 +666,7 @@ describe('an Event’s Form, after the code (R67 §D page 8, #1242)', () => {
     expect(
       document.querySelector('[data-slot="presence-status"]'),
     ).toHaveTextContent(
-      'Trimite formularul până la sfârșitul zilei de vineri, 4 decembrie 2099.',
+      'Trimite formularul până la vin., 4 dec. 2099 · 23:59.',
     );
     expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
       'href',
@@ -735,7 +738,7 @@ describe('an Event’s Form, after the code (R67 §D page 8, #1242)', () => {
     expect(
       document.querySelector('[data-slot="presence-status"]'),
     ).toHaveTextContent(
-      'Formularul s-a închis la sfârșitul zilei de vineri, 4 decembrie 2020, fără răspunsul tău.',
+      'Formularul s-a închis la vin., 4 dec. 2020 · 23:59, fără răspunsul tău.',
     );
     expect(screen.queryByRole('button', { name: 'Trimite' })).toBeNull();
   });

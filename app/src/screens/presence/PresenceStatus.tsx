@@ -113,9 +113,9 @@ export function PresenceStatus({
         <>
           <p className="m-0">
             {onFormPage ? 'Trimite formularul' : 'Completează formularul'} până
-            la sfârșitul zilei de{' '}
+            la{' '}
             <time dateTime={entry.formOpenUntil}>
-              {formClosingDay(entry.formOpenUntil)}
+              {formClosingDay(entry.formOpenUntil, now)}
             </time>
             .
           </p>
@@ -136,9 +136,9 @@ export function PresenceStatus({
         <p className="m-0 text-muted-foreground">
           {entry.formOpenUntil ? (
             <>
-              Formularul s-a închis la sfârșitul zilei de{' '}
+              Formularul s-a închis la{' '}
               <time dateTime={entry.formOpenUntil}>
-                {formClosingDay(entry.formOpenUntil)}
+                {formClosingDay(entry.formOpenUntil, now)}
               </time>
               , fără răspunsul tău.
             </>

@@ -55,10 +55,18 @@ describe('the code window (R67 decision 17)', () => {
 });
 
 describe('the Form’s last day', () => {
-  it('is the day before the midnight that closes it', () => {
+  it('is the minute before the midnight that closes it', () => {
     // form_open_until: midnight Bucharest starting 5 Dec.
-    expect(formClosingDay('2026-12-04T22:00:00Z')).toBe(
-      'vineri, 4 decembrie 2026',
+    const now = new Date('2026-12-03T12:00:00Z');
+    expect(formClosingDay('2026-12-04T22:00:00Z', now)).toBe(
+      'vin., 4 dec. · 23:59',
+    );
+  });
+
+  it('says the year only when it is not this one', () => {
+    const now = new Date('2026-12-30T12:00:00Z');
+    expect(formClosingDay('2027-01-01T22:00:00Z', now)).toBe(
+      'vin., 1 ian. 2027 · 23:59',
     );
   });
 });

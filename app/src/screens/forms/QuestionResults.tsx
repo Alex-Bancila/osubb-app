@@ -46,7 +46,7 @@ function OptionBar({
         className="h-2 overflow-hidden rounded-full bg-muted"
       >
         <div
-          className="h-full rounded-full bg-(--info)"
+          className="h-full rounded-full bg-muted-foreground"
           style={{ width: `${share}%` }}
         />
       </div>
@@ -102,7 +102,7 @@ function ScaleResult({
                 className="flex h-20 w-full max-w-14 items-end border-b border-border"
               >
                 <span
-                  className="block w-full rounded-t-[4px] bg-(--info)"
+                  className="block w-full rounded-t-[4px] bg-muted-foreground"
                   style={{
                     height: count > 0 ? `${(count / highest) * 100}%` : 0,
                   }}
@@ -279,7 +279,7 @@ export function QuestionResultCard({
       className="grid gap-4"
     >
       <header className="grid gap-1">
-        <h3 className="m-0 text-base font-semibold [overflow-wrap:anywhere]">
+        <h3 className="m-0 text-base font-bold [overflow-wrap:anywhere]">
           {question.text}
         </h3>
         <p className="m-0 text-sm text-muted-foreground">
