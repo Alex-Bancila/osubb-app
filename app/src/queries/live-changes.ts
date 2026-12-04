@@ -110,9 +110,15 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
       CAPABILITIES,
     ],
   ],
-  ['events', [keys.events.all, keys.approvals.all]],
+  /* R67: an Event, Announcement or Resource carries a Form: its title is how
+     Formulare names where the Form is placed (`form_states().places`), and
+     placing a single Form writes no `form_instances` row. */
+  ['events', [keys.events.all, keys.approvals.all, keys.forms.all]],
   ['event_attendance', [keys.events.all]],
-  ['announcements', [keys.announcements.all, keys.approvals.all]],
+  [
+    'announcements',
+    [keys.announcements.all, keys.approvals.all, keys.forms.all],
+  ],
   // Reads are not a change to the Announcement: only its readers list. On
   // the reader's other devices the counts follow at once: #861 marks their
   // "Anunț nou" Notification read, and that UPDATE reaches them on the
@@ -189,7 +195,7 @@ const FAMILIES_BY_TABLE: ReadonlyMap<string, readonly Prefix[]> = new Map<
   ['form_responses', [keys.forms.all, keys.resources.all]],
   ['form_answers', [keys.forms.all]],
   /* R67 (#1238): a Group's Resources (Resurse). */
-  ['resources', [keys.resources.all]],
+  ['resources', [keys.resources.all, keys.forms.all]],
   /* R67 §C: Presence on an Event and who gave its code. An Event's loc
      answers to them too (`form_instance_view`: present, the Form's window,
      can_answer), so the Forms family follows. An entry moves only the lists
