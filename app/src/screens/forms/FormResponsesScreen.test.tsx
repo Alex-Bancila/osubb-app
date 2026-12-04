@@ -586,7 +586,9 @@ describe('Răspunsuri: who answered what', () => {
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Întrebare' }));
     await user.click(screen.getByRole('combobox', { name: 'Întrebarea' }));
-    await user.click(screen.getByRole('option', { name: /Ce ai schimba/ }));
+    await user.click(
+      await screen.findByRole('option', { name: /Ce ai schimba/ }),
+    );
     expect(
       within(list()).getAllByRole('button', {
         name: 'Profilul membrului Ana Pop',
