@@ -81,6 +81,17 @@ export function responsesPath(instanceId?: number): string {
     : `${RESPONSES_PATH}/${instanceId}`;
 }
 
+/**
+ * The loc a Form's Răspunsuri opens on: the newest with answers, so the page
+ * does not open on an empty loc while an older one has some; the newest
+ * when none has any yet. Locuri come newest first.
+ */
+export function locToRead<Loc extends { responseCount: number }>(
+  locs: readonly Loc[],
+): Loc | undefined {
+  return locs.find((loc) => loc.responseCount > 0) ?? locs[0];
+}
+
 /** The page an item lives on, and the back link's words for it. */
 export const ITEM_PAGE: Record<
   FormItemKind,

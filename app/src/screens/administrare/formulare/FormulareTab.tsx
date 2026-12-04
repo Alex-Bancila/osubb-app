@@ -53,6 +53,7 @@ import {
 import { useGroups } from '../../../queries/reference';
 import {
   ITEM_PAGE,
+  locToRead,
   postInAnnouncementsPath,
   postInResourcesPath,
   RESPONSES_PATH,
@@ -225,7 +226,8 @@ function FormCard({
   const KindIcon = INSTANCE_MODE_ICON[form.instanceMode];
   const archived = form.archivedAt !== null;
   const place = mayPlace && !archived;
-  const newest = locs[0];
+  // Răspunsuri opens on its newest loc with answers, or its newest.
+  const newest = locToRead(locs);
   // Below BC the card is the way to the answers; BC's opens the editor.
   const readsAnswers = !canWrite && newest !== undefined;
   return (
@@ -538,7 +540,7 @@ export default function FormulareTab() {
               <Link
                 to={RESPONSES_PATH}
                 state={backLinkState(location, 'Formulare')}
-                className={buttonVariants({ variant: 'outline' })}
+                className={cn(buttonVariants({ variant: 'outline' }))}
               >
                 <MessageSquareText aria-hidden="true" />
                 Răspunsuri
