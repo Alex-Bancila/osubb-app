@@ -1,5 +1,5 @@
 import type { EventPresentation } from '../../queries/events';
-import { eventIsPast, eventRelevance } from '../calendar/calendar-presentation';
+import { eventIsOver, eventRelevance } from '../calendar/calendar-presentation';
 import type {
   TaskPresentationRow,
   TaskStatus,
@@ -52,13 +52,16 @@ export function ownTasksByDeadline<Row extends TaskPresentationRow>(
 }
 
 /**
- * The Relevant Events that have not started, soonest first (ruling R4): those
+ * The Relevant Events that are not over, soonest first (ruling R4): those
  * of the Organization Group, or of a Group whose Group Audience holds the
  * Member (`relevantGroupIds`). An Other OSUBB Event the Member said "Vin" to
  * is not promoted here: the glossary's relevance is the Audience. A cancelled
  * Event is not something to go to (#849), nor one BC has not published yet
  * (spec 2026-10-11). An all-day or several-day Event stays until it ends
- * (#1098, R63): on its first day it has already "started" at midnight.
+ * (#1098, R63): on its first day it has already "started" at midnight. A
+ * timed Event stays while it is under way (2026-12-04), until its end or,
+ * with no end, midnight after its day: that is when its Presence Code is
+ * entered.
  */
 export function upcomingRelevantEvents(
   events: readonly EventPresentation[],
@@ -69,7 +72,7 @@ export function upcomingRelevantEvents(
   return events
     .flatMap((event) => {
       const at = Date.parse(event.startsAt);
-      if (!Number.isFinite(at) || eventIsPast(event, now)) return [];
+      if (!Number.isFinite(at) || eventIsOver(event, now)) return [];
       if (event.cancelledAt !== null) return [];
       if (event.approvalStatus !== 'approved') return [];
       if (eventRelevance(event, relevant, none) === 'other') return [];

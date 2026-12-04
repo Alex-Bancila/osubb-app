@@ -7,15 +7,12 @@ import {
 } from '@tanstack/react-query';
 
 import { useAuth } from '../lib/auth';
-import { bucharestDayKey, bucharestWallTimeToIso } from '../lib/calendar-time';
+import { bucharestMidnightAfter } from '../lib/calendar-time';
 import type { Capabilities } from '../lib/capabilities';
 import type { Database, Json } from '../lib/database.types';
 import { noPointsReason, type NoPointsReason } from '../lib/presence-reasons';
 import { supabase } from '../lib/supabase';
-import {
-  shiftDay,
-  type EventFormOptions,
-} from '../screens/calendar/event-form-model';
+import type { EventFormOptions } from '../screens/calendar/event-form-model';
 import type { EventPresenceSummary, EventPresentation } from './events';
 import { keys } from './keys';
 import { readAllRows } from './read-all';
@@ -73,12 +70,6 @@ export function awardsInEventGroup(
 /* ------------------------------------------------------------------------ */
 
 const HOUR = 60 * 60 * 1000;
-
-/** Midnight in Romania after the day `instant` falls on there. */
-function bucharestMidnightAfter(instant: Date): Date {
-  const day = bucharestDayKey(instant) ?? '';
-  return new Date(bucharestWallTimeToIso(`${shiftDay(day, 1)}T00:00`) ?? NaN);
-}
 
 /**
  * When the Presence Code may be shown: from an hour before the start until

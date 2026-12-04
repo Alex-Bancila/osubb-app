@@ -22,6 +22,7 @@ import { useMyGroupRoles } from '../../queries/my-groups';
 import { useAwaitingMyReview } from '../../queries/task-review';
 import { useMyTasks } from '../../queries/tasks';
 import {
+  eventIsUnderWay,
   eventRangeForDays,
   eventTimeLabel,
   eventTypeLabel,
@@ -174,6 +175,13 @@ function UpNextPanel({
         title: event.title,
         at: event.startsAt,
         meta: metaLine([
+          // Kept while under way (next-items): say so, as an overdue Task
+          // says it is late, without the red a Member must act on.
+          eventIsUnderWay(event, now.getTime()) ? (
+            <span key="under-way" className="font-semibold text-foreground">
+              {event.endsAt ? 'În desfășurare' : 'A început'}
+            </span>
+          ) : null,
           eventTypeLabel(event.type),
           <When
             key="when"

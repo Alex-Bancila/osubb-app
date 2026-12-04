@@ -20,6 +20,7 @@ import {
   eventCardId,
   countLabel,
   eventIsPast,
+  eventIsUnderWay,
   eventRangeForDays,
   filterEvents,
   groupEventsByDay,
@@ -225,6 +226,7 @@ export function CalendarAgenda({
                         groups={groups}
                         relevance={relevanceOf(event)}
                         past={eventIsPast(event, now)}
+                        underWay={eventIsUnderWay(event, now)}
                         highlighted={event.id === linkedId}
                         manageable
                         onReview={onReview}

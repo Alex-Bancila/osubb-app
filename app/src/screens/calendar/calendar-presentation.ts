@@ -10,6 +10,7 @@ import {
 import {
   bucharestDayKey,
   bucharestLastDayKey,
+  bucharestMidnightAfter,
   formatBucharestShort,
   formatBucharestShortDay,
   formatBucharestTime,
@@ -180,12 +181,38 @@ export function eventWhenLine(
 /**
  * Whether an Event is behind us, so it takes no RSVP: a timed one-day Event
  * once it has started (ADR-0008), an all-day or several-day one only once it
- * has ended — a weekend trip is still answerable on its Saturday.
+ * has ended — a weekend trip is still answerable on its Saturday. A timed
+ * Event that has started may still be under way (`eventIsUnderWay`).
  */
 export function eventIsPast(event: EventSpan, now: number): boolean {
   if ((event.allDay || event.multiDay) && event.endsAt)
     return Date.parse(event.endsAt) <= now;
   return Date.parse(event.startsAt) < now;
+}
+
+/**
+ * Whether an Event is over: at its end, or, with no end, at midnight after its
+ * day, the end the Presence Code reads too (R67 decision 17). An end that
+ * cannot be read leaves the Event over once it starts, as before.
+ */
+export function eventIsOver(
+  event: Pick<EventSpan, 'startsAt' | 'endsAt'>,
+  now: number,
+): boolean {
+  const end = event.endsAt
+    ? Date.parse(event.endsAt)
+    : bucharestMidnightAfter(event.startsAt).getTime();
+  return Number.isFinite(end) ? end <= now : Date.parse(event.startsAt) < now;
+}
+
+/**
+ * Whether an Event is under way (2026-12-04): it has started, so it takes no
+ * RSVP, and is not over yet, so the Calendar does not say it "a avut loc" and
+ * Acasă still lists it. Only a timed one-day Event is ever under way: an
+ * all-day or several-day one takes RSVP until it ends.
+ */
+export function eventIsUnderWay(event: EventSpan, now: number): boolean {
+  return eventIsPast(event, now) && !eventIsOver(event, now);
 }
 
 /** Whether an Event touches a Bucharest day: from its first day to its last. */

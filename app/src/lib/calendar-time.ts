@@ -126,6 +126,22 @@ export function isoToBucharestWallTime(value: string): string {
 }
 
 /**
+ * Midnight in Romania after the day `value` falls on there: when an Event with
+ * no end is over (R67 decision 17, `private.presence_code_window`). Romania's
+ * clock changes at 03:00/04:00, so every midnight exists.
+ */
+export function bucharestMidnightAfter(value: Instant): Date {
+  const day = bucharestDayKey(value);
+  if (!day) return new Date(NaN);
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const iso = bucharestWallTimeToIso(
+    `${next.toISOString().slice(0, 10)}T00:00`,
+  );
+  return new Date(iso ?? NaN);
+}
+
+/**
  * The last Bucharest day an Event touches (#1098, R63). An end at a midnight
  * is the end of the day before (an all-day Event's exclusive end, or a party
  * until 00:00), and an end before the day of the start is the start's.

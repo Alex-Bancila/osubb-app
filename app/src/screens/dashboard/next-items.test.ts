@@ -55,6 +55,22 @@ describe('upcomingRelevantEvents', () => {
     ).toEqual([31, 32]);
   });
 
+  it('keeps an Event while it is under way and drops it once it is over (2026-12-04)', () => {
+    // 1 October 2030, 18:00–20:00 in Romania (15:00–17:00 UTC).
+    const during = Date.parse('2030-10-01T16:00:00.000Z');
+    const after = Date.parse('2030-10-01T17:00:00.000Z');
+    const ids = (at: number) =>
+      upcomingRelevantEvents([event()], new Set([7]), at).map((e) => e.id);
+    expect(ids(during)).toEqual([31]);
+    expect(ids(after)).toEqual([]);
+    // With no end it stays until midnight after its day (21:00 UTC).
+    const open = event({ endsAt: null, endTime: null });
+    const late = Date.parse('2030-10-01T20:59:00.000Z');
+    expect(
+      upcomingRelevantEvents([open], new Set([7]), late).map((e) => e.id),
+    ).toEqual([31]);
+  });
+
   it('is not something to go to when cancelled, pending or rejected (final review, 2026-10-13)', () => {
     const items = [
       event({ id: 41, cancelledAt: '2030-08-01T00:00:00.000Z' }),
