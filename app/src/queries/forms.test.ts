@@ -16,6 +16,7 @@ import type { FormInput } from '../lib/schemas/form';
 import {
   fetchForm,
   fetchForms,
+  fetchFormStates,
   FormCommandError,
   runFormAction,
   saveForm,
@@ -86,16 +87,36 @@ describe('saveForm (R67, #1232)', () => {
     });
   });
 
-  it('updates a Form without its kind, which is chosen once', async () => {
+  it('updates a Form with its kind, which changes until the Form is placed (#1231)', async () => {
     supabaseMock.rpc.mockResolvedValue({ data: { id: 4 }, error: null });
-    await saveForm({ kind: 'update', formId: 4, values: VALUES });
+    await saveForm({
+      kind: 'update',
+      formId: 4,
+      values: { ...VALUES, instanceMode: 'single' },
+    });
     const [command, args] = supabaseMock.rpc.mock.calls[0] as [
       string,
       Record<string, unknown>,
     ];
     expect(command).toBe('update_form');
-    expect(args).toMatchObject({ p_form_id: 4, p_min_level: 2 });
-    expect(args).not.toHaveProperty('p_instance_mode');
+    expect(args).toMatchObject({
+      p_form_id: 4,
+      p_min_level: 2,
+      p_instance_mode: 'single',
+    });
+  });
+
+  it('says a refused change of kind in the app’s words (#1231)', async () => {
+    supabaseMock.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'PT409', message: 'form_kind_locked' },
+    });
+    await expect(
+      saveForm({ kind: 'update', formId: 4, values: VALUES }),
+    ).rejects.toMatchObject({
+      reason: 'form_kind_locked',
+      message: expect.stringContaining('folosește Duplică'),
+    });
   });
 
   it('refuses before the server what the server would refuse', async () => {
@@ -248,5 +269,46 @@ describe('reading Forms', () => {
   it('answers null for a Form that is gone or out of reach', async () => {
     supabaseMock.maybeSingle.mockResolvedValue({ data: null, error: null });
     await expect(fetchForm(9)).resolves.toBeNull();
+  });
+
+  it('reads each Form’s state with the items carrying it, leaving out what it cannot name (#1231)', async () => {
+    supabaseMock.rpc.mockReturnValue(supabaseMock);
+    supabaseMock.range.mockReturnValue(
+      answered({
+        data: [
+          {
+            form_id: 1,
+            locked: true,
+            in_use: true,
+            places: [
+              { kind: 'event', id: 7, title: 'Atelier', group_id: 3 },
+              {
+                kind: 'announcement',
+                id: 9,
+                title: 'Întrebări',
+                group_id: null,
+              },
+              { kind: 'task', id: 2, title: 'Nu e un loc', group_id: 3 },
+              'nu e un obiect',
+            ],
+          },
+          { form_id: 2, locked: false, in_use: false, places: [] },
+          { form_id: 3, locked: false, in_use: false, places: null },
+        ],
+        error: null,
+      }),
+    );
+    const states = await fetchFormStates();
+    expect(supabaseMock.rpc).toHaveBeenCalledWith('form_states');
+    expect(states.get(1)).toEqual({
+      locked: true,
+      inUse: true,
+      places: [
+        { kind: 'event', id: 7, title: 'Atelier', groupId: 3 },
+        { kind: 'announcement', id: 9, title: 'Întrebări', groupId: null },
+      ],
+    });
+    expect(states.get(2)?.places).toEqual([]);
+    expect(states.get(3)?.places).toEqual([]);
   });
 });

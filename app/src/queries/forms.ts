@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { useAuth } from '../lib/auth';
 import { CommandError } from '../lib/command-reasons';
+import type { Json } from '../lib/database.types';
 import { parseOrRefuse } from '../lib/form-errors';
 import {
   formSchema,
@@ -16,6 +17,7 @@ import {
   type QuestionType,
 } from '../lib/schemas/form';
 import { supabase } from '../lib/supabase';
+import { FORM_ITEM_KINDS, type FormItemKind } from './form-answers';
 import { keys } from './keys';
 import { readAllRows } from './read-all';
 
@@ -71,8 +73,23 @@ export type FormDetail = Omit<FormSummary, 'questionCount'> & {
   questions: FormQuestion[];
 };
 
-/** BC's view of one Form (`form_states()`): answered, and carried by an item. */
-export type FormState = { locked: boolean; inUse: boolean };
+/** An item carrying one of a Form's instances now (#1231). */
+export type FormPlace = {
+  kind: FormItemKind;
+  id: number;
+  title: string;
+  groupId: number | null;
+};
+
+/**
+ * BC's view of one Form (`form_states()`): answered, carried by an item, and
+ * by which items, newest first (#1231).
+ */
+export type FormState = {
+  locked: boolean;
+  inUse: boolean;
+  places: FormPlace[];
+};
 
 function instanceMode(value: string): InstanceMode {
   return (INSTANCE_MODES as readonly string[]).includes(value)
@@ -151,18 +168,54 @@ export function useForms() {
   });
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** `form_states().places`, read defensively: an entry the page cannot name is left out. */
+function readPlaces(value: Json): FormPlace[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (!isRecord(entry)) return [];
+    const { kind, id, title, group_id: groupId } = entry;
+    if (
+      !(FORM_ITEM_KINDS as readonly unknown[]).includes(kind) ||
+      typeof id !== 'number' ||
+      typeof title !== 'string'
+    ) {
+      return [];
+    }
+    return [
+      {
+        kind: kind as FormItemKind,
+        id,
+        title,
+        groupId: typeof groupId === 'number' ? groupId : null,
+      },
+    ];
+  });
+}
+
 export async function fetchFormStates(): Promise<Map<number, FormState>> {
   const rows = await readAllRows((from, to) =>
     supabase.rpc('form_states').order('form_id').range(from, to),
   );
   return new Map(
-    rows.map((row) => [row.form_id, { locked: row.locked, inUse: row.in_use }]),
+    rows.map((row) => [
+      row.form_id,
+      {
+        locked: row.locked,
+        inUse: row.in_use,
+        places: readPlaces(row.places),
+      },
+    ]),
   );
 }
 
 /**
- * Whether each Form is locked and in use: BC's and the Moderator's alone
- * (the read answers nobody else, decision 4), so it is asked only for them.
+ * Whether each Form is locked and in use, and where it is placed: BC's and
+ * the Moderator's alone (the read answers nobody else, decision 4), so it is
+ * asked only for them.
  */
 export function useFormStates(enabled: boolean) {
   const viewerId = useAuth().session?.user.id;
@@ -264,6 +317,9 @@ export async function saveForm(save: FormSave): Promise<number> {
           p_description: values.description ?? '',
           p_min_level: values.minLevel,
           p_questions: questions,
+          // The same kind is no change; another one only before the Form is
+          // placed or answered (#1231), else form_kind_locked.
+          p_instance_mode: values.instanceMode,
         });
   if (result.error) throw new FormCommandError(result.error, SAVE_FAILED);
   return result.data.id;

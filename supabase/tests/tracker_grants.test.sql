@@ -466,7 +466,8 @@ insert into expected_function_privs (proname, args, anon, auth_ex, svc, pub) val
   -- wrapper shape; the level >= 6 gate lives in the bodies.
   ('create_form',                   'p_title text, p_description text, p_instance_mode text, p_min_level integer, p_questions jsonb',
                                                                      false, true,  false, false),
-  ('update_form',                   'p_form_id bigint, p_title text, p_description text, p_min_level integer, p_questions jsonb',
+  -- #1231: p_instance_mode (default null), the kind until the Form is placed.
+  ('update_form',                   'p_form_id bigint, p_title text, p_description text, p_min_level integer, p_questions jsonb, p_instance_mode text',
                                                                      false, true,  false, false),
   ('duplicate_form',                'p_form_id bigint',              false, true,  false, false),
   ('archive_form',                  'p_form_id bigint',              false, true,  false, false),
@@ -1122,7 +1123,8 @@ insert into pinned_private_functions (proname, args, category) values
   ('replace_form_questions',        'p_form_id bigint, p_questions jsonb',    'none'),
   ('require_form_writer',           '',                         'require'),
   ('create_form_impl',              'p_title text, p_description text, p_instance_mode text, p_min_level integer, p_questions jsonb', 'impl'),
-  ('update_form_impl',              'p_form_id bigint, p_title text, p_description text, p_min_level integer, p_questions jsonb', 'impl'),
+  -- #1231: the kind, until the Form is placed.
+  ('update_form_impl',              'p_form_id bigint, p_title text, p_description text, p_min_level integer, p_questions jsonb, p_instance_mode text', 'impl'),
   ('duplicate_form_impl',           'p_form_id bigint',         'impl'),
   ('archive_form_impl',             'p_form_id bigint',         'impl'),
   ('unarchive_form_impl',           'p_form_id bigint',         'impl'),

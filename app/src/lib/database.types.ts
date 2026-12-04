@@ -4895,6 +4895,7 @@ export type Database = {
           form_id: number
           in_use: boolean
           locked: boolean
+          places: Json
         }[]
       }
       give_presence_code: {
@@ -6432,6 +6433,7 @@ export type Database = {
         Args: {
           p_description: string
           p_form_id: number
+          p_instance_mode?: string
           p_min_level: number
           p_questions: Json
           p_title: string
