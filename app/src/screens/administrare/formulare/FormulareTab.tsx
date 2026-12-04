@@ -58,6 +58,7 @@ import {
   locToRead,
   postInAnnouncementsPath,
   postInResourcesPath,
+  formResponsesPath,
   responsesPath,
   wantsArchive,
 } from '../../forms/form-paths';
@@ -264,7 +265,7 @@ function FormCard({
       )}
       {readsAnswers && (
         <Link
-          to={responsesPath(newest.instanceId)}
+          to={formResponsesPath(form.id, newest.instanceId)}
           state={backLinkState(location, 'Formulare')}
           aria-label={`Răspunsuri la formularul ${form.title}`}
           className={cn('absolute inset-0 rounded-[inherit]', focusRingClass)}
@@ -341,9 +342,12 @@ function FormCard({
                     label: 'Răspunsuri',
                     icon: MessageSquareText,
                     onSelect: () =>
-                      void navigate(responsesPath(newest.instanceId), {
-                        state: backLinkState(location, 'Formulare'),
-                      }),
+                      void navigate(
+                        formResponsesPath(form.id, newest.instanceId),
+                        {
+                          state: backLinkState(location, 'Formulare'),
+                        },
+                      ),
                   },
                   {
                     label: 'Duplică',

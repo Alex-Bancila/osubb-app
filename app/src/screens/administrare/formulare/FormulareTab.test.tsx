@@ -810,7 +810,10 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
       }),
     );
     const where = screen.getByTestId('where');
-    expect(where).toHaveTextContent('/administrare/formulare/raspunsuri/41');
+    // Kept to this Form's locuri (2026-12-04).
+    expect(where.textContent).toBe(
+      '/administrare/formulare/raspunsuri/41?formular=1',
+    );
     expect(JSON.parse(where.dataset.state ?? 'null')).toMatchObject({
       from: { to: '/administrare/formulare', label: 'Formulare' },
     });
@@ -853,6 +856,14 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
     ).toEqual(['Răspunsuri', 'Duplică', 'Arhivează', 'Șterge']);
+    // ⋯ Răspunsuri keeps to this Form's locuri; the page's own lists every
+    // loc (2026-12-04).
+    await user.click(
+      within(menu).getByRole('menuitem', { name: 'Răspunsuri' }),
+    );
+    expect(screen.getByTestId('where').textContent).toBe(
+      '/administrare/formulare/raspunsuri/41?formular=1',
+    );
   });
 
   it('lists three places, counts the rest, and marks a closed loc that kept answers (#1231)', () => {

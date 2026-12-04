@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formResponsesPath,
   locToRead,
   locsOnSide,
+  responsesFormScope,
   responsesPath,
   wantsArchive,
 } from './form-paths';
@@ -54,5 +56,23 @@ describe('the archive (2026-12-04)', () => {
     expect(responsesPath(51, true)).toBe(
       '/administrare/formulare/raspunsuri/51',
     );
+  });
+});
+
+describe('Răspunsuri of one Form (2026-12-04)', () => {
+  it('names the Form beside the loc, or alone', () => {
+    expect(formResponsesPath(9, 38)).toBe(
+      '/administrare/formulare/raspunsuri/38?formular=9',
+    );
+    expect(formResponsesPath(9)).toBe(
+      '/administrare/formulare/raspunsuri?formular=9',
+    );
+  });
+
+  it('reads the Form from the address, and nothing that is not an id', () => {
+    expect(responsesFormScope(new URLSearchParams('formular=9'))).toBe(9);
+    expect(responsesFormScope(new URLSearchParams('formular=0'))).toBeNull();
+    expect(responsesFormScope(new URLSearchParams('formular=x'))).toBeNull();
+    expect(responsesFormScope(new URLSearchParams(''))).toBeNull();
   });
 });

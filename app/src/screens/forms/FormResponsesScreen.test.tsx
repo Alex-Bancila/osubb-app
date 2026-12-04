@@ -741,6 +741,107 @@ describe('Răspunsuri: the loc picker (R67, decision 4)', () => {
   });
 });
 
+describe('Răspunsuri of one Form, opened from it (2026-12-04)', () => {
+  // Alex, 2026-12-04: from a Form only its locuri; from Formulare all.
+  const SINGLE_FORM: FormInstanceView['form'] = {
+    id: 9,
+    title: 'Chestionar anual',
+    description: null,
+    instanceMode: 'single',
+    archivedAt: null,
+  };
+  beforeEach(() => {
+    api.readsEverything = true;
+    api.locs = [
+      loc(41),
+      loc(40, { closedAt: '2026-12-02T08:00:00Z', responseCount: 1 }),
+      loc(38, {
+        formId: 9,
+        formTitle: 'Chestionar anual',
+        instanceMode: 'single',
+        label: null,
+        groupId: null,
+        item: null,
+        responseCount: 3,
+      }),
+    ];
+    api.views.set(
+      38,
+      view(
+        38,
+        { form: SINGLE_FORM, responseCount: 3 },
+        { label: null, groupId: null, formId: 9 },
+      ),
+    );
+    api.results.set(38, { ...RESULTS, responseCount: 3 });
+  });
+
+  it('lists only that Form’s locuri', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/41?formular=7');
+    expect(
+      (
+        await optionNames(
+          user,
+          screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
+        )
+      ).map((name) => name.slice(0, 'Anunțul 41'.length)),
+    ).toEqual(['Anunțul 41', 'Anunțul 40']);
+  });
+
+  it('lists every loc when opened from Formulare', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/41');
+    expect(
+      await optionNames(
+        user,
+        screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
+      ),
+    ).toHaveLength(3);
+  });
+
+  it('shows a single set alone, with no picker', () => {
+    show('/administrare/formulare/raspunsuri/38?formular=9');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Chestionar anual' }),
+    ).toBeVisible();
+    expect(screen.getByText(/Un singur set de răspunsuri:/)).toBeVisible();
+    expect(
+      screen.queryByRole('combobox', { name: 'Răspunsurile de la' }),
+    ).toBeNull();
+  });
+
+  it('opens on that Form’s newest loc when none is named, though another Form’s is newer', () => {
+    show('/administrare/formulare/raspunsuri?formular=9');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Chestionar anual' }),
+    ).toBeVisible();
+  });
+
+  it('keeps to the Form when another of its locuri is chosen', async () => {
+    const user = userEvent.setup();
+    show('/administrare/formulare/raspunsuri/41?formular=7');
+    await user.click(
+      screen.getByRole('combobox', { name: 'Răspunsurile de la' }),
+    );
+    await user.click(
+      await screen.findByRole('option', { name: /^Anunțul 40/ }),
+    );
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      '/administrare/formulare/raspunsuri/40?formular=7',
+    );
+  });
+
+  it('says so when the Form is on no loc the viewer reads', () => {
+    show('/administrare/formulare/raspunsuri?formular=12');
+    expect(
+      screen.getByText(
+        'Formularul nu e pus încă pe niciun loc ale cărui răspunsuri le citești.',
+      ),
+    ).toBeVisible();
+  });
+});
+
 describe('Răspunsuri of an archived Form (2026-12-04)', () => {
   const ARCHIVED_AT = '2026-12-03T10:00:00Z';
   const archivedLoc = (id: number) =>

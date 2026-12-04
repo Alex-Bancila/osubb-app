@@ -47,9 +47,11 @@ import {
   FORMULARE_PATH,
 } from '../administrare/formulare/form-text';
 import {
+  formResponsesPath,
   ITEM_PAGE,
   locsOnSide,
   locToRead,
+  responsesFormScope,
   responsesPath,
   routeId,
   wantsArchive,
@@ -146,10 +148,13 @@ function LocPicker({
   view,
   locs,
   onPick,
+  oneForm,
 }: {
   view: FormInstanceView;
   locs: readonly FormInstanceSummary[];
   onPick: (instanceId: number) => void;
+  /** The page keeps to this loc's Form: its one set needs no picker. */
+  oneForm: boolean;
 }) {
   const pickerId = useId();
   const listed = locs.some((loc) => loc.instanceId === view.instance.id);
@@ -186,17 +191,19 @@ function LocPicker({
           formularul. Le citesc doar BC și Moderatorul.
         </p>
       )}
-      <div className="grid gap-1.5">
-        <label htmlFor={pickerId} className="text-sm font-semibold">
-          Răspunsurile de la
-        </label>
-        <Select
-          id={pickerId}
-          value={String(view.instance.id)}
-          onValueChange={(value) => onPick(Number(value))}
-          options={options}
-        />
-      </div>
+      {!(oneForm && single && options.length === 1) && (
+        <div className="grid gap-1.5">
+          <label htmlFor={pickerId} className="text-sm font-semibold">
+            Răspunsurile de la
+          </label>
+          <Select
+            id={pickerId}
+            value={String(view.instance.id)}
+            onValueChange={(value) => onPick(Number(value))}
+            options={options}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -472,10 +479,18 @@ export default function FormResponsesScreen() {
   // no loc named, the address says which side to open; a named loc's own
   // Form decides once it is read.
   const askedArchive = wantsArchive(params);
+  // Opened from a Form, the page keeps to its locuri (2026-12-04), all on
+  // the Form's side of the archive; from Formulare, it lists every loc.
+  const formScope = responsesFormScope(params);
+  const listed =
+    formScope === null
+      ? (locs.data ?? [])
+      : (locs.data ?? []).filter((loc) => loc.formId === formScope);
   // The newest loc with answers, as Formulare and the editor open it: by
   // date, the newest may be an Event still to come, with nothing to read.
   const newest =
-    locToRead(locsOnSide(locs.data ?? [], askedArchive))?.instanceId ?? null;
+    locToRead(formScope === null ? locsOnSide(listed, askedArchive) : listed)
+      ?.instanceId ?? null;
   const instanceId = rawId === undefined ? newest : routed;
   const view = useFormInstanceView(instanceId);
   const archived =
@@ -528,9 +543,11 @@ export default function FormResponsesScreen() {
         {header('Răspunsuri')}
         <Empty
           text={
-            askedArchive
-              ? 'Niciun formular arhivat nu are locuri.'
-              : 'Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul sau resursa pe care e pus un formular, BC și Moderatorul.'
+            formScope !== null
+              ? 'Formularul nu e pus încă pe niciun loc ale cărui răspunsuri le citești.'
+              : askedArchive
+                ? 'Niciun formular arhivat nu are locuri.'
+                : 'Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul sau resursa pe care e pus un formular, BC și Moderatorul.'
           }
         />
       </Page>
@@ -597,17 +614,20 @@ export default function FormResponsesScreen() {
       {header(data.form.title, data.responseCount ?? 0)}
       <LocPicker
         view={data}
-        locs={locsOnSide(locs.data ?? [], data.form.archivedAt !== null)}
+        locs={locsOnSide(listed, data.form.archivedAt !== null)}
         onPick={pick}
+        oneForm={formScope !== null}
       />
       {data.instance.closedAt && (
         <ClosedLoc
           view={data}
           onDeleted={() =>
-            void navigate(responsesPath(), {
-              replace: true,
-              state: location.state,
-            })
+            void navigate(
+              formScope === null
+                ? responsesPath()
+                : formResponsesPath(formScope),
+              { replace: true, state: location.state },
+            )
           }
         />
       )}

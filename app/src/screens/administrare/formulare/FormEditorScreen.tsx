@@ -53,7 +53,7 @@ import {
   type WordingChange,
 } from '../../../queries/forms';
 import { useFormInstances } from '../../../queries/form-answers';
-import { locToRead, responsesPath } from '../../forms/form-paths';
+import { formResponsesPath, locToRead } from '../../forms/form-paths';
 import {
   copyQuestion,
   draftFromForm,
@@ -393,7 +393,7 @@ function FormEditor({
                 button on the page. */}
             {form && newestLoc && (
               <Link
-                to={responsesPath(newestLoc.instanceId)}
+                to={formResponsesPath(form.id, newestLoc.instanceId)}
                 state={backLinkState(location, form.title)}
                 className={cn(buttonVariants({ variant: 'outline' }))}
               >

@@ -107,6 +107,28 @@ export function responsesPath(instanceId?: number, archive = false): string {
 }
 
 /**
+ * The address parameter keeping Răspunsuri to one Form (`?formular=9`):
+ * opened from a Form, its card or its editor, the picker lists only that
+ * Form's locuri, and a single set shows alone; opened from Formulare's own
+ * Răspunsuri, it lists every loc (2026-12-04).
+ */
+export const RESPONSES_FORM_PARAM = 'formular';
+
+/** Răspunsuri on one Form's loc, or on its newest, listing only its locuri. */
+export function formResponsesPath(formId: number, instanceId?: number): string {
+  const path =
+    instanceId === undefined
+      ? RESPONSES_PATH
+      : `${RESPONSES_PATH}/${instanceId}`;
+  return `${path}?${RESPONSES_FORM_PARAM}=${formId}`;
+}
+
+/** The Form the address keeps Răspunsuri to, if it names one. */
+export function responsesFormScope(params: URLSearchParams): number | null {
+  return routeId(params.get(RESPONSES_FORM_PARAM) ?? undefined);
+}
+
+/**
  * The loc a Form's Răspunsuri opens on: the newest with answers, so the page
  * does not open on an empty loc while an older one has some; the newest
  * when none has any yet. Locuri come newest first by their date: an Event's
