@@ -41,6 +41,62 @@ export function isCacheableEditorChunk(response: Response): boolean {
 }
 
 /**
+ * The precache list's addresses as the worker's manifest gives them
+ * (`assets/index-<hash>.js`, `index.html`), without a leading slash.
+ */
+export function precachedPaths(
+  manifest: ReadonlyArray<string | { url: string; revision?: string | null }>,
+): Set<string> {
+  return new Set(
+    manifest.map((entry) =>
+      (typeof entry === 'string' ? entry : entry.url).replace(/^\//, ''),
+    ),
+  );
+}
+
+/**
+ * Whether an app page names only files of this worker's own build: every
+ * `/assets/` file it loads is on the precache list, and at least one of them
+ * is a script. An older build's page names files this list does not carry.
+ */
+export function shellNamesBuild(
+  html: string,
+  precached: ReadonlySet<string>,
+): boolean {
+  const assets = [
+    ...html.matchAll(/\b(?:src|href)="\/?(assets\/[^"?#]+)"/g),
+  ].flatMap((match) => (match[1] ? [match[1]] : []));
+  return (
+    assets.some((asset) => asset.endsWith('.js')) &&
+    assets.every((asset) => precached.has(asset))
+  );
+}
+
+/**
+ * Whether an answer may stand in the precache for its address (2026-12-07).
+ * Right after a Release, Cloudflare can still answer from the previous
+ * deployment for a moment, while the new `sw.js` is already being installed.
+ * The worker then receives the old app page for `index.html`, and the app
+ * page in place of every new file: Pages in SPA mode answers an address it
+ * does not have with `index.html` and a 200. Stored, those answers keep the
+ * browser on the old build, or show a blank app, until a later worker
+ * replaces them. So a stored answer must be a success; anything but a page
+ * must not be HTML; and the page must name this build's own files.
+ */
+export async function fitsPrecache(
+  url: URL,
+  response: Response,
+  precached: ReadonlySet<string>,
+): Promise<boolean> {
+  if (!response.ok) return false;
+  const isHtml = /^text\/html\s*(?:;|$)/i.test(
+    response.headers.get('content-type') ?? '',
+  );
+  if (!url.pathname.endsWith('.html')) return !isHtml;
+  return isHtml && shellNamesBuild(await response.clone().text(), precached);
+}
+
+/**
  * Matches every request to the Supabase origin (REST, Auth, Realtime,
  * Functions), which the worker sends network-only: member data is never
  * cached. `null` when the build carried no usable URL, so the worker still

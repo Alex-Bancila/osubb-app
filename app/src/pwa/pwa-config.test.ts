@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createPwaOptions } from './pwa-config';
 import {
+  fitsPrecache,
   isCacheableEditorChunk,
   isEditorChunk,
   NAVIGATION_DENYLIST,
+  precachedPaths,
+  shellNamesBuild,
   supabaseOriginPattern,
 } from './sw-routes';
 
@@ -127,6 +130,152 @@ describe('service worker cache boundary', () => {
     expect(answer(200)).toBe(false);
     expect(answer(404, 'application/javascript')).toBe(false);
     expect(answer(503, 'text/javascript')).toBe(false);
+  });
+
+  describe('the precache keeps only this build’s own files (2026-12-07)', () => {
+    const origin = 'https://app.osubb.ro';
+    const precached = precachedPaths([
+      { url: 'index.html', revision: 'new' },
+      { url: 'assets/index-NEW.js', revision: null },
+      { url: 'assets/index-NEW.css', revision: null },
+      { url: 'assets/jsx-runtime-NEW.js', revision: null },
+      'icon-192.png',
+    ]);
+    const page = (...assets: string[]) =>
+      [
+        '<!doctype html><html><head>',
+        '<script src="/theme-init.js"></script>',
+        '<link rel="stylesheet" href="/splash.css">',
+        ...assets.map((asset) =>
+          asset.endsWith('.css')
+            ? `<link rel="stylesheet" crossorigin href="/${asset}">`
+            : `<script type="module" crossorigin src="/${asset}"></script>`,
+        ),
+        '</head><body><div id="root"></div></body></html>',
+      ].join('\n');
+    const answer = (status: number, type: string | null, body = '') =>
+      new Response(body, {
+        status,
+        headers: type ? { 'content-type': type } : {},
+      });
+    const fits = (path: string, response: Response) =>
+      fitsPrecache(new URL(path, origin), response, precached);
+    const newPage = page(
+      'assets/index-NEW.js',
+      'assets/jsx-runtime-NEW.js',
+      'assets/index-NEW.css',
+    );
+
+    it('reads the manifest’s addresses without a leading slash', () => {
+      expect([...precachedPaths(['/a.js', { url: 'b.css' }])]).toEqual([
+        'a.js',
+        'b.css',
+      ]);
+    });
+
+    it('takes a page that names only files on the list', () => {
+      expect(shellNamesBuild(newPage, precached)).toBe(true);
+      expect(
+        shellNamesBuild(newPage.replace(/"\//g, '"'), precached),
+        'relative addresses',
+      ).toBe(true);
+    });
+
+    it('refuses an older build’s page, or a page that loads no script', () => {
+      expect(
+        shellNamesBuild(
+          page('assets/index-OLD.js', 'assets/index-NEW.css'),
+          precached,
+        ),
+      ).toBe(false);
+      expect(
+        shellNamesBuild(
+          page('assets/index-NEW.js', 'assets/gone-OLD.js'),
+          precached,
+        ),
+      ).toBe(false);
+      expect(shellNamesBuild(page('assets/index-NEW.css'), precached)).toBe(
+        false,
+      );
+      expect(
+        shellNamesBuild('<html><body>Not found</body></html>', precached),
+      ).toBe(false);
+    });
+
+    it('takes a script, a stylesheet or an image that is what its name says', async () => {
+      expect(
+        await fits(
+          '/assets/index-NEW.js',
+          answer(200, 'application/javascript'),
+        ),
+      ).toBe(true);
+      expect(
+        await fits(
+          '/assets/index-NEW.css',
+          answer(200, 'text/css; charset=utf-8'),
+        ),
+      ).toBe(true);
+      expect(await fits('/icon-192.png', answer(200, 'image/png'))).toBe(true);
+      expect(await fits('/icon-192.png', answer(200, null))).toBe(true);
+    });
+
+    it('refuses the app page in place of a file, and any failure', async () => {
+      // What Pages in SPA mode sends for an address it does not have.
+      expect(
+        await fits(
+          '/assets/index-NEW.js',
+          answer(200, 'text/html; charset=utf-8', newPage),
+        ),
+      ).toBe(false);
+      expect(
+        await fits('/assets/index-NEW.css', answer(200, 'TEXT/HTML', newPage)),
+      ).toBe(false);
+      expect(
+        await fits(
+          '/assets/index-NEW.js',
+          answer(404, 'application/javascript'),
+        ),
+      ).toBe(false);
+      expect(
+        await fits(
+          '/assets/index-NEW.js',
+          answer(503, 'application/javascript'),
+        ),
+      ).toBe(false);
+    });
+
+    it('takes the app page only when it is this build’s', async () => {
+      expect(
+        await fits(
+          '/index.html',
+          answer(200, 'text/html; charset=utf-8', newPage),
+        ),
+      ).toBe(true);
+      // The previous deployment's page, kept under the new revision, held a
+      // browser on the old build.
+      expect(
+        await fits(
+          '/index.html',
+          answer(200, 'text/html', page('assets/index-OLD.js')),
+        ),
+      ).toBe(false);
+      expect(
+        await fits(
+          '/index.html',
+          answer(200, 'application/javascript', newPage),
+        ),
+      ).toBe(false);
+      expect(await fits('/index.html', answer(500, 'text/html', newPage))).toBe(
+        false,
+      );
+    });
+
+    it('leaves the page’s body unread for the cache', async () => {
+      const response = answer(200, 'text/html', newPage);
+      expect(await fits('/index.html', response)).toBe(true);
+      expect(response.bodyUsed).toBe(false);
+      expect(await response.text()).toBe(newPage);
+    });
   });
 
   it('keeps emailed-link landings out of the navigation fallback', () => {

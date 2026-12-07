@@ -81,11 +81,11 @@ describe('Cloudflare _headers (ruling L12, #770)', () => {
     });
   });
 
-  it('caches hashed assets for a year and revalidates the shell', () => {
-    expect(rules.get('/assets/*')?.get('Cache-Control')).toBe(
-      'public, max-age=31536000, immutable',
-    );
+  it('revalidates the assets and the shell', () => {
+    // Pages answers a missing asset with the app page: kept for a year, that
+    // page would stand in for the script (2026-12-07).
     for (const shell of [
+      '/assets/*',
       '/',
       '/index.html',
       '/sw.js',
