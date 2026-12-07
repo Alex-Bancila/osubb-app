@@ -9,6 +9,7 @@
  * and adds Web Push: show an incoming Notification and open its link.
  */
 import {
+  addPlugins,
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
   precacheAndRoute,
@@ -20,17 +21,47 @@ import { NOTIFICATION_BADGE, NOTIFICATION_ICON } from './app-icons';
 import { openTappedNotification, parsePushPayload } from './push-payload';
 import { renewSubscription } from './push-renewal';
 import {
+  fitsPrecache,
   isCacheableEditorChunk,
   isEditorChunk,
   NAVIGATION_DENYLIST,
+  precachedPaths,
   supabaseOriginPattern,
 } from './sw-routes';
 
 declare let self: ServiceWorkerGlobalScope;
 
-// The plugin's injection point: Workbox fixes the name.
+// The plugin's injection point: Workbox fixes the name, and it may appear
+// only once.
 // oxlint-disable-next-line no-underscore-dangle
-precacheAndRoute(self.__WB_MANIFEST);
+const manifest = self.__WB_MANIFEST;
+const precached = precachedPaths(manifest);
+
+/* A worker stores only this build's own files (2026-12-07, `fitsPrecache`).
+   An install downloads past the browser's own cache, which also overwrites a
+   wrong answer that cache kept. A wrong answer is refused: the install fails,
+   the browser keeps the build it runs, and it tries again at its next check.
+   A wrong answer an earlier worker stored is not used either: the install
+   downloads that file again (Workbox would otherwise keep a file whose name
+   did not change), and a page gets the network's answer instead. */
+addPlugins([
+  {
+    requestWillFetch: async ({ request, event }) =>
+      event.type === 'install'
+        ? new Request(request, { cache: 'reload' })
+        : request,
+    cacheWillUpdate: async ({ request, response }) =>
+      (await fitsPrecache(new URL(request.url), response, precached))
+        ? response
+        : null,
+    cachedResponseWillBeUsed: async ({ request, cachedResponse }) =>
+      cachedResponse &&
+      (await fitsPrecache(new URL(request.url), cachedResponse, precached))
+        ? cachedResponse
+        : null,
+  },
+]);
+precacheAndRoute(manifest);
 cleanupOutdatedCaches();
 
 registerRoute(

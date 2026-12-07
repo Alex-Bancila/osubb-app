@@ -160,6 +160,7 @@ if [ "$ONLY" = all ] || [ "$ONLY" = frontend ]; then
       || grep -Fq "import '\''@fontsource-variable/montserrat'\''" src/main.tsx
     grep -Fq -- "--font-family-base: \"Montserrat Variable\"" src/theme/tokens.css'
   step "frontend: build"        bash -c 'cd app && npm run build'
+  step "frontend: precache names the page's files" bash -c 'cd app && node ../scripts/check-precache.mjs dist'
 fi
 
 # --------------------------------------------------------------- summary

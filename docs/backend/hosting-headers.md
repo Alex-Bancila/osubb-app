@@ -18,8 +18,14 @@ only source of HSTS. `app/src/pwa/headers-plugin.test.ts` pins every header name
 | `Cross-Origin-Opener-Policy` | `same-origin`                                                  | a page this app opens cannot reach back into it                                                 |
 | `X-Robots-Tag`               | `noindex`                                                      | an internal tool stays out of search engines                                                    |
 
-`Cache-Control` is set per path only (`/assets/*` immutable; the shell, `sw.js`, the manifest and `theme-init.js`
-`no-cache`; `/auth/*` `no-store`), because Pages joins a header named by two matching rules with a comma.
+`Cache-Control` is set per path only (`/assets/*`, the shell, `sw.js`, the manifest and `theme-init.js` `no-cache`;
+`/auth/*` `no-store`), because Pages joins a header named by two matching rules with a comma.
+
+`/assets/*` was `public, max-age=31536000, immutable` until 2026-12-07. Pages answers an address it does not have
+with the app page and a 200, and that rule kept the page for a year under a script's name. Right after a Release, an
+edge still on the previous deployment gave a browser exactly that for every new file, and the browser showed a blank
+app. An installed app reads its files from the service worker, which refuses such answers (`fitsPrecache` in
+`app/src/pwa/sw-routes.ts`), so revalidating costs only a page the worker does not control yet.
 
 ## The Content Security Policy is enforced
 

@@ -31,9 +31,14 @@
   Cross-Origin-Opener-Policy: same-origin
   X-Robots-Tag: noindex
 
-# Content-hashed by Vite: a changed file gets a new name, so a year is safe.
+# Content-hashed by Vite, and still revalidated (2026-12-07): Pages answers an
+# address it does not have with the app page, and this rule would have kept
+# that page for a year under a script's name. Right after a Release, an edge
+# still on the previous deployment gives exactly that for every new file. An
+# installed app reads its files from the service worker, so revalidating
+# costs only a page the worker does not control yet.
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: no-cache
 
 # The shell and everything that decides which bundle a member runs. A cached
 # sw.js would pin members to an old bundle.

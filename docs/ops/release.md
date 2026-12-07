@@ -123,6 +123,38 @@ functions and the web app are simply deployed again. **Re-run failed jobs** on t
 while its commit is still the tip of `main`; once `main` has moved on, the gate refuses the re-run, and a
 new Release from the tip is the way.
 
+## When a Member's app stays on the old build
+
+Right after a Release, a Cloudflare edge can still answer from the previous deployment for a moment, while the new
+`sw.js` is already there. On 2026-12-07 a browser that installed the new service worker in that moment kept the
+previous deployment's page under the new build's name. It also kept the app page in place of every new file, because
+Pages answers an address it does not have with `index.html`. That browser stayed on the old build: "Reîncarcă
+aplicația" did nothing. Once its offline copies were removed, it showed a blank app, with "Expected a JavaScript module
+script but the server responded with text/html" in the console.
+
+Since then the service worker refuses such answers (`fitsPrecache` in `app/src/pwa/sw-routes.ts`). The install fails
+and the browser tries again at its next check. A file an earlier worker stored wrongly is downloaded again. `/assets/*`
+is no longer cached for a year (`docs/backend/hosting-headers.md`). A browser caught before that fix repairs itself at
+the first install of a newer worker.
+
+If a Member is stuck all the same:
+
+1. Ask them to delete only **Cached images and files** in the browser's settings, keeping cookies and site data, so
+   they stay signed in. Then close every tab of the app and open it again.
+2. If that is not enough, on a computer open DevTools → Console in the app's tab, then remove the app's offline copies
+   and its service worker. This keeps the session:
+
+   ```js
+   (async () => {
+     for (const k of await caches.keys()) await caches.delete(k);
+     for (const r of await navigator.serviceWorker.getRegistrations())
+       await r.unregister();
+     location.reload();
+   })();
+   ```
+
+   Always do step 1 first. On its own, step 2 reads the files back from the browser's cache and shows a blank app.
+
 ## What the workflow needs
 
 | Where                               | Name                                                                                           |
