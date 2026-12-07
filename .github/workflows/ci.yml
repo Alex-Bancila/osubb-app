@@ -268,6 +268,11 @@ jobs:
           VITE_SUPABASE_ANON_KEY: build-placeholder
         run: npm run build
 
+      - name: The worker precaches every file the app page names
+        # The worker refuses a page that names a file it lacks (2026-12-07),
+        # so a file Workbox leaves off with a warning would stop every update.
+        run: node ../scripts/check-precache.mjs dist
+
   push-staging:
     name: Push migrations to staging
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
