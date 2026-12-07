@@ -1225,6 +1225,21 @@ describe('ProfileScreen', () => {
       expect(panelNames()).toEqual(['Confidențialitate']);
     });
 
+    it('on a phone, Preferințe holds Bara de jos before Confidențialitate', () => {
+      Object.defineProperty(navigator, 'userAgent', {
+        configurable: true,
+        get: () =>
+          'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36',
+      });
+      try {
+        render(<ProfileScreen />, { wrapper: onTab('preferinte') });
+
+        expect(panelNames()).toEqual(['Bara de jos', 'Confidențialitate']);
+      } finally {
+        Reflect.deleteProperty(navigator, 'userAgent');
+      }
+    });
+
     it('no panel carries an eyebrow over its title', () => {
       for (const tab of ['cont', 'notificari', 'preferinte'] as const) {
         const { unmount } = render(<ProfileScreen />, { wrapper: onTab(tab) });

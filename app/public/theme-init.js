@@ -14,3 +14,35 @@
     /* private mode, storage disabled — light theme is a fine fallback */
   }
 })();
+
+/* The bar under the installed app, as this phone chose it in Profil →
+   Preferințe: on Android the chosen look's manifest is linked first in
+   <head>, where the browser looks for it; on an iPhone or iPad the strip's
+   look goes on <html> for the stylesheet. The same rules as paintBottomBar
+   and readBottomBarLook in src/lib/bottom-bar.ts, which the tests hold this
+   to. */
+(function () {
+  try {
+    var agent = navigator.userAgent;
+    var ios =
+      /iPhone|iPad|iPod/.test(agent) ||
+      (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+    var android = !ios && /Android/.test(agent);
+    if (!ios && !android) return;
+    var look = localStorage.getItem('osubb-bottom-bar');
+    if (ios) {
+      if (look !== 'red' && look !== 'glass' && look !== 'graphite')
+        look = 'clear';
+      document.documentElement.setAttribute('data-bottom-bar', look);
+      return;
+    }
+    if (look !== 'graphite' && look !== 'phone') return;
+    var link = document.createElement('link');
+    link.id = 'bar-manifest';
+    link.setAttribute('rel', 'manifest');
+    link.setAttribute('href', '/manifest-' + look + '.webmanifest');
+    document.head.insertBefore(link, document.head.firstChild);
+  } catch {
+    /* storage disabled: today's bar */
+  }
+})();

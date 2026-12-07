@@ -160,3 +160,40 @@ td,
 th {
   padding: 0;
 }
+
+/* The strip under the installed app on an iPhone or iPad, as the Member chose
+   it on that phone (Profil -> Preferințe, src/lib/bottom-bar.ts). The home
+   indicator floats over the bottom `env(safe-area-inset-bottom)` of the
+   screen, which the app draws itself (`viewport-fit=cover`); Fără bară
+   (`clear`) paints nothing there, as before. Above the page, under the tab
+   bar (z-10) and every sheet, dialog and toast. Only in the installed app:
+   in a browser tab the browser owns that edge. */
+@media (display-mode: standalone) {
+  :root[data-bottom-bar] body::after {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    box-sizing: border-box;
+    height: env(safe-area-inset-bottom);
+    pointer-events: none;
+  }
+
+  :root[data-bottom-bar='red'] body::after {
+    content: '';
+    background: var(--brand-red);
+  }
+
+  /* The colour of Grafit's Android manifest (src/pwa/bar-manifests.ts). */
+  :root[data-bottom-bar='graphite'] body::after {
+    content: '';
+    background: #1f1f24;
+  }
+
+  :root[data-bottom-bar='glass'] body::after {
+    content: '';
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface-3) 62%, transparent);
+    -webkit-backdrop-filter: blur(10px) saturate(1.6);
+    backdrop-filter: blur(10px) saturate(1.6);
+  }
+}

@@ -53,6 +53,7 @@ import {
   type GroupMemberRow,
   type MemberGroup,
 } from '../../queries/reference';
+import { BottomBarCard } from './BottomBarCard';
 import EditProfileSheet from './EditProfileSheet';
 import { JoiningSection } from './JoiningSection';
 import { PHONE_HINT, UNIVERSITY_HINT } from './profile-copy';
@@ -500,6 +501,9 @@ export default function ProfileScreen() {
             <div className={stackClass}>
               {/* R43: BCE, BC and the Moderator only -- nothing for anyone else. */}
               <PreferredGroupsCard />
+              {/* The bar under the installed app, per phone; none on a
+                  computer. */}
+              <BottomBarCard />
               {/* The Privacy Notice (#771): always one tap away. */}
               <Panel title="Confidențialitate" flush>
                 <ul className={rowListClass}>
