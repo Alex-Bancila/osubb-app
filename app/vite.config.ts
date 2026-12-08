@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { barManifestsPlugin } from './src/pwa/bar-manifests.ts';
 import { headersPlugin } from './src/pwa/headers-plugin.ts';
 import { createPwaOptions } from './src/pwa/pwa-config.ts';
 
@@ -12,6 +13,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA(createPwaOptions()),
+    // After VitePWA: it copies the manifest VitePWA writes.
+    barManifestsPlugin(),
     headersPlugin(),
   ],
   resolve: {
