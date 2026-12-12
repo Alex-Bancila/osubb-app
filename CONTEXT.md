@@ -85,7 +85,7 @@ A Member appointed to run a Group: its roster, Group Responsibles, Child Groups,
 _Avoid_: Lead, leader, coordinator, owner; Manager alone where it could be read as Task Manager
 
 **Group Responsible**:
-A Member appointed by a Group Manager to manage the ordinary members, their work, and the Events of a Group and every Group below it, under a custom display name. The Group's settings give the position its display name, such as Coordonator for a Department's BCE members; each holder still carries a title of their own, pre-filled from it at appointment, and shown before it. A Group Responsible never manages or evaluates the Tasks of a Group Manager or of another Group Responsible, and below BC never evaluates the Task of a BC member or of the Moderator (#1180). At BCE rank or above, a Group Responsible also runs the Groups below theirs as a Group Manager would (their Reach), but never removes or demotes a holder at BCE rank or above there (R68).
+A Member appointed by a Group Manager to manage the ordinary members, their work, and the Events of a Group and every Group below it, under a custom display name. The Group's settings give the position its display name, such as Coordonator for a Department's BCE members; each holder still carries a title of their own, pre-filled from it at appointment, and shown before it. A Group Responsible never manages or evaluates the Tasks of a Group Manager or of another Group Responsible, and below BC never evaluates the Task of a BC member or of the Moderator (#1180). At BCE rank or above, a Group Responsible also runs the Groups below theirs as a Group Manager would (their Reach), but never changes the position of a holder at BCE rank or above there (R68).
 _Avoid_: Deputy, sub-manager, co-lead
 
 **Reach**:

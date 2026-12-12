@@ -777,11 +777,10 @@ begin
   end if;
 
   -- R68 (#1267), points 3-4: a caller admitted only by the BCE Reach never
-  -- removes or demotes a Group Manager or Group Responsible at BCE rank or
-  -- above. The holder's Profile is held so a concurrent rank change waits.
-  if v_by_reach
-     and ((v_current = 'manager' and p_group_role <> 'manager')
-          or (v_current = 'responsible' and p_group_role = 'member')) then
+  -- changes the position of a Group Manager or Group Responsible at BCE rank
+  -- or above -- no removal, demotion, promotion or new title. The holder's
+  -- Profile is held so a concurrent rank change waits.
+  if v_by_reach and v_current in ('manager', 'responsible') then
     perform 1 from public.profiles as holder
       where holder.id = p_member_id
       for share of holder;

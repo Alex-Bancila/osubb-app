@@ -13,7 +13,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(47);
+select plan(49);
 
 -- ==================== Fixtures ====================
 
@@ -150,6 +150,16 @@ select throws_ok(
          pg_temp.g1267_group('Proiect #1267'), pg_temp.g1267_uid(7)),
   '42501', 'group_leader_protected',
   'a BCE Coordonator never demotes a BC member who is Responsible in a Child Group');
+select throws_ok(
+  format($$select public.set_group_role(%s, %L, 'responsible', 'Alt titlu')$$,
+         pg_temp.g1267_group('Proiect #1267'), pg_temp.g1267_uid(7)),
+  '42501', 'group_leader_protected',
+  'a BCE Coordonator never retitles a BC member''s position in a Child Group');
+select throws_ok(
+  format($$select public.set_group_role(%s, %L, 'manager')$$,
+         pg_temp.g1267_group('Ocupat #1267'), pg_temp.g1267_uid(9)),
+  '42501', 'group_leader_protected',
+  'a BCE Coordonator never moves another BCE member''s position, upward included');
 select throws_ok(
   format($$select public.set_group_role(%s, %L, 'member')$$,
          pg_temp.g1267_group('Ocupat #1267'), pg_temp.g1267_uid(9)),
