@@ -171,6 +171,21 @@ Three issues, released together:
 - Whether placing and moving share one helper for "is this Form within that Group's reach".
 - How `can_write` reaches the Forms list (a column on `form_states`, or a read of its own).
 
+**As built in #1269:**
+
+- **Error names.**
+  - The Minimum Level cap is `PT400 form_min_level_above_actor`, the name Resources already use (`resource_min_level_above_actor`). The Moderator is exempt.
+  - The cap applies when the Minimum Level changes. A level BC set above a writer's own stays while the writer leaves it alone.
+  - Creating a Form in an archived Group, moving one there or copying one there is refused with `PT409 group_archived`, as for a Resource.
+- **One reach helper.** `private.require_form_reach` serves placing and moving. Moving is guarded by three `before update of group_id` triggers (`events_guard_form_reach`, `resources_guard_form_reach`, `announcements_guard_form_reach`), so every path that moves an item is covered, the Announcement an Event command moves included.
+- **`can_write`.** `form_states` returns a row for exactly the Forms the caller writes, so a row is the sign. No new column.
+- **Duplică.** A copy of a Form whose Minimum Level is above the copier's own gets the highest level on the ladder at or below the copier's level, rather than a refusal.
+- **Changing a Form's Group** deletes its unused instances, as a change of kind does. It is allowed only before the first placement, so those instances hold no Response.
+- **Deleting a Group.** `private.move_group_forms` also moves the closed locuri that the subtree's items left behind, whatever their Form's Group, to the same heir. Their `group_id` must name a Group that still exists.
+- **Signatures.** `create_form`, `update_form` and `duplicate_form` take the Group last, defaulting to null, so installed apps keep working until #1270:
+  - null on `create_form` is the Organization Group;
+  - null on `update_form` and `duplicate_form` is the Form's own Group.
+
 ## Privacy Notice 1.7 (approved by Alex on 2026-12-12)
 
 Section 4, "Cine vede datele tale în organizație", gets a new bullet after the one about item managers:

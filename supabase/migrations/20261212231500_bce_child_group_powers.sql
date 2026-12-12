@@ -1061,12 +1061,13 @@ $function$;
 -- ---------------------------------------------------------------------------
 -- delete_group: the senior-leader protection under the subtree lock
 -- ---------------------------------------------------------------------------
+-- R68: rebuilt from 20261212220000_group_forms.sql (R69 moves the subtree's Forms up).
 create or replace function private.delete_group_impl(p_group_id bigint, p_mode text)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $function$
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
 declare
   v_actor      uuid;
   v_group      public.groups%rowtype;
@@ -1118,12 +1119,11 @@ begin
   if (v_summary ->> 'protected')::boolean then
     raise sqlstate 'PT409' using message = 'group_protected';
   end if;
-  -- #1232: nor, in either mode, one whose subtree holds a Form Instance. Its
-  -- Responses outlive their item (R67 decision 11) and only BC deletes them,
-  -- so neither mode takes them; the instance names a Group, so the Group stays.
-  if (v_summary ->> 'form_instances')::integer > 0 then
-    raise sqlstate 'PT409' using message = 'group_has_form_instances', detail = v_summary::text;
-  end if;
+  -- R69 decision 6 (#1269): a Form or a Form Instance never blocks the
+  -- delete. Their Responses outlive their item (R67 decision 11), so neither
+  -- mode takes them: the subtree's Forms and the locuri its items leave
+  -- behind move to the nearest Group above it (private.move_group_forms),
+  -- just before the Group rows go.
   if p_mode = 'empty' and (
        (v_summary ->> 'subgroups')::integer > 0
     or (v_summary ->> 'tasks')::integer > 0
@@ -1142,6 +1142,7 @@ begin
   --     concurrent insert slipped in after the check above makes this DELETE
   --     fail its NO ACTION foreign key (23503) instead of being removed unseen.
   if p_mode = 'empty' then
+    perform private.move_group_forms(p_group_id, (v_summary -> 'forms_move_to' ->> 'id')::bigint);
     delete from public.groups where path @> array[p_group_id];
     return v_summary || jsonb_build_object('mode', p_mode, 'points_reversed', 0);
   end if;
@@ -1266,6 +1267,8 @@ begin
        from public.group_applications as application
        join public.groups as owner on owner.id = application.group_id
       where owner.path @> array[p_group_id]);
+  -- R69 decision 6: the Forms, then the locuri the deleted items closed.
+  perform private.move_group_forms(p_group_id, (v_summary -> 'forms_move_to' ->> 'id')::bigint);
   delete from public.groups where path @> array[p_group_id];
 
   perform private.notify(v_notified, 'system'::public.noti_kind,

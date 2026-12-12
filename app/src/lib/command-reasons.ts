@@ -798,7 +798,12 @@ const REASON_COPY = new Map<string, string>([
   ],
 
   /* ---- Forms (R67, #1232): writing a Form, its lock, archive and delete ---- */
-  ['form_manage_forbidden', 'Doar BC și Moderatorul pot scrie formulare.'],
+  // R69 (#1269): a Form's writers are its Group's leadership, BC and the
+  // Moderator.
+  [
+    'form_manage_forbidden',
+    'Doar conducerea grupului, BC și Moderatorul pot scrie formularele lui.',
+  ],
   ['invalid_form', 'Formularul nu mai este disponibil. Reîncarcă pagina.'],
   ['form_not_found', 'Formularul nu mai există. Reîncarcă pagina.'],
   [
@@ -823,6 +828,16 @@ const REASON_COPY = new Map<string, string>([
   [
     'form_kind_locked',
     'Formularul are deja răspunsuri sau este pus pe un anunț, un eveniment sau o resursă, așa că nu mai poți schimba unde ajung răspunsurile. Pentru altă alegere, folosește Duplică.',
+  ],
+  // R69 (#1269): a Form's Group changes only while its kind may, and its
+  // writers set no Minimum Level above their own.
+  [
+    'form_group_locked',
+    'Formularul are deja răspunsuri sau este pus pe un anunț, un eveniment sau o resursă, așa că nu mai poți schimba grupul. Pentru alt grup, folosește Duplică.',
+  ],
+  [
+    'form_min_level_above_actor',
+    'Nu poți alege un nivel minim peste nivelul tău.',
   ],
   ['form_archived', 'Formularul este deja arhivat.'],
   ['form_not_archived', 'Formularul nu este arhivat.'],
@@ -860,6 +875,12 @@ const REASON_COPY = new Map<string, string>([
     'Grupul nu poate fi șters definitiv: pe un anunț, un eveniment sau o resursă din el a fost pus un formular, iar răspunsurile rămân. Îl poți arhiva.',
   ],
   /* ---- Forms (R67, #1233): placing, answering, stopping, deleting Responses ---- */
+  // R69 (#1269): placing a Group's Form, or moving the item that holds it,
+  // outside that Group and the Groups below it.
+  [
+    'form_outside_group',
+    'Formularul aparține altui grup și poate fi folosit doar în grupul lui și în grupurile de sub el.',
+  ],
   ['form_not_allowed_for_deal', 'Un deal nu poate avea formular.'],
   [
     'invalid_form_instance',

@@ -248,9 +248,9 @@ insert into public.member_imports (member_id, sheet_email, sheet_row, imported_b
 values (pg_temp.u(4), 'member.4.1087@test.local', 3, pg_temp.u(32));
 -- R67 (#1232): a Form the Member wrote, and an instance another Member's Form
 -- placed that this Member closed.
-insert into public.forms (title, instance_mode, created_by)
-values ('Formular #1087', 'separate', pg_temp.u(36)),
-       ('Formular închis #1087', 'separate', pg_temp.u(4));
+insert into public.forms (title, instance_mode, created_by, group_id)
+values ('Formular #1087', 'separate', pg_temp.u(36), pg_temp.g('Grup #1087')),
+       ('Formular închis #1087', 'separate', pg_temp.u(4), pg_temp.g('Grup #1087'));
 insert into public.form_instances (form_id, group_id, label, closed_at, closed_by)
 select id, pg_temp.g('Grup #1087'), 'Închis #1087', now(), pg_temp.u(37)
   from public.forms where title = 'Formular închis #1087';
