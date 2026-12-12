@@ -16,9 +16,9 @@ import type { ReactNode } from 'react';
  * app older than the server's version (a tab left open across a Release)
  * offers a reload instead — see `PrivacyGate`.
  */
-export const PRIVACY_NOTICE_VERSION = '1.6';
+export const PRIVACY_NOTICE_VERSION = '1.7';
 /** The effective date as the document writes it (dd.mm.yyyy). */
-export const PRIVACY_NOTICE_DATE = '03.12.2026';
+export const PRIVACY_NOTICE_DATE = '12.12.2026';
 export const PRIVACY_NOTICE_TITLE =
   'Politica de confidențialitate a aplicației OSUBB';
 
@@ -322,6 +322,12 @@ export function PrivacyNoticeContent() {
             văd și cine a fost prezent.
           </li>
           <li>
+            <Term>Coordonatorii grupului căruia îi aparține un formular</Term>,
+            și cei ai grupurilor de deasupra lui, văd toate răspunsurile la acel
+            formular, inclusiv după ce nu mai este folosit sau după ce a fost
+            arhivat.
+          </li>
+          <li>
             <Term>BC, BCE și Moderatorul</Term> văd toate taskurile, evaluările
             și punctele, participarea (RSVP) și prezența la evenimente și datele
             de contact (email, telefon); <Term>BC și Moderatorul</Term> văd în
@@ -361,9 +367,10 @@ export function PrivacyNoticeContent() {
           <li>
             <Term>Răspunsurile la formulare:</Term> rămân și după ce formularul
             nu mai este folosit (de exemplu după ștergerea anunțului pe care se
-            afla); de atunci, în afară de tine, le văd doar BC și Moderatorul,
-            care le pot șterge definitiv. Un răspuns trimis nu se mai poate
-            modifica.
+            afla); de atunci, în afară de tine, le văd doar coordonatorii
+            grupului căruia îi aparține formularul, BC și Moderatorul. Doar BC
+            și Moderatorul le pot șterge definitiv. Un răspuns trimis nu se mai
+            poate modifica.
           </li>
           <li>
             <Term>După încheierea calității de membru:</Term> contul devine
@@ -475,11 +482,17 @@ export function PrivacyNoticeContent() {
       <footer className="space-y-2 border-t pt-6 text-sm text-muted-foreground italic">
         <p>
           Versiunea {PRIVACY_NOTICE_VERSION} —{' '}
-          <time dateTime={DATE_TIME}>{PRIVACY_NOTICE_DATE}</time>. Secțiunea „Ce
-          date prelucrăm” adaugă răspunsurile la formulare și prezența la
-          evenimente; secțiunea „Cine vede datele tale” spune cine le vede, iar
-          secțiunea „Cât păstrăm datele” spune ce se întâmplă cu răspunsurile
-          după ce un formular nu mai este folosit.
+          <time dateTime={DATE_TIME}>{PRIVACY_NOTICE_DATE}</time>. Secțiunea
+          „Cine vede datele tale” adaugă coordonatorii grupului căruia îi
+          aparține un formular, iar secțiunea „Cât păstrăm datele” spune cine
+          vede răspunsurile după ce formularul nu mai este folosit.
+        </p>
+        <p>
+          Versiunea 1.6 — <time dateTime="2026-12-03">03.12.2026</time>.
+          Secțiunea „Ce date prelucrăm” adaugă răspunsurile la formulare și
+          prezența la evenimente; secțiunea „Cine vede datele tale” spune cine
+          le vede, iar secțiunea „Cât păstrăm datele” spune ce se întâmplă cu
+          răspunsurile după ce un formular nu mai este folosit.
         </p>
         <p>
           Versiunea 1.5 — <time dateTime="2026-11-12">12.11.2026</time>.
