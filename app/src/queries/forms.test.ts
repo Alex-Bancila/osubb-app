@@ -15,6 +15,7 @@ vi.mock('../lib/auth', () => ({
 import type { FormInput } from '../lib/schemas/form';
 import {
   fetchForm,
+  fetchFormGroup,
   fetchForms,
   fetchFormStates,
   FormCommandError,
@@ -25,6 +26,7 @@ import {
 beforeEach(() => resetSupabaseMock());
 
 const VALUES: FormInput = {
+  groupId: 3,
   title: ' Feedback ',
   description: '',
   instanceMode: 'separate',
@@ -61,6 +63,8 @@ describe('saveForm (R67, #1232)', () => {
       12,
     );
     expect(supabaseMock.rpc).toHaveBeenCalledWith('create_form', {
+      // R69: the Form's Group, named.
+      p_group_id: 3,
       p_title: 'Feedback',
       p_description: '',
       p_instance_mode: 'separate',
@@ -103,6 +107,7 @@ describe('saveForm (R67, #1232)', () => {
       p_form_id: 4,
       p_min_level: 2,
       p_instance_mode: 'single',
+      p_group_id: 3,
     });
   });
 
@@ -152,6 +157,37 @@ describe('runFormAction', () => {
     await expect(runFormAction({ action, formId: 3 })).resolves.toBe(30);
     expect(supabaseMock.rpc).toHaveBeenCalledWith(command, { p_form_id: 3 });
   });
+
+  it('puts a copy in the Group chosen for it (R69)', async () => {
+    supabaseMock.rpc.mockResolvedValue({ data: { id: 31 }, error: null });
+    await expect(
+      runFormAction({ action: 'duplicate', formId: 3, groupId: 6 }),
+    ).resolves.toBe(31);
+    expect(supabaseMock.rpc).toHaveBeenCalledWith('duplicate_form', {
+      p_form_id: 3,
+      p_group_id: 6,
+    });
+  });
+});
+
+describe('fetchFormGroup (R69, #1270)', () => {
+  it('reads one Form’s Group, and nothing for a Form the viewer cannot read', async () => {
+    supabaseMock.maybeSingle.mockResolvedValueOnce({
+      data: {
+        group_id: 1,
+        group: { name: 'Organizația', is_organization: true },
+      },
+      error: null,
+    });
+    await expect(fetchFormGroup(4)).resolves.toEqual({
+      groupId: 1,
+      groupName: 'Organizația',
+      organization: true,
+    });
+    expect(supabaseMock.eq).toHaveBeenCalledWith('id', 4);
+    supabaseMock.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    await expect(fetchFormGroup(5)).resolves.toBeNull();
+  });
 });
 
 describe('reading Forms', () => {
@@ -167,7 +203,22 @@ describe('reading Forms', () => {
             min_level: 3,
             archived_at: null,
             updated_at: '2026-12-01T10:00:00Z',
+            group_id: 5,
+            group: { name: 'IT', is_organization: false },
             form_questions: [{ id: 1 }, { id: 2 }],
+          },
+          // A Group the viewer cannot read: unnamed, never the Organization's.
+          {
+            id: 2,
+            title: 'Altul',
+            description: null,
+            instance_mode: 'separate',
+            min_level: 0,
+            archived_at: null,
+            updated_at: '2026-11-01T10:00:00Z',
+            group_id: 9,
+            group: null,
+            form_questions: [],
           },
         ],
         error: null,
@@ -183,9 +234,28 @@ describe('reading Forms', () => {
         archivedAt: null,
         updatedAt: '2026-12-01T10:00:00Z',
         questionCount: 2,
+        groupId: 5,
+        groupName: 'IT',
+        organization: false,
+      },
+      {
+        id: 2,
+        title: 'Altul',
+        description: null,
+        instanceMode: 'separate',
+        minLevel: 0,
+        archivedAt: null,
+        updatedAt: '2026-11-01T10:00:00Z',
+        questionCount: 0,
+        groupId: 9,
+        groupName: null,
+        organization: false,
       },
     ]);
     expect(supabaseMock.from).toHaveBeenCalledWith('forms');
+    expect(supabaseMock.select).toHaveBeenCalledWith(
+      expect.stringContaining('group_id,group:groups(name,is_organization)'),
+    );
     expect(supabaseMock.order).toHaveBeenNthCalledWith(1, 'updated_at', {
       ascending: false,
     });

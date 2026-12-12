@@ -44,9 +44,17 @@ export type GroupDeletePreview = {
   resources: number;
   /**
    * Form Instances placed on the subtree's items, closed ones included
-   * (#1232): while there is one, `delete_group` refuses in either mode.
+   * (#1232). Since R69 they never block the delete: they close and move to
+   * `formsMoveTo` with their Responses.
    */
   formInstances: number;
+  /** The subtree's Forms (R69, #1269), which move with every Response. */
+  forms: number;
+  /**
+   * Where the Forms and the closed locuri go: the root's parent, or the
+   * Organization Group for a top-level root.
+   */
+  formsMoveTo: { id: number; name: string } | null;
   protected: boolean;
 };
 
@@ -87,6 +95,16 @@ export function readTaskDeletePreview(value: Json): TaskDeletePreview {
   };
 }
 
+/** `{id, name}`, or `null` when the server sent none. */
+function readGroupRef(
+  value: Json | undefined,
+): { id: number; name: string } | null {
+  const row = object(value);
+  return typeof row.id === 'number' && typeof row.name === 'string'
+    ? { id: row.id, name: row.name }
+    : null;
+}
+
 export function readGroupDeletePreview(value: Json): GroupDeletePreview {
   const row = object(value);
   return {
@@ -103,6 +121,8 @@ export function readGroupDeletePreview(value: Json): GroupDeletePreview {
     requests: count(row.requests),
     resources: count(row.resources),
     formInstances: count(row.form_instances),
+    forms: count(row.forms),
+    formsMoveTo: readGroupRef(row.forms_move_to),
     protected: row.protected === true,
   };
 }

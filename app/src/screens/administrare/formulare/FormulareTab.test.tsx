@@ -13,7 +13,9 @@ import type {
   FormState,
   FormSummary,
 } from '../../../queries/forms';
+import type { MyGroup } from '../../../queries/my-groups';
 import type { Group } from '../../../queries/reference';
+import { chooseOption } from '../../../test/select';
 
 const api = vi.hoisted(() => ({
   canWrite: false,
@@ -25,6 +27,12 @@ const api = vi.hoisted(() => ({
   // answers them -- the server leaves out every loc the viewer may not read.
   locs: [] as FormInstanceSummary[],
   instances: vi.fn(),
+  // R69: the viewer's Group Roles, from which the Groups they write in.
+  myGroups: [] as MyGroup[],
+  level: 6,
+}));
+vi.mock('../../../lib/auth', () => ({
+  useAuth: () => ({ claims: { member_level: api.level } }),
 }));
 vi.mock('../../../lib/supabase', () => ({ supabase: {} }));
 vi.mock('../../../lib/capabilities', () => ({
@@ -37,30 +45,46 @@ vi.mock('../../../lib/capabilities', () => ({
           : false,
   }),
 }));
-vi.mock('../../../queries/forms', () => ({
-  useForms: api.forms,
-  useFormStates: api.states,
-  // The list's actions and the delete dialog's share one command.
-  useFormAction: () => ({
-    isPending: false,
-    mutate: (
-      variables: { action: FormAction; formId: number },
-      handlers?: {
-        onSuccess?: (id: number) => void;
-        onError?: (error: unknown) => void;
-      },
-    ) => {
-      Promise.resolve()
-        .then(() => api.act(variables) as unknown)
-        .then(
-          (id) => handlers?.onSuccess?.(id as number),
-          (error: unknown) => handlers?.onError?.(error),
-        );
+vi.mock('../../../queries/forms', async () => {
+  const { useState } = await import('react');
+  return {
+    useForms: api.forms,
+    useFormStates: api.states,
+    // The list's actions and the delete dialog's share one command; each
+    // caller's own pending state, as React Query keeps it per mutation.
+    useFormAction: function useFormActionMock() {
+      const [pending, setPending] = useState(false);
+      return {
+        isPending: pending,
+        mutate: (
+          variables: { action: FormAction; formId: number },
+          handlers?: {
+            onSuccess?: (id: number) => void;
+            onError?: (error: unknown) => void;
+          },
+        ) => {
+          Promise.resolve()
+            .then(() => api.act(variables) as unknown)
+            .then(
+              (id) => handlers?.onSuccess?.(id as number),
+              (error: unknown) => handlers?.onError?.(error),
+            );
+        },
+        mutateAsync: async (variables: {
+          action: FormAction;
+          formId: number;
+        }) => {
+          setPending(true);
+          try {
+            return (await api.act(variables)) as unknown;
+          } finally {
+            setPending(false);
+          }
+        },
+      };
     },
-    mutateAsync: async (variables: { action: FormAction; formId: number }) =>
-      api.act(variables) as unknown,
-  }),
-}));
+  };
+});
 vi.mock('../../../queries/form-answers', () => ({
   useFormInstances: (filters: FormInstanceFilters = {}, enabled = true) => {
     api.instances(filters, enabled);
@@ -75,6 +99,9 @@ const groupsById = vi.hoisted(() => new Map<number, unknown>());
 vi.mock('../../../queries/reference', () => ({
   useGroups: () => ({ data: groupsById, isPending: false, isError: false }),
 }));
+vi.mock('../../../queries/my-groups', () => ({
+  useMyGroupRoles: () => ({ data: api.myGroups, isError: false }),
+}));
 import FormulareTab from './FormulareTab';
 
 function form(id: number, title: string, extra: Partial<FormSummary> = {}) {
@@ -87,6 +114,9 @@ function form(id: number, title: string, extra: Partial<FormSummary> = {}) {
     archivedAt: null,
     updatedAt: '2026-12-01T10:00:00Z',
     questionCount: 3,
+    groupId: 1,
+    groupName: 'Organizația',
+    organization: true,
     ...extra,
   } satisfies FormSummary;
 }
@@ -111,10 +141,17 @@ function Where() {
   );
 }
 
+const FREE: FormState = { locked: false, inUse: false, places: [] };
+
+/**
+ * `canWrite` is BC: `form_states` answers a row for every Form. A Group
+ * writer gets rows for `writes` only (R69): the server's sign, per Form.
+ */
 function show({
   canWrite,
   forms = [FEEDBACK, INSCRIERE, VECHI],
   states = new Map<number, FormState>(),
+  writes,
   statesPending = false,
   mayPlace = false,
   locs = [],
@@ -123,6 +160,7 @@ function show({
   canWrite: boolean;
   forms?: FormSummary[];
   states?: Map<number, FormState>;
+  writes?: number[];
   statesPending?: boolean;
   mayPlace?: boolean;
   locs?: FormInstanceSummary[];
@@ -136,10 +174,17 @@ function show({
     isPending: false,
     isError: false,
   });
+  const written = canWrite ? forms.map((each) => each.id) : (writes ?? []);
   api.states.mockReturnValue(
     statesPending
       ? { data: undefined, isPending: true }
-      : { data: canWrite ? states : undefined, isPending: false },
+      : {
+          data:
+            canWrite || writes
+              ? new Map(written.map((id) => [id, states.get(id) ?? FREE]))
+              : undefined,
+          isPending: false,
+        },
   );
   return render(
     <MemoryRouter initialEntries={[at]}>
@@ -208,6 +253,44 @@ function group(id: number, name: string): Group {
 }
 const IT = group(5, 'IT');
 const PR = group(6, 'PR');
+const ORG: Group = {
+  ...group(1, 'Organizația'),
+  path: [1],
+  parent_id: null,
+  is_organization: true,
+};
+
+function mine(each: Group, role: 'manager' | 'responsible'): MyGroup {
+  return {
+    id: each.id,
+    name: each.name,
+    short: each.short ?? each.name,
+    color: each.color ?? '',
+    category: each.category,
+    path: each.path,
+    min_level: each.min_level,
+    status: each.status,
+    is_organization: each.is_organization,
+    group_role: role,
+    automatic: false,
+    explicit: true,
+  };
+}
+
+/** A Form of a Group other than the Organization Group (R69). */
+function groupForm(
+  id: number,
+  title: string,
+  owner: Group,
+  extra: Partial<FormSummary> = {},
+) {
+  return form(id, title, {
+    groupId: owner.id,
+    groupName: owner.name,
+    organization: false,
+    ...extra,
+  });
+}
 
 function loc(
   instanceId: number,
@@ -234,8 +317,11 @@ function loc(
 
 beforeEach(() => {
   groupsById.clear();
+  groupsById.set(ORG.id, ORG);
   groupsById.set(IT.id, IT);
   groupsById.set(PR.id, PR);
+  api.myGroups = [];
+  api.level = 6;
   api.instances.mockReset();
   api.forms.mockReset();
   api.states.mockReset();
@@ -361,7 +447,7 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     );
   });
 
-  it('shows a Group Manager the Forms they may place, with nothing to write them', () => {
+  it('shows a viewer who writes in no Group the Forms they may place, with nothing to write them', () => {
     show({ canWrite: false, forms: [FEEDBACK, INSCRIERE] });
     expect(api.states).toHaveBeenCalledWith(false);
     expect(within(activeList()).getAllByRole('article')).toHaveLength(2);
@@ -385,7 +471,7 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     ).toBeNull();
   });
 
-  it('opens the archive only for BC: a Group Manager at ?arhiva=1 sees their list', () => {
+  it('opens the archive only for a writer: a viewer who writes nowhere at ?arhiva=1 sees their list', () => {
     show({
       canWrite: false,
       forms: [FEEDBACK],
@@ -511,6 +597,8 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Renunță' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
+    // BC writes in every Group: Duplică asks for the copy's, the
+    // original's chosen (R69).
     api.act.mockResolvedValueOnce(42);
     await user.click(
       within(await openMenu(user, 'Feedback după eveniment')).getByRole(
@@ -518,9 +606,21 @@ describe('Administrare › Formulare (R67, #1234)', () => {
         { name: 'Duplică' },
       ),
     );
+    dialog = await screen.findByRole('dialog', {
+      name: 'Duplici formularul „Feedback după eveniment”?',
+    });
+    expect(api.act).not.toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'duplicate' }),
+    );
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Grupul copiei' }),
+    ).toHaveTextContent('OSUBB');
+    expect((await axe.run(dialog)).violations).toEqual([]);
+    await user.click(within(dialog).getByRole('button', { name: 'Duplică' }));
     expect(api.act).toHaveBeenLastCalledWith({
       action: 'duplicate',
       formId: 1,
+      groupId: ORG.id,
     });
     const where = await screen.findByTestId('where');
     expect(where).toHaveTextContent('/administrare/formulare/42');
@@ -633,7 +733,7 @@ describe('Administrare › Formulare (R67, #1234)', () => {
 
   it('shows the server’s refusal of a delete in the dialog', async () => {
     const user = userEvent.setup();
-    show({ canWrite: true, states: new Map() });
+    show({ canWrite: true });
     api.act.mockRejectedValueOnce(
       new CommandError({ code: 'PT409', message: 'form_has_responses' }, 'x'),
     );
@@ -644,10 +744,6 @@ describe('Administrare › Formulare (R67, #1234)', () => {
       ),
     );
     const dialog = await screen.findByRole('dialog');
-    // Its state is not known: the dialog does not say nothing holds it.
-    expect(dialog).toHaveTextContent(
-      'Se șterg formularul și întrebările lui, dacă nimeni nu i-a răspuns și nu este pus nicăieri.',
-    );
     await user.click(
       within(dialog).getByRole('button', { name: 'Șterge definitiv' }),
     );
@@ -656,16 +752,19 @@ describe('Administrare › Formulare (R67, #1234)', () => {
     );
   });
 
-  it('waits for the Forms’ states before offering Șterge', async () => {
-    const user = userEvent.setup();
-    show({ canWrite: true, statesPending: true });
-    const menu = await openMenu(user, 'Feedback după eveniment');
+  it('offers a Form’s own actions only once the server says the viewer writes it', () => {
+    // R69: the sign is a `form_states` row; until it is read, the card
+    // opens neither the editor nor the answers, and has no ⋯.
+    show({
+      canWrite: true,
+      statesPending: true,
+      locs: [loc(41, FEEDBACK.id)],
+    });
+    const feedback = card('Feedback după eveniment');
+    expect(within(feedback).queryByRole('link')).toBeNull();
     expect(
-      within(menu).getByRole('menuitem', { name: 'Șterge' }),
-    ).toHaveAttribute('aria-disabled', 'true');
-    expect(
-      within(menu).getByRole('menuitem', { name: 'Duplică' }),
-    ).not.toHaveAttribute('aria-disabled', 'true');
+      within(feedback).queryByRole('button', { name: /^Mai multe pentru/ }),
+    ).toBeNull();
   });
 });
 
@@ -915,63 +1014,254 @@ describe('Administrare › Formulare: placing and answers (R67, #1235)', () => {
     expect(places).not.toHaveTextContent('Gol');
   });
 
-  it('lists only the places in the chosen Group (#1231)', () => {
+  it('lists every place of a Form whatever Group is chosen: the filter chooses Forms (R69)', () => {
+    const shared = groupForm(7, 'Chestionar IT', IT);
     show({
       canWrite: true,
-      forms: [FEEDBACK],
+      forms: [shared],
       states: new Map([
         [
-          FEEDBACK.id,
+          shared.id,
           {
             locked: false,
             inUse: true,
             places: [
-              { kind: 'announcement', id: 1, title: 'În PR', groupId: PR.id },
-              { kind: 'resource', id: 2, title: 'În IT', groupId: IT.id },
+              { kind: 'announcement', id: 1, title: 'În IT', groupId: IT.id },
+              { kind: 'resource', id: 2, title: 'Sub IT', groupId: 9 },
             ],
           },
         ],
       ]),
-      locs: [loc(41, FEEDBACK.id, { groupId: PR.id })],
-      at: `/administrare/formulare?grup=${PR.id}`,
+      at: `/administrare/formulare?grup=${IT.id}`,
     });
-    const places = within(card('Feedback după eveniment')).getByRole('list', {
+    const places = within(card('Chestionar IT')).getByRole('list', {
       name: 'Locuri',
     });
-    expect(places).toHaveTextContent('Anunț · În PR');
-    expect(places).not.toHaveTextContent('În IT');
+    expect(places).toHaveTextContent('Anunț · În IT');
+    expect(places).toHaveTextContent('Resursă · Sub IT');
   });
 
-  it('narrows to the Forms placed on something in the chosen Group, asking the server for that Group', () => {
+  it('keeps the Forms that belong to the chosen Group, wherever others are placed (R69 decision 7)', () => {
+    const itForm = groupForm(7, 'Chestionar IT', IT);
+    const prForm = groupForm(8, 'Chestionar PR', PR);
     show({
       canWrite: true,
-      forms: [FEEDBACK, INSCRIERE],
-      locs: [loc(41, FEEDBACK.id, { groupId: PR.id })],
-      at: `/administrare/formulare?grup=${PR.id}`,
-    });
-    expect(api.instances).toHaveBeenCalledWith({ groupId: PR.id }, true);
-    expect(within(activeList()).getAllByRole('article')).toHaveLength(1);
-    expect(card('Feedback după eveniment')).toBeVisible();
-    expect(
-      screen.queryByRole('article', { name: 'Înscriere la training' }),
-    ).toBeNull();
-  });
-
-  it('says no Form is placed in a Group with none', () => {
-    show({
-      canWrite: true,
-      forms: [FEEDBACK],
-      locs: [loc(41, FEEDBACK.id, { groupId: PR.id })],
+      forms: [FEEDBACK, itForm, prForm],
+      // An Organization Form placed in IT is not IT's.
+      locs: [loc(41, FEEDBACK.id, { groupId: IT.id })],
       at: `/administrare/formulare?grup=${IT.id}`,
     });
     expect(
-      screen.getByText('Niciun formular pus pe ceva din acest grup.'),
-    ).toBeVisible();
+      within(activeList())
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Chestionar IT']);
+    // Every loc is read once: the filter needs no Group's own read.
+    expect(api.instances).not.toHaveBeenCalledWith(
+      expect.objectContaining({ groupId: expect.anything() as unknown }),
+      true,
+    );
   });
 
-  it('asks for no Group’s locuri while no Group is chosen', () => {
-    show({ canWrite: true, forms: [FEEDBACK, INSCRIERE] });
-    expect(api.instances).toHaveBeenCalledWith({}, false);
-    expect(within(activeList()).getAllByRole('article')).toHaveLength(2);
+  it('says a Group with no Form of its own has none', () => {
+    show({
+      canWrite: true,
+      forms: [FEEDBACK, groupForm(8, 'Chestionar PR', PR)],
+      at: `/administrare/formulare?grup=${IT.id}`,
+    });
+    expect(screen.getByText('Niciun formular al acestui grup.')).toBeVisible();
+  });
+});
+
+describe('Administrare › Formulare: Group Forms (R69, #1270)', () => {
+  it('names each Form’s Group, and says a Group’s single set goes to its leadership, never “doar BC”', () => {
+    show({
+      canWrite: true,
+      forms: [
+        INSCRIERE,
+        groupForm(7, 'Înscriere IT', IT, { instanceMode: 'single' }),
+      ],
+    });
+    const org = card('Înscriere la training');
+    expect(within(org).getByText('OSUBB')).toBeVisible();
+    expect(org).toHaveTextContent('Un singur set de răspunsuri · doar BC');
+    const itCard = card('Înscriere IT');
+    expect(itCard).toHaveTextContent('IT · 3 întrebări');
+    expect(itCard).toHaveTextContent(
+      'Un singur set de răspunsuri · doar conducerea grupului',
+    );
+    expect(itCard).not.toHaveTextContent('doar BC');
+  });
+
+  it('lets a Group Manager create Forms and write only those the server says are theirs', async () => {
+    const user = userEvent.setup();
+    api.myGroups = [mine(IT, 'manager')];
+    const ours = groupForm(7, 'Chestionar IT', IT);
+    const theirs = groupForm(8, 'Chestionar PR', PR);
+    const { container } = show({
+      canWrite: false,
+      mayPlace: true,
+      forms: [ours, theirs, FEEDBACK],
+      writes: [ours.id],
+    });
+    // Asked of anyone who writes in a Group.
+    expect(api.states).toHaveBeenCalledWith(true);
+    expect(
+      screen.getByRole('button', { name: 'Creează formular' }),
+    ).toBeVisible();
+    expect(
+      within(card('Chestionar IT')).getByRole('link', {
+        name: 'Editează formularul Chestionar IT',
+      }),
+    ).toHaveAttribute('href', '/administrare/formulare/7');
+    const menu = await openMenu(user, 'Chestionar IT');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Duplică', 'Arhivează', 'Șterge']);
+    await user.keyboard('{Escape}');
+    // Another Group's Form and the Organization's: placed, never written.
+    for (const title of ['Chestionar PR', 'Feedback după eveniment']) {
+      expect(
+        within(card(title)).queryByRole('link', { name: /^Editează/ }),
+      ).toBeNull();
+      expect(
+        within(card(title)).queryByRole('button', { name: /^Mai multe/ }),
+      ).toBeNull();
+    }
+    expect((await axe.run(container)).violations).toEqual([]);
+  });
+
+  it('copies straight into the only Group a writer writes in', async () => {
+    const user = userEvent.setup();
+    api.myGroups = [mine(IT, 'manager')];
+    const ours = groupForm(7, 'Chestionar IT', IT);
+    api.act.mockResolvedValueOnce(43);
+    show({ canWrite: false, mayPlace: true, forms: [ours], writes: [ours.id] });
+    await user.click(
+      within(await openMenu(user, 'Chestionar IT')).getByRole('menuitem', {
+        name: 'Duplică',
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.act).toHaveBeenLastCalledWith({
+      action: 'duplicate',
+      formId: ours.id,
+      groupId: IT.id,
+    });
+    expect(await screen.findByTestId('where')).toHaveTextContent(
+      '/administrare/formulare/43',
+    );
+  });
+
+  it('asks a writer in several Groups for the copy’s Group, the original’s first', async () => {
+    const user = userEvent.setup();
+    api.myGroups = [mine(IT, 'manager'), mine(PR, 'responsible')];
+    const ours = groupForm(7, 'Chestionar IT', IT);
+    api.act.mockResolvedValueOnce(44);
+    show({ canWrite: false, mayPlace: true, forms: [ours], writes: [ours.id] });
+    await user.click(
+      within(await openMenu(user, 'Chestionar IT')).getByRole('menuitem', {
+        name: 'Duplică',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Duplici formularul „Chestionar IT”?',
+    });
+    const field = within(dialog).getByRole('combobox', {
+      name: 'Grupul copiei',
+    });
+    expect(field).toHaveTextContent('IT');
+    // The Organization Group is BC's: not offered below it.
+    await user.click(field);
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['IT', 'PR']);
+    await user.keyboard('{Escape}');
+    await chooseOption(user, field, 'PR');
+    await user.click(within(dialog).getByRole('button', { name: 'Duplică' }));
+    expect(api.act).toHaveBeenLastCalledWith({
+      action: 'duplicate',
+      formId: ours.id,
+      groupId: PR.id,
+    });
+  });
+
+  it('offers Postează only on Forms the writer may place, not one above their Level', async () => {
+    api.myGroups = [mine(IT, 'manager')];
+    api.level = 3;
+    const low = groupForm(7, 'Chestionar IT', IT);
+    const high = groupForm(8, 'Doar BCE', IT, { minLevel: 5 });
+    show({
+      canWrite: false,
+      mayPlace: true,
+      forms: [low, high],
+      writes: [low.id, high.id],
+    });
+    expect(
+      await screen.findByRole('button', {
+        name: 'Postează formularul Chestionar IT',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Postează formularul Doar BCE' }),
+    ).toBeNull();
+  });
+
+  it('keeps the copy’s dialog open while the copy is being made', async () => {
+    const user = userEvent.setup();
+    api.myGroups = [mine(IT, 'manager'), mine(PR, 'responsible')];
+    // The copy never comes back while the test looks.
+    api.act.mockReturnValue(new Promise(() => {}));
+    const ours = groupForm(7, 'Chestionar IT', IT);
+    show({ canWrite: false, mayPlace: true, forms: [ours], writes: [ours.id] });
+    await user.click(
+      within(await openMenu(user, 'Chestionar IT')).getByRole('menuitem', {
+        name: 'Duplică',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Duplici formularul „Chestionar IT”?',
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Duplică' }));
+    await waitFor(() => expect(api.act).toHaveBeenCalledTimes(1));
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it('names the Group’s leadership as an archived Group Form’s readers', async () => {
+    const user = userEvent.setup();
+    api.myGroups = [mine(IT, 'manager')];
+    const ours = groupForm(7, 'Chestionar IT', IT);
+    show({ canWrite: false, mayPlace: true, forms: [ours], writes: [ours.id] });
+    await user.click(
+      within(await openMenu(user, 'Chestionar IT')).getByRole('menuitem', {
+        name: 'Arhivează',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'răspunsurile le citesc doar conducerea grupului, BC și Moderatorul.',
+    );
+    expect(dialog).not.toHaveTextContent('doar BC și Moderatorul');
+  });
+
+  it('opens the archive for a Group writer', async () => {
+    const user = userEvent.setup();
+    api.myGroups = [mine(IT, 'manager')];
+    const archived = groupForm(7, 'Vechi IT', IT, {
+      archivedAt: '2026-11-01T10:00:00Z',
+    });
+    show({
+      canWrite: false,
+      mayPlace: true,
+      forms: [archived],
+      writes: [archived.id],
+    });
+    const list = await openArchive(user);
+    expect(within(list).getByRole('article')).toHaveTextContent('Vechi IT');
   });
 });

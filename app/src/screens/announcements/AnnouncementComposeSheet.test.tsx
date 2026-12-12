@@ -14,6 +14,8 @@ const mock = vi.hoisted(() => ({
   create: vi.fn(),
   readsEverything: false,
   formsLoad: 'ready' as 'ready' | 'loading' | 'failed',
+  /** R69: add a Form of Echipa A (Group 2), placeable only there and below. */
+  groupForm: false,
 }));
 vi.mock('../../lib/auth', () => ({
   useAuth: () => ({
@@ -39,6 +41,9 @@ vi.mock('../../queries/forms', () => {
       archivedAt: null,
       updatedAt: '2026-12-01T10:00:00Z',
       questionCount: 3,
+      groupId: 1,
+      groupName: 'Organizația',
+      organization: true,
     },
     {
       id: 9,
@@ -49,6 +54,9 @@ vi.mock('../../queries/forms', () => {
       archivedAt: null,
       updatedAt: '2026-12-01T10:00:00Z',
       questionCount: 5,
+      groupId: 1,
+      groupName: 'Organizația',
+      organization: true,
     },
     {
       id: 11,
@@ -59,12 +67,52 @@ vi.mock('../../queries/forms', () => {
       archivedAt: '2026-11-01T10:00:00Z',
       updatedAt: '2026-11-01T10:00:00Z',
       questionCount: 2,
+      groupId: 1,
+      groupName: 'Organizația',
+      organization: true,
     },
   ];
   return {
+    // R69: BC writes every Form, so reads every single set; below, none.
+    useFormStates: () => ({
+      data: mock.readsEverything
+        ? new Map(
+            forms.map((each) => [
+              each.id,
+              { locked: false, inUse: false, places: [] },
+            ]),
+          )
+        : new Map(),
+    }),
     useForms: () =>
       mock.formsLoad === 'ready'
-        ? { data: forms, isPending: false, isError: false }
+        ? {
+            data: mock.groupForm
+              ? [
+                  ...forms,
+                  {
+                    ...forms[0],
+                    id: 15,
+                    title: 'Feedback Echipa A',
+                    groupId: 2,
+                    groupName: 'Echipa A',
+                    organization: false,
+                  },
+                  // Its writers read it at any Level; placing asks Level 5.
+                  {
+                    ...forms[0],
+                    id: 16,
+                    title: 'Doar BCE',
+                    minLevel: 5,
+                    groupId: 2,
+                    groupName: 'Echipa A',
+                    organization: false,
+                  },
+                ]
+              : forms,
+            isPending: false,
+            isError: false,
+          }
         : {
             data: undefined,
             isPending: mock.formsLoad === 'loading',
@@ -153,6 +201,7 @@ describe('Announcement composer', () => {
     vi.clearAllMocks();
     mock.readsEverything = false;
     mock.formsLoad = 'ready';
+    mock.groupForm = false;
     mock.capabilities.mockReturnValue({
       data: { managesAnyGroup: true, createTopLevelGroups: false },
     });
@@ -655,6 +704,7 @@ describe('Announcement composer and its Form (R67, #1235)', () => {
     vi.clearAllMocks();
     mock.readsEverything = false;
     mock.formsLoad = 'ready';
+    mock.groupForm = false;
     mock.capabilities.mockReturnValue({
       data: { managesAnyGroup: true, createTopLevelGroups: false },
     });
@@ -718,6 +768,7 @@ describe('Announcement composer and its Form (R67, #1235)', () => {
     );
     expect(dialog).not.toHaveTextContent('Răspunsurile merg la BC.');
 
+    // Publishing from Echipa A: an Organization Form reaches it too.
     await fillAndPublish(user, dialog);
     expect(mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ group_id: 2, form_id: 7 }),
@@ -737,6 +788,48 @@ describe('Announcement composer and its Form (R67, #1235)', () => {
     );
     expect(dialog).toHaveTextContent('Răspunsurile merg la BC.');
     expect(dialog).not.toHaveTextContent('Tu nu le vei vedea.');
+  });
+
+  it('offers a Group’s Form only in its Group and below, and takes it off when the Origin leaves its reach (R69)', async () => {
+    const user = userEvent.setup();
+    mock.groupForm = true;
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    const origin = within(dialog).getByRole('combobox', {
+      name: 'Grup de origine',
+    });
+    const picker = within(dialog).getByRole('combobox', {
+      name: 'Formular (opțional)',
+    });
+    await chooseOption(user, origin, 'Proiect A');
+    const offered = await optionNames(user, picker);
+    expect(offered).toContain(
+      'Feedback Echipa ARăspunsuri separate pe fiecare loc',
+    );
+    // The author is at Level 3: a Form for Level 5 is not theirs to place.
+    expect(offered.filter((name) => name.startsWith('Doar BCE'))).toEqual([]);
+    await chooseOption(user, picker, /^Feedback Echipa A/);
+    expect(picker).toHaveTextContent('Feedback Echipa A');
+
+    // OSUBB is above Echipa A: the Form is taken off, saying which and why.
+    await chooseOption(user, origin, 'OSUBB');
+    await waitFor(() => expect(picker).toHaveTextContent('Fără formular'));
+    expect(dialog).toHaveTextContent(
+      'Formularul a fost scos. „Feedback Echipa A” aparține altui grup și nu poate fi pus în grupul ales. Alege alt formular sau alt grup.',
+    );
+    expect(
+      (await optionNames(user, picker)).filter((name) =>
+        name.startsWith('Feedback Echipa A'),
+      ),
+    ).toEqual([]);
+    // The Organization's Forms stay on offer anywhere.
+    await chooseOption(user, picker, /^Feedback după eveniment/);
+    expect(dialog).not.toHaveTextContent('Formularul a fost scos.');
+    await fillAndPublish(user, dialog);
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ group_id: 2, form_id: 7 }),
+    );
   });
 
   it('sends no Form when none is chosen', async () => {

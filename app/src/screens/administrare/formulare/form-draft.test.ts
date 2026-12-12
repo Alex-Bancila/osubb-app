@@ -12,6 +12,9 @@ import {
 
 const SAVED: FormDetail = {
   id: 4,
+  groupId: 1,
+  groupName: 'Organizația',
+  organization: true,
   title: 'Feedback',
   description: null,
   instanceMode: 'single',

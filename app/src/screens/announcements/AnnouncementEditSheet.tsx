@@ -27,6 +27,7 @@ import {
   useRejectAnnouncement,
   type ReviewOutcome,
 } from '../../queries/approvals';
+import { useGroups } from '../../queries/reference';
 import { FormPicker, type PlacedForm } from '../forms/FormPicker';
 import { TaskReasonDialog } from '../tracker/TaskReasonDialog';
 import {
@@ -164,6 +165,7 @@ function EditForm({
   initialForm,
 }: EditFormProps & { initialForm: PlacedForm | null }) {
   const { claims } = useAuth();
+  const groups = useGroups();
   const [initial] = useState(() =>
     draftFromAnnouncement(announcement, initialForm?.formId ?? null),
   );
@@ -259,6 +261,8 @@ function EditForm({
               setDraft((current) => ({ ...current, formId }))
             }
             initial={initialForm}
+            // R69: an Announcement keeps its Group; its Forms stay in reach.
+            group={groups.data?.get(announcement.groupId) ?? null}
           />
         }
       />

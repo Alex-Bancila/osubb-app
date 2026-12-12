@@ -17,6 +17,8 @@ import { Empty, ErrorState, Loading } from '../../components/states';
 import { Button } from '../../components/ui/button';
 import { Toast } from '../../components/ui/toast';
 import { FilterSearch } from '../../components/work-filter/FilterToolbar';
+import { useAuth } from '../../lib/auth';
+import { mayPlaceForm } from '../administrare/formulare/form-groups';
 import { useCapability } from '../../lib/capabilities';
 import { normalizeSearch } from '../../lib/member-search';
 import { useForms } from '../../queries/forms';
@@ -262,6 +264,7 @@ function PresetOpener({
   onOpen: (formId: number | null) => void;
 }) {
   const forms = useForms();
+  const actorLevel = useAuth().claims?.member_level ?? 0;
   const formsKnown = forms.data !== undefined || forms.isError;
   const used = useRef(false);
   useEffect(() => {
@@ -270,7 +273,10 @@ function PresetOpener({
     onUsed();
     if (!mayWrite) return;
     const onOffer = (forms.data ?? []).some(
-      (form) => form.id === presetFormId && !form.archivedAt,
+      (form) =>
+        form.id === presetFormId &&
+        !form.archivedAt &&
+        mayPlaceForm(form, actorLevel),
     );
     onOpen(onOffer ? presetFormId : null);
     // Once per mount: the page drops the parameter as soon as it is used.

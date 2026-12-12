@@ -54,6 +54,12 @@ vi.mock('../../queries/form-answers', () => ({
     isPending: false,
   }),
 }));
+// R69: the edit sheet reads the Groups to bound the Form picker; an empty
+// map keeps every Form on offer and the shared select mock for the save.
+vi.mock('../../queries/reference', async (importActual) => ({
+  ...(await importActual<typeof import('../../queries/reference')>()),
+  useGroups: () => ({ data: new Map() }),
+}));
 vi.mock('../../queries/forms', () => ({
   useForms: () => ({
     data: [
@@ -66,6 +72,9 @@ vi.mock('../../queries/forms', () => ({
         archivedAt: null,
         updatedAt: '2026-12-01T10:00:00Z',
         questionCount: 3,
+        groupId: 1,
+        groupName: 'Organizația',
+        organization: true,
       },
       {
         id: 9,
@@ -76,10 +85,19 @@ vi.mock('../../queries/forms', () => ({
         archivedAt: null,
         updatedAt: '2026-12-01T10:00:00Z',
         questionCount: 5,
+        groupId: 1,
+        groupName: 'Organizația',
+        organization: true,
       },
     ],
     isPending: false,
     isError: false,
+  }),
+  // BC writes every Form: the server answers a state for each (R69).
+  useFormStates: () => ({
+    data: new Map(
+      [7, 9].map((id) => [id, { locked: false, inUse: false, places: [] }]),
+    ),
   }),
 }));
 

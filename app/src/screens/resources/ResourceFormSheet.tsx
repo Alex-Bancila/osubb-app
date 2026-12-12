@@ -308,7 +308,11 @@ function ResourceForm({
           <FieldError {...form.errorProps('url')} />
           {placedForm && (
             <FormPickerNote tone="warning">
-              {formChangeNote(placedForm.mode)}
+              {formChangeNote(
+                placedForm.mode,
+                forms.data?.find((each) => each.id === placedForm.formId)
+                  ?.organization,
+              )}
             </FormPickerNote>
           )}
         </div>
@@ -319,6 +323,8 @@ function ResourceForm({
           itemKind="resource"
           optional={false}
           initial={placedForm}
+          // R69: only Forms within the Resource's Group's reach.
+          group={group}
           selectProps={form.field('formId')}
           error={<FieldError {...form.errorProps('formId')} />}
         />

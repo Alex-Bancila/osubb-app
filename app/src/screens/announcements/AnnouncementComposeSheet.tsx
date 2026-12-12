@@ -31,6 +31,7 @@ import {
   type AnnouncementDraft,
 } from './announcement-draft';
 import { AnnouncementFields } from './AnnouncementFields';
+import { mayPlaceForm } from '../administrare/formulare/form-groups';
 import { FormPicker } from '../forms/FormPicker';
 
 const AUDIENCES: ReadonlyArray<{ value: 'local' | 'org'; label: string }> = [
@@ -107,7 +108,10 @@ export default function AnnouncementComposeSheet({
     // An old link to a Form archived since, or one this Member may not
     // place: the picker would not show it, so nothing is chosen for them.
     const onOffer = (placeable ?? []).some(
-      (each) => each.id === presetFormId && !each.archivedAt,
+      (each) =>
+        each.id === presetFormId &&
+        !each.archivedAt &&
+        mayPlaceForm(each, claims?.member_level ?? 0),
     );
     if (!onOffer && !formsFailed) return;
     // Whatever was written while the Forms loaded stays; only the Form is set.
@@ -324,6 +328,8 @@ export default function AnnouncementComposeSheet({
                 onChange={(formId) =>
                   setDraft((current) => ({ ...current, formId }))
                 }
+                // R69: only Forms within the Group of origin's reach.
+                group={chosenOrigin ?? null}
               />
             }
           />

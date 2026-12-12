@@ -12,6 +12,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandError } from '../../../lib/command-reasons';
 import type { FormDetail, FormSave } from '../../../queries/forms';
+import type { Group } from '../../../queries/reference';
 import { chooseOption } from '../../../test/select';
 
 const api = vi.hoisted(() => ({
@@ -22,9 +23,27 @@ const api = vi.hoisted(() => ({
   /** Each Form's locuri ids, newest first (`form_instance_list`). */
   locs: new Map<number, number[]>(),
   statesFail: false,
+  /** Forms the viewer reads but does not write: no `form_states` row (R69). */
+  notWritten: new Set<number>(),
+  statesFetching: false,
   save: vi.fn(),
   act: vi.fn(),
   refetch: vi.fn(),
+  // R69: the Groups the writer writes Forms in, and every Group read.
+  writeGroups: [] as Group[],
+  groupsById: new Map<number, Group>(),
+  level: 6,
+}));
+vi.mock('../../../lib/auth', () => ({
+  useAuth: () => ({ claims: { member_level: api.level } }),
+}));
+vi.mock('./form-groups', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./form-groups')>()),
+  useFormWriteGroups: () => ({
+    groups: api.writeGroups,
+    known: true,
+    byId: api.groupsById,
+  }),
 }));
 vi.mock('../../../lib/supabase', () => ({ supabase: {} }));
 vi.mock('../../../lib/use-coarse-pointer', () => ({
@@ -42,25 +61,30 @@ vi.mock('../../../queries/forms', () => ({
     data:
       enabled && !api.statesFail
         ? new Map(
-            [...api.forms.keys()].map((id) => [
-              id,
-              {
-                locked: api.locked.has(id),
-                inUse: api.inUse.has(id),
-                places: [],
-              },
-            ]),
+            [...api.forms.keys()]
+              .filter((id) => !api.notWritten.has(id))
+              .map((id) => [
+                id,
+                {
+                  locked: api.locked.has(id),
+                  inUse: api.inUse.has(id),
+                  places: [],
+                },
+              ]),
           )
         : undefined,
     isPending: !enabled || api.statesFail,
     isError: enabled && api.statesFail,
     error: api.statesFail ? new Error('form_states failed') : null,
-    isFetching: false,
+    isFetching: api.statesFetching,
     refetch: () => Promise.resolve(),
   }),
   useSaveForm: () => ({ mutateAsync: api.save, isPending: false }),
   useFormAction: () => ({
     isPending: false,
+    // Duplică's dialog awaits the copy (R69).
+    mutateAsync: async (variables: unknown) =>
+      (await api.act(variables)) as unknown,
     mutate: (
       variables: unknown,
       handlers?: {
@@ -94,6 +118,9 @@ vi.setConfig({ testTimeout: 20_000 });
 /** A saved Form answered once, its first question reworded since. */
 const ANSWERED: FormDetail = {
   id: 5,
+  groupId: 1,
+  groupName: 'Organizația',
+  organization: true,
   title: 'Feedback după eveniment',
   description: 'Spune-ne cum a fost.',
   instanceMode: 'separate',
@@ -213,13 +240,38 @@ async function addQuestion(
   return number;
 }
 
+function group(id: number, name: string, extra: Partial<Group> = {}): Group {
+  return {
+    id,
+    name,
+    short: name,
+    color: null,
+    category: 'department',
+    path: [id],
+    parent_id: null,
+    min_level: 0,
+    status: 'active',
+    is_organization: false,
+    ...extra,
+  };
+}
+const ORG = group(1, 'Organizația', { is_organization: true });
+const IT = group(5, 'IT');
+const PR = group(6, 'PR');
+
 beforeEach(() => {
   api.coarse = false;
+  // BC writes every Form; one Group on offer keeps it chosen for them.
+  api.writeGroups = [ORG];
+  api.groupsById = new Map([ORG, IT, PR].map((each) => [each.id, each]));
+  api.level = 6;
   api.forms = new Map([[ANSWERED.id, ANSWERED]]);
   api.locked = new Set();
   api.inUse = new Set();
   api.locs = new Map();
   api.statesFail = false;
+  api.notWritten = new Set();
+  api.statesFetching = false;
   api.save.mockReset();
   api.act.mockReset();
   api.refetch.mockReset();
@@ -732,9 +784,14 @@ describe('a Form with Responses (decision 10)', () => {
     expect(document.querySelector('[data-slot="form-kind"]')).toHaveTextContent(
       'Răspunsuri separate pe fiecare loc.',
     );
+    // The Group locks with the kind, saying the same (R69 decision 4).
     expect(
-      screen.getByText('· nu se mai schimbă: formularul are răspunsuri'),
-    ).toBeVisible();
+      screen.getAllByText('· nu se mai schimbă: formularul are răspunsuri'),
+    ).toHaveLength(2);
+    expect(
+      document.querySelector('[data-slot="form-group-fixed"]'),
+    ).toHaveTextContent('OSUBB');
+    expect(screen.queryByRole('combobox', { name: 'Grup' })).toBeNull();
 
     // A question reworded after the first Response says what it asked before.
     await user.click(
@@ -819,7 +876,12 @@ describe('a Form with Responses (decision 10)', () => {
       within(dialog).getByRole('button', { name: 'Pleacă fără să salvezi' }),
     );
     await waitFor(() =>
-      expect(api.act).toHaveBeenCalledWith({ action: 'duplicate', formId: 5 }),
+      // One Group to write in: the copy goes there, unasked (R69).
+      expect(api.act).toHaveBeenCalledWith({
+        action: 'duplicate',
+        formId: 5,
+        groupId: 1,
+      }),
     );
     await waitFor(() =>
       expect(window.location.pathname).toBe('/administrare/formulare/9'),
@@ -892,8 +954,10 @@ describe('the kind, until the Form is placed (#1231)', () => {
       'Răspunsuri separate pe fiecare loc.',
     );
     expect(
-      screen.getByText('· nu se mai schimbă cât timp formularul e pus undeva'),
-    ).toBeVisible();
+      screen.getAllByText(
+        '· nu se mai schimbă cât timp formularul e pus undeva',
+      ),
+    ).toHaveLength(2);
     // Placed but unanswered: the questions still change.
     expect(screen.queryByRole('alert')).toBeNull();
 
@@ -993,5 +1057,147 @@ describe('a Form that is not there', () => {
     open('/administrare/formulare/5');
     expect(screen.getByText('Nu am putut încărca formularul.')).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'Titlu' })).toBeNull();
+  });
+});
+
+describe('a Form’s Group (R69, #1270)', () => {
+  it('chooses the only Group a writer writes in, and the save sends it', async () => {
+    const user = userEvent.setup();
+    api.writeGroups = [IT];
+    api.level = 2;
+    api.save.mockResolvedValue(8);
+    open('/administrare/formulare/nou');
+    const field = await screen.findByRole('combobox', { name: 'Grup' });
+    expect(field).toHaveTextContent('IT');
+    await user.type(
+      screen.getByRole('textbox', { name: 'Titlu' }),
+      'Feedback IT',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Textul întrebării 1' }),
+      'Cum a fost?',
+    );
+    await user.click(
+      screen.getByRole('radio', { name: /Un singur set de răspunsuri/ }),
+    );
+    await user.click(headerButton('Creează'));
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+    const [save] = api.save.mock.calls[0] as [FormSave];
+    expect(save).toMatchObject({ kind: 'create', values: { groupId: IT.id } });
+  });
+
+  it('asks a writer in several Groups to choose, and says who reads a single set by the Group', async () => {
+    const user = userEvent.setup();
+    api.writeGroups = [ORG, IT, PR];
+    const { container } = open('/administrare/formulare/nou');
+    const field = await screen.findByRole('combobox', { name: 'Grup' });
+    expect(field).toHaveTextContent('Alege grupul');
+    expect(
+      screen.getByRole('radio', {
+        name: 'Un singur set de răspunsuri · doar conducerea grupului',
+      }),
+    ).toBeVisible();
+    await user.click(headerButton('Creează'));
+    expect(await screen.findByText('Alege grupul formularului.')).toBeVisible();
+    expect(api.save).not.toHaveBeenCalled();
+
+    // OSUBB, BC's and the Moderator's alone: its single set is BC's.
+    await chooseOption(user, field, 'OSUBB');
+    expect(
+      screen.getByRole('radio', {
+        name: 'Un singur set de răspunsuri · doar BC',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/Le citesc doar BC și Moderatorul\./),
+    ).toBeVisible();
+    await chooseOption(user, field, 'PR');
+    expect(
+      screen.getByText(
+        /Le citesc doar conducerea grupului, BC și Moderatorul\./,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/doar BC\b(?! și)/)).toBeNull();
+    expect((await axe.run(container)).violations).toEqual([]);
+  });
+
+  it('offers no Minimum Level above the writer’s own, keeping a stored one', async () => {
+    const user = userEvent.setup();
+    api.writeGroups = [IT];
+    api.level = 2;
+    api.forms.set(6, {
+      ...ANSWERED,
+      id: 6,
+      groupId: IT.id,
+      organization: false,
+      groupName: 'IT',
+      minLevel: 5,
+    });
+    open('/administrare/formulare/6');
+    const level = await screen.findByRole('combobox', { name: 'Nivel minim' });
+    await user.click(level);
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['Recrut', 'Voluntar', 'Voluntar Activ', 'BCE']);
+    await user.keyboard('{Escape}');
+  });
+
+  it('asks for the copy’s Group when the writer writes in several, the original’s first', async () => {
+    const user = userEvent.setup();
+    api.writeGroups = [ORG, IT];
+    api.act.mockResolvedValue(9);
+    api.forms.set(9, { ...ANSWERED, id: 9, title: 'Copie' });
+    api.locked = new Set([ANSWERED.id]);
+    open('/administrare/formulare/5');
+    await user.click(await screen.findByRole('button', { name: 'Duplică' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Duplici formularul „Feedback după eveniment”?',
+    });
+    const field = within(dialog).getByRole('combobox', {
+      name: 'Grupul copiei',
+    });
+    expect(field).toHaveTextContent('OSUBB');
+    await chooseOption(user, field, 'IT');
+    await user.click(within(dialog).getByRole('button', { name: 'Duplică' }));
+    await waitFor(() =>
+      expect(api.act).toHaveBeenCalledWith({
+        action: 'duplicate',
+        formId: 5,
+        groupId: IT.id,
+      }),
+    );
+    await waitFor(() =>
+      expect(window.location.pathname).toBe('/administrare/formulare/9'),
+    );
+  });
+
+  it('waits for a states read on its way rather than call a just-created Form someone else’s', async () => {
+    api.notWritten = new Set([ANSWERED.id]);
+    api.statesFetching = true;
+    open('/administrare/formulare/5');
+    expect(
+      await screen.findByRole('status', { name: /Se încarcă formularul/ }),
+    ).toBeVisible();
+    expect(document.querySelector('[data-slot="form-not-yours"]')).toBeNull();
+  });
+
+  it('opens a Form the viewer reads but does not write as a notice, not an editor', async () => {
+    api.notWritten = new Set([ANSWERED.id]);
+    api.forms.set(ANSWERED.id, {
+      ...ANSWERED,
+      groupId: PR.id,
+      groupName: 'PR',
+      organization: false,
+    });
+    open('/administrare/formulare/5');
+    expect(
+      await screen.findByText(
+        'Formularul e al grupului PR. Îl pot schimba doar conducerea grupului, BC și Moderatorul.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('textbox', { name: 'Titlu' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Salvează' })).toBeNull();
   });
 });

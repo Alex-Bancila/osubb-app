@@ -870,10 +870,8 @@ const REASON_COPY = new Map<string, string>([
     'invalid_option_id',
     'Formularul s-a schimbat între timp. Reîncarcă pagina.',
   ],
-  [
-    'group_has_form_instances',
-    'Grupul nu poate fi șters definitiv: pe un anunț, un eveniment sau o resursă din el a fost pus un formular, iar răspunsurile rămân. Îl poți arhiva.',
-  ],
+  // R69 (#1270): the editor's Grup field, before anything is sent.
+  ['form_group_required', 'Alege grupul formularului.'],
   /* ---- Forms (R67, #1233): placing, answering, stopping, deleting Responses ---- */
   // R69 (#1269): placing a Group's Form, or moving the item that holds it,
   // outside that Group and the Groups below it.
@@ -1138,7 +1136,39 @@ export function reasonCopy(reason: string | undefined): string | undefined {
  * snake_case string never escapes this function.
  */
 export function commandErrorMessage(error: unknown, fallback: string): string {
-  return reasonCopy(commandReason(error)) ?? fallback;
+  const reason = commandReason(error);
+  return detailedCopy(reason, error) ?? reasonCopy(reason) ?? fallback;
+}
+
+/** A refusal's DETAIL as an object, when it is JSON. */
+function refusalDetail(error: unknown): Record<string, unknown> {
+  const details = (error as { details?: unknown } | null)?.details;
+  if (typeof details !== 'string') return {};
+  try {
+    const parsed: unknown = JSON.parse(details);
+    return parsed !== null &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Copy that names what the refusal's DETAIL names. R69 (#1270): the Form
+ * outside its Group's reach, by its title (`{form_id, title}`).
+ */
+function detailedCopy(
+  reason: string | undefined,
+  error: unknown,
+): string | undefined {
+  if (reason !== 'form_outside_group') return;
+  const { title } = refusalDetail(error);
+  return typeof title === 'string' && title !== ''
+    ? `Formularul „${title}” aparține altui grup și poate fi folosit doar în grupul lui și în grupurile de sub el.`
+    : undefined;
 }
 
 /**
