@@ -619,12 +619,13 @@ export default function App() {
               </DeferredRoute>
             }
           />
-          {/* R67: writing a Form, BC and the Moderator only (live level
-                ≥ 6, as `create_form` and `update_form` ask). */}
+          {/* R67, R69: writing a Form, for anyone who writes in a Group
+                (`managesAnyGroup`, BC and the Moderator included); the
+                server decides each Form again (`form_states`). */}
           <Route
             path="/administrare/formulare/nou"
             element={
-              <RequireCapability capability="manageRoles">
+              <RequireCapability capability="managesAnyGroup">
                 <DeferredRoute>
                   <FormEditorScreen />
                 </DeferredRoute>
@@ -634,7 +635,7 @@ export default function App() {
           <Route
             path="/administrare/formulare/:formId"
             element={
-              <RequireCapability capability="manageRoles">
+              <RequireCapability capability="managesAnyGroup">
                 <DeferredRoute>
                   <FormEditorScreen />
                 </DeferredRoute>

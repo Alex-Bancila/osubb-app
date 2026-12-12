@@ -142,6 +142,7 @@ vi.mock('../../queries/form-answers', () => ({
 }));
 vi.mock('../../queries/forms', () => ({
   useForms: () => ({ data: [], isPending: false, isError: false }),
+  useFormStates: () => ({ data: undefined }),
 }));
 
 import AnnouncementsScreen from './AnnouncementsScreen';

@@ -462,6 +462,9 @@ export const keys = {
       ['forms', 'states', { viewerId }] as const,
     detail: (formId: number, viewerId: string | undefined) =>
       ['forms', 'detail', formId, { viewerId }] as const,
+    /* R69 (#1270): one Form's Group, for copy that names its readers. */
+    group: (formId: number, viewerId: string | undefined) =>
+      ['forms', 'group', formId, { viewerId }] as const,
     /* R67 (#1235): the locuri the viewer reads (`form_instance_list`), one
        loc as its page needs it, its counts, its Responses and open answers.
        All under `['forms']`, so an answer arriving moves them (live). */

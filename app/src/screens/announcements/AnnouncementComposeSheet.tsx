@@ -324,6 +324,8 @@ export default function AnnouncementComposeSheet({
                 onChange={(formId) =>
                   setDraft((current) => ({ ...current, formId }))
                 }
+                // R69: only Forms within the Group of origin's reach.
+                group={chosenOrigin ?? null}
               />
             }
           />

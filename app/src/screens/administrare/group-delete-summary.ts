@@ -10,6 +10,23 @@ export type GroupsListState = { receipt?: string };
  * The preview's non-zero counts as sentences, in the order a member weighs
  * them: structure, work and points, then everything else (#1017).
  */
+/**
+ * What happens to the subtree's Forms (R69 decision 6): they move up, each
+ * with all its Responses, and so do the locuri its items leave behind. They
+ * never block the delete. `null` when there is nothing to say.
+ */
+export function groupFormsMove(preview: GroupDeletePreview): string | null {
+  const to = preview.formsMoveTo?.name;
+  if (preview.forms > 0)
+    return to
+      ? `${countLabel(preview.forms, 'formular', 'formulare')} se mută în ${to}, cu toate răspunsurile.`
+      : `${countLabel(preview.forms, 'formular', 'formulare')} se mută în grupul de deasupra, cu toate răspunsurile.`;
+  // Other Groups' Forms placed here keep their answers with their writers.
+  if (preview.formInstances > 0)
+    return 'Răspunsurile la formularele puse pe conținutul lui rămân.';
+  return null;
+}
+
 export function groupDeleteItems(preview: GroupDeletePreview): string[] {
   const items: string[] = [];
   if (preview.subgroups > 0)

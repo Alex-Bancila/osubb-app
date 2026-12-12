@@ -5,10 +5,7 @@ import {
   DeleteForGoodDialog,
   type DeleteDialogControls,
 } from '../../components/delete-for-good/DeleteForGoodDialog';
-import {
-  countLabel,
-  NO_UNDO,
-} from '../../components/delete-for-good/delete-text';
+import { NO_UNDO } from '../../components/delete-for-good/delete-text';
 import { Button } from '../../components/ui/button';
 import { DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
@@ -21,6 +18,7 @@ import {
 import type { AdminGroup } from '../../queries/groups-admin';
 import {
   groupDeleteItems,
+  groupFormsMove,
   GROUPS_LIST_PATH,
   type GroupsListState,
 } from './group-delete-summary';
@@ -106,11 +104,7 @@ function GroupDeleteBody({
       controls.setBusy(false);
       const { reason, message } = describeFailure(failure, FAILED);
       // Content arrived since the preview: read it again before deciding.
-      if (
-        reason === 'group_not_empty' ||
-        reason === 'group_protected' ||
-        reason === 'group_has_form_instances'
-      )
+      if (reason === 'group_not_empty' || reason === 'group_protected')
         void preview.refetch();
       setError({ text: message, openWork: false });
     }
@@ -211,25 +205,9 @@ function GroupDeleteBody({
       </>
     );
 
-  // #1232: a Form placed on the subtree's items keeps the Group, in either
-  // mode (`group_has_form_instances`): its Responses outlive the item
-  // (R67 decision 11). Archiving is still allowed.
-  if (preview.data.formInstances > 0)
-    return (
-      <>
-        <DialogDescription>
-          {`${group.name} nu poate fi șters definitiv: pe anunțurile, evenimentele sau resursele lui a fost pus un formular în ${countLabel(preview.data.formInstances, 'loc', 'locuri')}, iar răspunsurile rămân.`}
-          {onArchive ? ' Îl poți arhiva.' + ARCHIVE_COST : ''}
-        </DialogDescription>
-        {errorLine}
-        <DialogFooter>
-          {keepButton}
-          {archiveButton}
-        </DialogFooter>
-      </>
-    );
-
   const items = groupDeleteItems(preview.data);
+  // R69 decision 6: the Forms move up with their Responses, never blocking.
+  const formsMove = groupFormsMove(preview.data);
   const nameMatches = typed.trim() === group.name;
   return (
     <form onSubmit={deleteAll} noValidate className="grid gap-4">
@@ -248,6 +226,11 @@ function GroupDeleteBody({
             {onArchive ? ARCHIVE_COST : ''}
           </p>
         </>
+      )}
+      {formsMove && (
+        <p data-slot="forms-move" className="m-0 text-sm">
+          {formsMove}
+        </p>
       )}
       <div className="grid gap-1.5">
         <label htmlFor={inputId} className="text-sm font-medium">

@@ -463,7 +463,6 @@ it.each([
   'duplicate_option_label',
   'invalid_question_id',
   'invalid_option_id',
-  'group_has_form_instances',
   // R69 (#1269): Group Forms.
   'form_group_locked',
   'form_min_level_above_actor',
@@ -757,4 +756,27 @@ it('lists as unseen only reasons a live command raises and that have no copy (#1
     knownReasons().has(reason),
   );
   expect({ stale, overlap }).toEqual({ stale: [], overlap: [] });
+});
+
+it('names the Form a Group’s reach refuses, from the refusal’s DETAIL (R69, #1270)', () => {
+  const refusal = {
+    code: 'PT409',
+    message: 'form_outside_group',
+    details: JSON.stringify({ form_id: 4, title: 'Feedback IT' }),
+  };
+  expect(commandErrorMessage(refusal, 'fallback')).toBe(
+    'Formularul „Feedback IT” aparține altui grup și poate fi folosit doar în grupul lui și în grupurile de sub el.',
+  );
+  // A CommandError keeps the named copy and the reason.
+  expect(describeFailure(new CommandError(refusal, 'x'), 'y')).toEqual({
+    reason: 'form_outside_group',
+    message:
+      'Formularul „Feedback IT” aparține altui grup și poate fi folosit doar în grupul lui și în grupurile de sub el.',
+  });
+  // No readable DETAIL: the plain copy, never the raw JSON.
+  for (const details of [undefined, 'not json', '[1]', '{"title":""}']) {
+    const plain = commandErrorMessage({ ...refusal, details }, 'fallback');
+    expect(plain).toBe(reasonCopy('form_outside_group'));
+    expect(plain).not.toMatch(/[{}_]/);
+  }
 });

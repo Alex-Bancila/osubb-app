@@ -18,7 +18,7 @@ vi.mock('../../queries/delete-for-good', async (original) => ({
   useDeleteGroup: () => ({ mutateAsync: state.deleteAsync, isPending: false }),
 }));
 import { GroupDeleteDialog } from './GroupDeleteDialog';
-import { groupDeleteItems } from './group-delete-summary';
+import { groupDeleteItems, groupFormsMove } from './group-delete-summary';
 
 const EMPTY: GroupDeletePreview = {
   subgroups: 0,
@@ -34,6 +34,8 @@ const EMPTY: GroupDeletePreview = {
   requests: 0,
   resources: 0,
   formInstances: 0,
+  forms: 0,
+  formsMoveTo: null,
   protected: false,
 };
 const FULL: GroupDeletePreview = {
@@ -247,20 +249,43 @@ it('says a protected Group cannot be deleted and offers only Păstrează -- arch
   expect(within(dialog).queryByRole('textbox')).toBeNull();
 });
 
-it('keeps a Group holding a Form Instance: no delete in either mode, archiving offered (#1232)', async () => {
-  preview({ ...FULL, formInstances: 3 });
+it('deletes a Group holding Forms, saying they move up with their answers (R69 decision 6)', async () => {
+  state.deleteAsync.mockResolvedValue(undefined);
+  preview({
+    ...FULL,
+    formInstances: 3,
+    forms: 2,
+    formsMoveTo: { id: 1, name: 'Organizația' },
+  });
   const user = userEvent.setup();
   show();
   const dialog = await open(user);
-  expect(dialog).toHaveAccessibleDescription(
-    'Logistică nu poate fi șters definitiv: pe anunțurile, evenimentele sau resursele lui a fost pus un formular în 3 locuri, iar răspunsurile rămân. Îl poți arhiva. Arhivarea păstrează istoricul, dar anulează evenimentele viitoare ale grupului și respinge cererile de înscriere în așteptare; dezarhivarea nu le readuce.',
+  const move = dialog.querySelector('[data-slot="forms-move"]');
+  expect(move).toHaveTextContent(
+    '2 formulare se mută în Organizația, cu toate răspunsurile.',
   );
-  expect(within(dialog).queryByRole('textbox')).toBeNull();
-  expect(
-    within(dialog).queryByRole('button', { name: 'Șterge tot' }),
-  ).toBeNull();
-  await user.click(within(dialog).getByRole('button', { name: 'Arhivează' }));
-  expect(archive).toHaveBeenCalledTimes(1);
+  // Nothing blocks the delete any more: the confirmation is the usual one.
+  await user.type(
+    within(dialog).getByLabelText('Scrie „Logistică” ca să confirmi'),
+    'Logistică',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Șterge tot' }));
+  await waitFor(() => expect(state.deleteAsync).toHaveBeenCalledTimes(1));
+});
+
+it('says only that the answers stay when the Group holds other Groups’ Forms, and nothing when it holds none', async () => {
+  preview({ ...EMPTY, formInstances: 3 });
+  const user = userEvent.setup();
+  show();
+  const dialog = await open(user);
+  expect(dialog.querySelector('[data-slot="forms-move"]')).toHaveTextContent(
+    'Răspunsurile la formularele puse pe conținutul lui rămân.',
+  );
+  expect(dialog).not.toHaveTextContent('se mută');
+  expect(groupFormsMove({ ...EMPTY, forms: 1, formsMoveTo: null })).toBe(
+    '1 formular se mută în grupul de deasupra, cu toate răspunsurile.',
+  );
+  expect(groupFormsMove(EMPTY)).toBeNull();
 });
 
 it('reads the preview again when the server says the Group changed', async () => {

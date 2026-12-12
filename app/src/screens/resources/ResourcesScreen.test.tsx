@@ -82,6 +82,14 @@ vi.mock('../../queries/my-groups', () => ({
 }));
 vi.mock('../../queries/forms', () => ({
   useForms: () => ({ data: api.forms, isPending: false, isError: false }),
+  useFormStates: () => ({ data: undefined }),
+  // R69: the deleted Resource's Form is the Organization's.
+  useFormGroup: (formId: number | null) => ({
+    data:
+      formId === null
+        ? undefined
+        : { groupId: 1, groupName: 'Organizația', organization: true },
+  }),
 }));
 vi.mock('../../queries/group-preferences', () => ({
   usePreferredGroupsData: () => ({ muted: api.muted, memberId: 'me' }),
@@ -196,6 +204,9 @@ function form(id: number, title: string, extra: Partial<FormSummary> = {}) {
     archivedAt: null,
     updatedAt: '2026-12-01T10:00:00Z',
     questionCount: 3,
+    groupId: 1,
+    groupName: 'Organizația',
+    organization: true,
     ...extra,
   } satisfies FormSummary;
 }
@@ -686,7 +697,7 @@ describe('Resurse for a Group Manager', () => {
     expect(dialog).toHaveTextContent(
       '„Feedback după training” dispare din Resurse pentru toți.',
     );
-    expect(dialog).toHaveTextContent('rămân doar pentru BC și Moderator');
+    expect(dialog).toHaveTextContent('le citesc doar BC și Moderatorul');
     // Renunță deletes nothing.
     await user.click(within(dialog).getByRole('button', { name: 'Renunță' }));
     expect(calls('delete_resource')).toEqual([]);

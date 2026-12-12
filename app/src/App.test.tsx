@@ -440,32 +440,38 @@ describe('route guards', () => {
     },
   );
 
-  it('opens Formulare to BC and to a Group Role, and writing a Form to BC and the Moderator only (R67, #1234)', async () => {
+  it('opens Formulare and the Form editor to BC and to a Group Role (R67 #1234, R69 #1270)', async () => {
     auth.useAuth.mockReturnValue(member);
-    // BC (or the Moderator): the tab and the editor, new or saved.
-    grant('administer', 'manageRoles');
-    for (const path of [
-      '/administrare/formulare',
-      '/administrare/formulare/nou',
-      '/administrare/formulare/7',
-    ]) {
-      window.history.pushState({}, '', path);
-      const view = render(<App />);
-      expect(
-        await screen.findByRole('heading', {
-          name:
-            path === '/administrare/formulare'
-              ? 'Formulare tab'
-              : 'Form editor screen',
-        }),
-      ).toBeVisible();
-      expect(window.location.pathname).toBe(path);
-      view.unmount();
-    }
+    // BC (or the Moderator), whose level counts as leading every Group, and
+    // a Group Manager or Responsible (R69): the tab and the editor, new or
+    // saved. The editor itself says whose Form it is.
+    for (const roles of [
+      ['administer', 'manageRoles', 'managesAnyGroup'],
+      ['administer', 'managesAnyGroup'],
+    ] as const)
+      for (const path of [
+        '/administrare/formulare',
+        '/administrare/formulare/nou',
+        '/administrare/formulare/7',
+      ]) {
+        grant(...roles);
+        window.history.pushState({}, '', path);
+        const view = render(<App />);
+        expect(
+          await screen.findByRole('heading', {
+            name:
+              path === '/administrare/formulare'
+                ? 'Formulare tab'
+                : 'Form editor screen',
+          }),
+        ).toBeVisible();
+        expect(window.location.pathname).toBe(path);
+        view.unmount();
+      }
 
-    // A Group Manager sees the list but writes nothing: the editor sends
-    // them home, even typed into the address bar.
-    grant('administer', 'managesAnyGroup');
+    // Administrare without a Group Role (the Deals team): no editor, even
+    // typed into the address bar.
+    grant('administer', 'manageDeals');
     for (const path of [
       '/administrare/formulare/nou',
       '/administrare/formulare/7',

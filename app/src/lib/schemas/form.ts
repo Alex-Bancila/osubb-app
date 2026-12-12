@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { GROUP_MINIMUM_LEVELS } from '../minimum-level';
 import { emptyToNull, trimText } from '../normalize';
-import { optionalText, requiredText } from './text';
+import { isId, optionalText, requiredText } from './text';
 
 /**
  * A Form as `create_form` / `update_form` accept it (R67, #1232): a title of
@@ -15,6 +15,8 @@ import { optionalText, requiredText } from './text';
  * The draft keeps what a type does not use (a choice question's options while
  * it is a scale, say), so switching back loses nothing; the parsed value is
  * the command's shape, with only what the type uses.
+ *
+ * R69 (#1269): a Form also belongs to a Group, one its writer writes in.
  */
 
 export const QUESTION_TYPES = [
@@ -142,6 +144,7 @@ const questionSchema = z
   }));
 
 export const formSchema = z.object({
+  groupId: z.number().nullable().refine(isId, 'form_group_required'),
   title: requiredText({
     required: 'title_required',
     min: 3,
@@ -174,6 +177,12 @@ export type QuestionPayload = FormValues['questions'][number];
 
 /** Where each reason the Form commands (or this schema) raise is shown. */
 export const fieldForReason: Readonly<Record<string, string>> = {
+  // R69 (#1269): the Group, and what the server says about it.
+  form_group_required: 'groupId',
+  form_group_locked: 'groupId',
+  form_manage_forbidden: 'groupId',
+  group_archived: 'groupId',
+  form_min_level_above_actor: 'minLevel',
   title_required: 'title',
   title_too_short: 'title',
   title_too_long: 'title',

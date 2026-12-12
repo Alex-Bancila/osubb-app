@@ -227,6 +227,7 @@ export const fieldForReason: Readonly<Record<string, keyof EventFormValues>> = {
   single_form_not_allowed_for_event: 'presenceFormId',
   form_not_found: 'presenceFormId',
   form_archived: 'presenceFormId',
+  form_outside_group: 'presenceFormId',
   presence_points_incomplete: 'presenceDifficulty',
   invalid_difficulty: 'presenceDifficulty',
   invalid_rating: 'presenceRating',

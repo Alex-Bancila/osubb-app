@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type DragEvent,
   type FormEvent,
 } from 'react';
@@ -33,6 +34,7 @@ import {
 } from '../../../components/ui/radio-group';
 import { Toast } from '../../../components/ui/toast';
 import { Select } from '../../../components/ui/select';
+import { useAuth } from '../../../lib/auth';
 import { describeFailure } from '../../../lib/command-reasons';
 import { MINIMUM_LEVEL_LADDER } from '../../../lib/minimum-level';
 import {
@@ -53,6 +55,7 @@ import {
   type WordingChange,
 } from '../../../queries/forms';
 import { useFormInstances } from '../../../queries/form-answers';
+import type { Group } from '../../../queries/reference';
 import { formResponsesPath, locToRead } from '../../forms/form-paths';
 import {
   copyQuestion,
@@ -65,22 +68,36 @@ import {
   type FormDraft,
   type QuestionDraft,
 } from './form-draft';
+import { FormDuplicateDialog } from './FormDuplicateDialog';
+import {
+  formGroupLabel,
+  formGroupName,
+  useFormWriteGroups,
+} from './form-groups';
 import {
   COPY_RECEIPT,
   formEditorPath,
+  formReaders,
   FORMULARE_PATH,
-  INSTANCE_MODE_HINT,
-  INSTANCE_MODE_LABEL,
+  instanceModeHint,
+  instanceModeLabel,
   useReceipt,
   type FormulareState,
 } from './form-text';
 import { QuestionCard, SheetCard, type DragHandlers } from './QuestionCard';
 import { useLeaveGuard } from './use-leave-guard';
 
-const LEVEL_OPTIONS = MINIMUM_LEVEL_LADDER.map((rung) => ({
-  value: String(rung.level),
-  label: rung.label,
-}));
+/**
+ * The Minimum Levels a writer may set: none above their own (R69 decision
+ * 2; the Moderator is exempt), and the stored one, which stays while they
+ * leave it alone (#1269).
+ */
+function levelOptions(actorLevel: number, stored: number | null) {
+  return MINIMUM_LEVEL_LADDER.filter(
+    (rung) =>
+      actorLevel >= 9 || rung.level <= actorLevel || rung.level === stored,
+  ).map((rung) => ({ value: String(rung.level), label: rung.label }));
+}
 
 const CREATE_FAILED = 'Nu am putut crea formularul. Reîncearcă.';
 const SAVE_FAILED = 'Nu am putut salva formularul. Reîncearcă.';
@@ -111,9 +128,13 @@ function historyByQuestion(
  * Writing a Form (R67 §D page 2, Direction 1): one page of cards — the
  * title and description, the settings (the kind, which changes until the
  * Form is placed or answered, #1231, and the Minimum Level), then a card per
- * question — saved whole by `create_form` or `update_form`. BC and the
- * Moderator only (the route asks `manageRoles`; the server asks live level
- * ≥ 6 again). Once the Form has a loc, Răspunsuri opens its newest one.
+ * question — saved whole by `create_form` or `update_form`. A Form belongs
+ * to a Group (R69): its writers are that Group's Managers and Responsibles,
+ * those above them, BC and the Moderator. The route asks `managesAnyGroup`
+ * (BC+ included); a Form the viewer does not write (no `form_states` row,
+ * the server's sign) opens as a notice, not an editor. The Grup field lists
+ * the Groups the writer writes in and locks with the kind. Once the Form
+ * has a loc, Răspunsuri opens its newest one.
  *
  * Once the Form has a Response it is locked (decision 10): the page says why
  * and offers Duplică, and only the words can change. A question reworded
@@ -125,6 +146,16 @@ export default function FormEditorScreen() {
   const editing = param !== undefined;
   const form = useForm(formId);
   const states = useFormStates(formId !== null);
+  const writeGroups = useFormWriteGroups();
+
+  // The Group is preselected when there is only one: the page waits for the
+  // Groups the writer writes in before it starts the draft.
+  if (!writeGroups.known)
+    return (
+      <Page aria-label="Formular">
+        <Loading variant="page" label="Se încarcă formularul…" />
+      </Page>
+    );
 
   if (!editing)
     return (
@@ -134,6 +165,8 @@ export default function FormEditorScreen() {
         locked={false}
         inUse={false}
         reload={null}
+        writeGroups={writeGroups.groups}
+        groupsById={writeGroups.byId}
       />
     );
 
@@ -177,12 +210,27 @@ export default function FormEditorScreen() {
       </Page>
     );
 
+  const state = states.data?.get(formId);
+  // Read but not written (R69): the server answers no state for it.
+  if (state === undefined)
+    return (
+      <Page>
+        <BackToFormulare />
+        <PageHeader title={form.data.title} />
+        <p role="status" className="m-0" data-slot="form-not-yours">
+          {`${formOwner(form.data)} Îl pot schimba doar ${formReaders(form.data.organization)}.`}
+        </p>
+      </Page>
+    );
+
   return (
     <FormEditor
       key={formId}
       form={form.data}
-      locked={states.data?.get(formId)?.locked === true}
-      inUse={states.data?.get(formId)?.inUse === true}
+      locked={state.locked}
+      inUse={state.inUse}
+      writeGroups={writeGroups.groups}
+      groupsById={writeGroups.byId}
       reload={async () => {
         // A failed read keeps the last data it had: that is not what was
         // stored, so it does not count as reading the save back.
@@ -198,6 +246,8 @@ function FormEditor({
   locked,
   inUse,
   reload,
+  writeGroups,
+  groupsById,
 }: {
   /** The saved Form; `null` while a new one is written. */
   form: FormDetail | null;
@@ -207,6 +257,10 @@ function FormEditor({
   inUse: boolean;
   /** Reads the saved Form again, after a save. */
   reload: (() => Promise<FormDetail | null>) | null;
+  /** The Groups the writer writes Forms in (R69), in tree order. */
+  writeGroups: readonly Group[];
+  /** Every Group the viewer reads, to name the Form's own. */
+  groupsById: ReadonlyMap<number, Group> | undefined;
 }) {
   const formElementId = useId();
   const location = useLocation();
@@ -214,9 +268,16 @@ function FormEditor({
   const coarse = useCoarsePointer();
   const save = useSaveForm();
   const action = useFormAction();
+  const actorLevel = useAuth().claims?.member_level ?? 0;
   const [draft, setDraft] = useState<FormDraft>(() =>
-    form ? draftFromForm(form) : emptyDraft(),
+    form
+      ? draftFromForm(form)
+      : emptyDraft(
+          writeGroups.length === 1 ? (writeGroups[0]?.id ?? null) : null,
+        ),
   );
+  const [duplicating, setDuplicating] = useState(false);
+  const duplicateTrigger = useRef<HTMLElement | null>(null);
   const [saved, setSaved] = useState(() => fingerprint(draft));
   const [history, setHistory] = useState(() => historyByQuestion(form));
   const [receipt, setReceipt] = useState<string | null>(opened);
@@ -230,17 +291,31 @@ function FormEditor({
   const kindFixed: KindFixed | null =
     form === null ? null : locked ? 'answered' : inUse ? 'placed' : null;
   const storedKind = form?.instanceMode;
+  // The Group changes in the kind's window (R69 decision 4). Editing, the
+  // Form's own Group stays on offer even where the browser does not count
+  // it among the writer's: the field never silently empties.
+  const ownGroup = form ? groupsById?.get(form.groupId) : undefined;
+  const groupChoices =
+    ownGroup && !writeGroups.some((group) => group.id === ownGroup.id)
+      ? [ownGroup, ...writeGroups]
+      : writeGroups;
+  const chosenGroup =
+    draft.groupId === null ? undefined : groupsById?.get(draft.groupId);
+  // Who reads a single set, by the chosen Group; a saved Form's own read.
+  const organization =
+    chosenGroup?.is_organization ??
+    (form !== null && draft.groupId === form.groupId && form.organization);
   // One value per draft: a message stays while the value it judged is the
   // same one, and a list (the questions, a question's options) is judged by
   // identity.
   const input = useMemo(
     () =>
       formInput(
-        kindFixed && storedKind
-          ? { ...draft, instanceMode: storedKind }
+        kindFixed && form
+          ? { ...draft, instanceMode: form.instanceMode, groupId: form.groupId }
           : draft,
       ),
-    [draft, kindFixed, storedKind],
+    [draft, kindFixed, form],
   );
   const validation = useFormValidation(formSchema, input, fieldForReason);
   const busy = save.isPending || action.isPending;
@@ -311,19 +386,29 @@ function FormEditor({
     }
   }
 
-  function duplicate() {
+  function openCopy(copyId: number) {
+    const state: FormulareState = { receipt: COPY_RECEIPT };
+    guard.leave(formEditorPath(copyId), { state });
+  }
+
+  function duplicate(trigger: HTMLElement | null) {
     if (!form) return;
     guard.confirm(() => {
       setFailure(null);
+      // R69: the copy's Group is asked of whoever writes in several.
+      if (writeGroups.length !== 1) {
+        duplicateTrigger.current = trigger;
+        setDuplicating(true);
+        return;
+      }
       action.mutate(
-        { action: 'duplicate', formId: form.id },
         {
-          onSuccess: (copyId) => {
-            const state: FormulareState = {
-              receipt: COPY_RECEIPT,
-            };
-            guard.leave(formEditorPath(copyId), { state });
-          },
+          action: 'duplicate',
+          formId: form.id,
+          groupId: writeGroups[0]?.id,
+        },
+        {
+          onSuccess: openCopy,
           onError: (error) =>
             setFailure(
               describeFailure(
@@ -440,7 +525,7 @@ function FormEditor({
               size="sm"
               className="justify-self-start"
               disabled={busy}
-              onClick={duplicate}
+              onClick={(event) => duplicate(event.currentTarget)}
             >
               <Copy aria-hidden="true" />
               Duplică
@@ -495,9 +580,26 @@ function FormEditor({
         </SheetCard>
 
         <SheetCard className="grid gap-5">
+          <GroupField
+            id={`${formElementId}-group`}
+            value={draft.groupId}
+            choices={groupChoices}
+            fixed={kindFixed}
+            fixedName={
+              form
+                ? ownGroup
+                  ? formGroupName(ownGroup)
+                  : formGroupLabel(form)
+                : null
+            }
+            field={validation.field('groupId', `${formElementId}-group-hint`)}
+            error={validation.errorProps('groupId')}
+            onChange={(groupId) => update({ groupId })}
+          />
           <KindField
             draft={draft}
             fixed={kindFixed}
+            organization={organization}
             storedKind={storedKind ?? null}
             slot={validation.slot('instanceMode')}
             error={validation.errorProps('instanceMode')}
@@ -515,16 +617,17 @@ function FormEditor({
                 label="Despre nivelul minim"
                 id={`${formElementId}-level-hint`}
               >
-                Cine are un rol într-un grup și e cel puțin la acest nivel vede
-                formularul și îl poate pune pe un anunț, un eveniment sau o
-                resursă. Cine răspunde ține de locul unde e pus.
+                Cine are un rol în grupul formularului sau sub el și e cel puțin
+                la acest nivel vede formularul și îl poate pune pe un anunț, un
+                eveniment sau o resursă de acolo. Un formular OSUBB se poate
+                pune oriunde. Cine răspunde ține de locul unde e pus.
               </InfoHint>
             </div>
             <Select
               {...validation.field('minLevel', `${formElementId}-level-hint`)}
               id={`${formElementId}-level`}
               value={String(draft.minLevel)}
-              options={LEVEL_OPTIONS}
+              options={levelOptions(actorLevel, form?.minLevel ?? null)}
               disabled={locked}
               onValueChange={(level) => update({ minLevel: Number(level) })}
             />
@@ -608,6 +711,18 @@ function FormEditor({
         <Toast onClose={() => setReceipt(null)}>{receipt}</Toast>
       )}
 
+      {form && (
+        <FormDuplicateDialog
+          form={duplicating ? form : null}
+          groups={writeGroups}
+          onOpenChange={(open) => {
+            if (!open) setDuplicating(false);
+          }}
+          returnFocus={() => duplicateTrigger.current}
+          onDuplicated={openCopy}
+        />
+      )}
+
       {guard.dialog}
     </Page>
   );
@@ -631,6 +746,7 @@ const KIND_FIXED_REASON: Record<KindFixed, string> = {
 function KindField({
   draft,
   fixed,
+  organization,
   storedKind,
   slot,
   error,
@@ -638,6 +754,8 @@ function KindField({
 }: {
   draft: FormDraft;
   fixed: KindFixed | null;
+  /** The chosen Group is the Organization Group: a single set is BC's. */
+  organization: boolean;
   /** The saved Form's kind; `null` for a new Form. */
   storedKind: InstanceMode | null;
   slot: { ref: (element: HTMLElement | null) => void };
@@ -659,8 +777,8 @@ function KindField({
           data-slot="form-kind"
           className="m-0 rounded-md bg-muted px-3 py-2.5 text-sm"
         >
-          <strong>{INSTANCE_MODE_LABEL[storedKind]}.</strong>{' '}
-          {INSTANCE_MODE_HINT[storedKind]}
+          <strong>{instanceModeLabel(storedKind, organization)}.</strong>{' '}
+          {instanceModeHint(storedKind, organization)}
         </p>
       </div>
     );
@@ -690,18 +808,102 @@ function KindField({
             />
             <span className="grid gap-0.5 text-sm">
               <span id={`${optionId}-${mode}-label`} className="font-medium">
-                {INSTANCE_MODE_LABEL[mode]}
+                {instanceModeLabel(mode, organization)}
               </span>
               <span
                 id={`${optionId}-${mode}-hint`}
                 className="text-muted-foreground"
               >
-                {INSTANCE_MODE_HINT[mode]}
+                {instanceModeHint(mode, organization)}
               </span>
             </span>
           </RadioCard>
         ))}
       </RadioGroup>
+      <FieldError {...error} />
+    </div>
+  );
+}
+
+/** Whose Form a reader opened (R69): its Group, by name where it is read. */
+function formOwner(form: { groupName: string | null; organization: boolean }) {
+  if (form.organization) return 'Formularul e al OSUBB.';
+  return form.groupName
+    ? `Formularul e al grupului ${form.groupName}.`
+    : 'Formularul aparține altui grup.';
+}
+
+/**
+ * **Grup** (R69, #1270): the Groups the writer writes Forms in, the
+ * Organization Group (OSUBB) for BC and the Moderator only. It changes in
+ * the kind's window and then shows fixed, with the kind's reason
+ * (decision 4); the server checks both Groups again.
+ */
+function GroupField({
+  id,
+  value,
+  choices,
+  fixed,
+  fixedName,
+  field,
+  error,
+  onChange,
+}: {
+  id: string;
+  value: number | null;
+  choices: readonly Group[];
+  fixed: KindFixed | null;
+  /** The saved Form's Group as it is named; `null` for a new Form. */
+  fixedName: string | null;
+  /** The validation's props for the Select, the hint among its descriptions. */
+  field: Omit<
+    ComponentProps<typeof Select>,
+    'value' | 'options' | 'onValueChange'
+  >;
+  error: { id: string; children: string | undefined };
+  onChange: (groupId: number) => void;
+}) {
+  if (fixed && fixedName !== null)
+    return (
+      <div className="grid gap-2" data-slot="form-group-fixed">
+        <p className="m-0 text-sm font-semibold">
+          Grup{' '}
+          <span className="font-normal text-muted-foreground">
+            · {KIND_FIXED_REASON[fixed]}
+          </span>
+        </p>
+        <p className="m-0 rounded-md bg-muted px-3 py-2.5 text-sm">
+          {fixedName}
+        </p>
+      </div>
+    );
+  return (
+    <div className="grid gap-1.5 sm:max-w-xs">
+      <div className="flex items-center gap-1">
+        <label htmlFor={id} className="text-sm font-semibold">
+          Grup
+        </label>
+        <InfoHint label="Despre grupul formularului" id={`${id}-hint`}>
+          Formularul îl scriu conducerea grupului și a grupurilor de deasupra
+          lui, BC și Moderatorul. Se pune doar în grupul lui și în grupurile de
+          sub el; un formular OSUBB, oriunde. Odată pus undeva, își păstrează
+          grupul.
+        </InfoHint>
+      </div>
+      <Select
+        {...field}
+        id={id}
+        name="group_id"
+        placeholder="Alege grupul"
+        value={value === null ? '' : String(value)}
+        options={choices.map((group) => ({
+          value: String(group.id),
+          label: formGroupName(group),
+        }))}
+        onValueChange={(next) => {
+          if (next !== '') onChange(Number(next));
+        }}
+      />
       <FieldError {...error} />
     </div>
   );

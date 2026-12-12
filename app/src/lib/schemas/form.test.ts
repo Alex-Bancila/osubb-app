@@ -23,6 +23,7 @@ function question(overrides: Partial<QuestionInput> = {}): QuestionInput {
 
 function form(overrides: Partial<FormInput> = {}): FormInput {
   return {
+    groupId: 1,
     title: 'Feedback după eveniment',
     description: '',
     instanceMode: 'separate',
@@ -70,6 +71,7 @@ describe('formSchema (R67, #1232 limits)', () => {
       }),
     );
     expect(parsed).toEqual({
+      groupId: 1,
       title: 'Sondaj',
       description: null,
       instanceMode: 'separate',
@@ -189,8 +191,20 @@ describe('formSchema (R67, #1232 limits)', () => {
   it('routes every Form reason the server raises to a field', () => {
     expectMapComplete(
       fieldForReason,
-      ['title', 'description', 'instanceMode', 'minLevel', 'questions'],
       [
+        'groupId',
+        'title',
+        'description',
+        'instanceMode',
+        'minLevel',
+        'questions',
+      ],
+      [
+        // R69 (#1269): the Group and what the server says about it.
+        'form_group_locked',
+        'form_manage_forbidden',
+        'group_archived',
+        'form_min_level_above_actor',
         'title_required',
         'title_too_short',
         'title_too_long',
@@ -211,5 +225,16 @@ describe('formSchema (R67, #1232 limits)', () => {
         'duplicate_option_label',
       ],
     );
+  });
+});
+
+describe('a Form’s Group (R69, #1270)', () => {
+  it('asks for a Group before anything is sent', () => {
+    const result = formSchema.safeParse(form({ groupId: null }));
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.message)).toContain(
+      'form_group_required',
+    );
+    expect(fieldForReason.form_group_required).toBe('groupId');
   });
 });

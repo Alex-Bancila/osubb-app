@@ -235,6 +235,7 @@ it('maps every reason an Event command raises to an Event field', () => {
       'single_form_not_allowed_for_event',
       'form_not_found',
       'form_archived',
+      'form_outside_group',
       'presence_points_forbidden',
     ],
   );

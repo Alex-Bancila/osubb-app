@@ -15,16 +15,18 @@ import {
   type FormSummary,
 } from '../../../queries/forms';
 import { ITEM_PAGE } from '../../forms/form-paths';
+import { formReaders } from './form-text';
 
 const FAILED = 'Nu am putut arhiva formularul. Reîncearcă.';
 
 /**
  * **Arhivează** on a Form (decision 11, amended 2026-12-04): the Form goes
  * into the archive with its Responses. Nothing can place it, none of its
- * locuri takes an answer, and only BC and the Moderator read its Responses,
- * until **Scoate din arhivă** brings it all back as it was. BC's state of
- * the Form (`form_states`) names the items still carrying it, since their
- * readers stop answering there.
+ * locuri takes an answer, and only its writers read its Responses (its
+ * Group's leadership, BC and the Moderator, R69 decision 5), until **Scoate
+ * din arhivă** brings it all back as it was. The writer's state of the Form
+ * (`form_states`) names the items still carrying it, since their readers
+ * stop answering there.
  */
 export function FormArchiveDialog({
   form,
@@ -72,9 +74,7 @@ export function FormArchiveDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogDescription>
-          Intră în arhivă cu răspunsurile lui: nu mai poate fi pus nicăieri,
-          nimeni nu-i mai răspunde și răspunsurile le citesc doar BC și
-          Moderatorul. Îl scoți oricând din arhivă, cu tot ce avea.
+          {`Intră în arhivă cu răspunsurile lui: nu mai poate fi pus nicăieri, nimeni nu-i mai răspunde și răspunsurile le citesc doar ${formReaders(form?.organization)}. Îl scoți oricând din arhivă, cu tot ce avea.`}
         </DialogDescription>
         {places.length > 0 && (
           <div className="grid gap-1.5 text-sm" data-slot="archive-places">

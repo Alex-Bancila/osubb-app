@@ -27,6 +27,8 @@ export type QuestionDraft = {
 };
 
 export type FormDraft = {
+  /** The Group the Form belongs to (R69); `null` until chosen. */
+  groupId: number | null;
   title: string;
   description: string;
   /** `''` until the author chooses: the kind is never changed afterwards. */
@@ -59,9 +61,13 @@ export function newQuestion(type: QuestionType = 'short_text'): QuestionDraft {
   };
 }
 
-/** A blank Form: one short-answer question, every reader from Recrut up. */
-export function emptyDraft(): FormDraft {
+/**
+ * A blank Form: one short-answer question, every reader from Recrut up, in
+ * `groupId` when the writer writes in only one Group (R69).
+ */
+export function emptyDraft(groupId: number | null = null): FormDraft {
   return {
+    groupId,
     title: '',
     description: '',
     instanceMode: '',
@@ -73,6 +79,7 @@ export function emptyDraft(): FormDraft {
 /** A saved Form, ready to be edited. */
 export function draftFromForm(form: FormDetail): FormDraft {
   return {
+    groupId: form.groupId,
     title: form.title,
     description: form.description ?? '',
     instanceMode: form.instanceMode,
@@ -146,6 +153,7 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
 /** The draft as the schema reads it. */
 export function formInput(draft: FormDraft): FormInput {
   return {
+    groupId: draft.groupId,
     title: draft.title,
     description: draft.description,
     // `''` is no kind: the schema refuses it with its reason.
@@ -174,6 +182,7 @@ export function formInput(draft: FormDraft): FormInput {
  */
 export function fingerprint(draft: FormDraft): string {
   return JSON.stringify({
+    groupId: draft.groupId,
     title: trimText(draft.title),
     description: trimText(draft.description),
     instanceMode: draft.instanceMode,

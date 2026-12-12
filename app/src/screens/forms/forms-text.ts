@@ -1,6 +1,7 @@
 import { countLabel } from '../../components/delete-for-good/delete-text';
 import type { InstanceMode } from '../../lib/schemas/form';
 import type { FormItemKind } from '../../queries/form-answers';
+import { formReaders } from '../administrare/formulare/form-text';
 
 /** "96 de răspunsuri", "1 răspuns". */
 export function answersLabel(count: number): string {
@@ -51,26 +52,36 @@ export const ITEM_WORDS: Record<
   },
 };
 
-/** What happens to the answers sent through this item (decisions 4 and 7). */
+/**
+ * What happens to the answers sent through this item (R67 decisions 4 and
+ * 7): a single set is read by its Form's readers (R69 decision 5), and
+ * `readsSet` says whether the viewer is one (they write the Form).
+ */
 export function formKindNote(
   mode: InstanceMode,
   kind: FormItemKind,
-  readsEverything: boolean,
+  readsSet: boolean,
+  organization: boolean | undefined,
 ): string {
   const words = ITEM_WORDS[kind];
   return mode === 'separate'
-    ? `Răspunsurile de aici sunt doar ale ${words.ofThis}. Le citesc cei care ${words.it} gestionează, BC și Moderatorul.`
-    : `Formularul are un singur set de răspunsuri, oricâte locuri ar fi pus: ce se trimite de aici se adaugă la cele de oriunde altundeva și le citesc doar BC și Moderatorul.${readsEverything ? '' : ' Tu nu le vei vedea.'}`;
+    ? `Răspunsurile de aici sunt doar ale ${words.ofThis}. Le citesc cei care ${words.it} gestionează${organization === false ? ', conducerea grupului formularului' : ''}, BC și Moderatorul.`
+    : `Formularul are un singur set de răspunsuri, oricâte locuri ar fi pus: ce se trimite de aici se adaugă la cele de oriunde altundeva și le citesc doar ${formReaders(organization)}.${readsSet ? '' : ' Tu nu le vei vedea.'}`;
 }
 
 /**
  * What a swap or a take-off does to the Form the item carries now; its kind
- * unknown (its loc could not be read), both outcomes are said.
+ * unknown (its loc could not be read), both outcomes are said. The answers
+ * left behind are read by the Form's readers (R69 decision 5).
  */
-export function formChangeNote(mode: InstanceMode | null): string {
+export function formChangeNote(
+  mode: InstanceMode | null,
+  organization: boolean | undefined,
+): string {
+  const readers = formReaders(organization);
   if (mode === 'single')
-    return 'Formularul pus acum se scoate de aici. Răspunsurile date prin el rămân în setul lui, la BC și Moderator.';
+    return `Formularul pus acum se scoate de aici. Răspunsurile date prin el rămân în setul lui, citit doar de ${readers}.`;
   if (mode === 'separate')
-    return 'Formularul pus acum se scoate de aici și locul lui se închide: nimeni nu mai răspunde, iar răspunsurile primite rămân doar pentru BC și Moderator.';
-  return 'Formularul pus acum se scoate de aici. Dacă are răspunsuri separate, locul lui se închide, iar răspunsurile primite rămân doar pentru BC și Moderator.';
+    return `Formularul pus acum se scoate de aici și locul lui se închide: nimeni nu mai răspunde, iar răspunsurile primite le citesc doar ${readers}.`;
+  return `Formularul pus acum se scoate de aici. Dacă are răspunsuri separate, locul lui se închide, iar răspunsurile primite le citesc doar ${readers}.`;
 }

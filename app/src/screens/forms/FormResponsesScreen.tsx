@@ -40,10 +40,12 @@ import {
   type FormInstanceSummary,
   type FormInstanceView,
 } from '../../queries/form-answers';
+import { useFormGroup } from '../../queries/forms';
 import { SheetCard } from '../administrare/formulare/QuestionCard';
 import {
   FORMULARE_ARCHIVE_PATH,
   FORMULARE_PATH,
+  formReaders,
 } from '../administrare/formulare/form-text';
 import {
   formResponsesPath,
@@ -156,6 +158,14 @@ function LocPicker({
   oneForm: boolean;
 }) {
   const pickerId = useId();
+  // Who reads a single set or an archived Form's answers (R69 decision 5):
+  // the notes wait for the Form's Group rather than name the wrong readers.
+  const formGroup = useFormGroup(
+    view.form.archivedAt !== null || view.form.instanceMode === 'single'
+      ? view.form.id
+      : null,
+  );
+  const readers = formReaders(formGroup.data?.organization);
   const listed = locs.some((loc) => loc.instanceId === view.instance.id);
   const severalForms = new Set(locs.map((loc) => loc.formId)).size > 1;
   const options = locs.map((loc) => ({
@@ -179,15 +189,12 @@ function LocPicker({
           data-slot="archived-form"
           className="m-0 text-sm text-muted-foreground"
         >
-          Formular arhivat pe {formatBucharestShortDay(view.form.archivedAt)}:
-          nu mai primește răspunsuri, iar răspunsurile lui le citesc doar BC și
-          Moderatorul.
+          {`Formular arhivat pe ${formatBucharestShortDay(view.form.archivedAt)}: nu mai primește răspunsuri, iar răspunsurile lui le citesc doar ${readers}.`}
         </p>
       )}
       {single && (
         <p className="m-0 text-sm text-muted-foreground">
-          Un singur set de răspunsuri: vin din toate locurile unde e pus
-          formularul. Le citesc doar BC și Moderatorul.
+          {`Un singur set de răspunsuri: vin din toate locurile unde e pus formularul. Le citesc doar ${readers}.`}
         </p>
       )}
       {!(oneForm && single && options.length === 1) && (
@@ -352,9 +359,10 @@ function DeleteResponsesBody({
 }
 
 /**
- * A closed loc: nobody answers there any more, its Responses stay for BC and
- * the Moderator, who may delete them for good after a confirmation
- * (decision 11).
+ * A closed loc: nobody answers there any more, its Responses stay for its
+ * Form's readers (R69 decision 5: BC and the Moderator, and on a Group's
+ * Form that Group's leadership). Only BC and the Moderator may delete them
+ * for good, after a confirmation (decision 11).
  */
 function ClosedLoc({
   view,
@@ -365,6 +373,7 @@ function ClosedLoc({
 }) {
   const mayDelete = useCapability('manageRoles').data === true;
   const count = view.responseCount ?? 0;
+  const formGroup = useFormGroup(count > 0 ? view.form.id : null);
   return (
     <Alert variant="destructive" data-slot="loc-closed" className="gap-2 p-4">
       <Trash2 aria-hidden="true" />
@@ -374,7 +383,7 @@ function ClosedLoc({
       <AlertDescription>
         Nimeni nu mai răspunde aici.{' '}
         {count > 0
-          ? `${count === 1 ? 'Răspunsul a rămas' : `Cele ${answersLabel(count)} au rămas`} doar pentru BC și Moderator.`
+          ? `${count === 1 ? 'Răspunsul a rămas' : `Cele ${answersLabel(count)} au rămas`}: le citesc doar ${formReaders(formGroup.data?.organization)}.`
           : ''}
       </AlertDescription>
       {mayDelete && count > 0 && (
@@ -581,7 +590,7 @@ export default function FormResponsesScreen() {
               ? 'Formularul nu e pus încă pe niciun loc ale cărui răspunsuri le citești.'
               : askedArchive
                 ? 'Niciun formular arhivat nu are locuri.'
-                : 'Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul sau resursa pe care e pus un formular, BC și Moderatorul.'
+                : 'Nu citești răspunsurile niciunui loc. Le citesc cei care gestionează anunțul, evenimentul sau resursa pe care e pus un formular, conducerea grupului formularului, BC și Moderatorul.'
           }
         />
       </Page>
