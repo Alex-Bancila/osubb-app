@@ -91,3 +91,14 @@ it('lists the processors as a table and links the contact address', () => {
   for (const link of links)
     expect(link).toHaveAttribute('href', 'mailto:it@osubb.ro');
 });
+
+it("names a Group's Coordinators among those who read a Form's answers (R69, #1271)", () => {
+  render(<PrivacyNoticeContent />);
+  const sentence =
+    'Coordonatorii grupului căruia îi aparține un formular, și cei ai grupurilor de deasupra lui, văd toate răspunsurile la acel formular, inclusiv după ce nu mai este folosit sau după ce a fost arhivat.';
+  expect(markdownText(body)).toContain(markdownText(sentence));
+  expect(document.body.textContent?.replace(/\s+/g, '')).toContain(
+    markdownText(sentence),
+  );
+  expect(PRIVACY_NOTICE_VERSION).toBe('1.7');
+});
