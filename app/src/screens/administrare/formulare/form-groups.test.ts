@@ -5,6 +5,7 @@ import {
   formGroupLabel,
   formReaches,
   formWriteGroups,
+  mayPlaceForm,
 } from './form-groups';
 import { formReaders, instanceModeHint, instanceModeLabel } from './form-text';
 
@@ -98,5 +99,15 @@ describe('formWriteGroups (R69 decision 1)', () => {
     expect(
       formWriteGroups(all, managesIt, false).map((each) => each.id),
     ).toEqual([5, 7]);
+  });
+});
+
+describe('mayPlaceForm (R67, R69)', () => {
+  it('places a Form at or below the placer’s Level, and any Form for BC and the Moderator', () => {
+    expect(mayPlaceForm({ minLevel: 2 }, 2)).toBe(true);
+    // A writer reads their Form above their Level, but cannot place it.
+    expect(mayPlaceForm({ minLevel: 5 }, 3)).toBe(false);
+    expect(mayPlaceForm({ minLevel: 6 }, 6)).toBe(true);
+    expect(mayPlaceForm({ minLevel: 6 }, 9)).toBe(true);
   });
 });

@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   statesFail: false,
   /** Forms the viewer reads but does not write: no `form_states` row (R69). */
   notWritten: new Set<number>(),
+  statesFetching: false,
   save: vi.fn(),
   act: vi.fn(),
   refetch: vi.fn(),
@@ -75,7 +76,7 @@ vi.mock('../../../queries/forms', () => ({
     isPending: !enabled || api.statesFail,
     isError: enabled && api.statesFail,
     error: api.statesFail ? new Error('form_states failed') : null,
-    isFetching: false,
+    isFetching: api.statesFetching,
     refetch: () => Promise.resolve(),
   }),
   useSaveForm: () => ({ mutateAsync: api.save, isPending: false }),
@@ -270,6 +271,7 @@ beforeEach(() => {
   api.locs = new Map();
   api.statesFail = false;
   api.notWritten = new Set();
+  api.statesFetching = false;
   api.save.mockReset();
   api.act.mockReset();
   api.refetch.mockReset();
@@ -1169,6 +1171,16 @@ describe('a Form’s Group (R69, #1270)', () => {
     await waitFor(() =>
       expect(window.location.pathname).toBe('/administrare/formulare/9'),
     );
+  });
+
+  it('waits for a states read on its way rather than call a just-created Form someone else’s', async () => {
+    api.notWritten = new Set([ANSWERED.id]);
+    api.statesFetching = true;
+    open('/administrare/formulare/5');
+    expect(
+      await screen.findByRole('status', { name: /Se încarcă formularul/ }),
+    ).toBeVisible();
+    expect(document.querySelector('[data-slot="form-not-yours"]')).toBeNull();
   });
 
   it('opens a Form the viewer reads but does not write as a notice, not an editor', async () => {

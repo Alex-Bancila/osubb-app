@@ -33,6 +33,7 @@ import { buttonVariants } from '../../../components/ui/button';
 import { ActionMenu } from '../../../components/ui/menu';
 import { Toast } from '../../../components/ui/toast';
 import { formatBucharestShortDay } from '../../../lib/calendar-time';
+import { useAuth } from '../../../lib/auth';
 import { useCapability } from '../../../lib/capabilities';
 import { describeFailure } from '../../../lib/command-reasons';
 import { minimumLevelText } from '../../../lib/minimum-level';
@@ -65,7 +66,11 @@ import {
 import { FormArchiveDialog } from './FormArchiveDialog';
 import { FormDeleteDialog } from './FormDeleteDialog';
 import { FormDuplicateDialog } from './FormDuplicateDialog';
-import { formGroupLabel, useFormWriteGroups } from './form-groups';
+import {
+  formGroupLabel,
+  mayPlaceForm,
+  useFormWriteGroups,
+} from './form-groups';
 import {
   COPY_RECEIPT,
   FORMULARE_ARCHIVE_PATH,
@@ -241,9 +246,12 @@ function FormCard({
     menuRef.current?.querySelector<HTMLElement>('[data-slot="action-menu"]') ??
     null;
   const KindIcon = INSTANCE_MODE_ICON[form.instanceMode];
+  const actorLevel = useAuth().claims?.member_level ?? 0;
   const canWrite = state !== undefined;
   const archived = form.archivedAt !== null;
-  const place = mayPlace && !archived;
+  // Placing asks the Form's Minimum Level of anyone below BC, its writers
+  // included (R69): Postează shows only where the server would place it.
+  const place = mayPlace && !archived && mayPlaceForm(form, actorLevel);
   // Răspunsuri opens on its newest loc with answers, or its newest.
   const newest = locToRead(locs);
   // For a reader the card is the way to the answers; a writer's opens the

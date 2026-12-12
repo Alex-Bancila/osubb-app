@@ -9,12 +9,16 @@ import {
 import { Info, TriangleAlert } from 'lucide-react';
 import { cn } from 'cn';
 import { Select } from '../../components/ui/select';
+import { useAuth } from '../../lib/auth';
 import { useCapability } from '../../lib/capabilities';
 import type { InstanceMode } from '../../lib/schemas/form';
 import type { FormItemKind } from '../../queries/form-answers';
 import { useForms, useFormStates } from '../../queries/forms';
 import type { Group } from '../../queries/reference';
-import { formReaches } from '../administrare/formulare/form-groups';
+import {
+  formReaches,
+  mayPlaceForm,
+} from '../administrare/formulare/form-groups';
 import { instanceModeLabel } from '../administrare/formulare/form-text';
 import { formChangeNote, formKindNote } from './forms-text';
 
@@ -132,11 +136,13 @@ export function FormPicker({
   // in `form_states`, asked only of someone who writes in some Group.
   const states = useFormStates(useCapability('managesAnyGroup').data === true);
   const reach = group ?? undefined;
+  const actorLevel = useAuth().claims?.member_level ?? 0;
   const byId = new Map((forms.data ?? []).map((form) => [form.id, form]));
   const placeable = (forms.data ?? []).filter(
     (form) =>
       !form.archivedAt &&
       (!presence || form.instanceMode === 'separate') &&
+      mayPlaceForm(form, actorLevel) &&
       formReaches(form, reach),
   );
   const known = new Map<number, Known>(

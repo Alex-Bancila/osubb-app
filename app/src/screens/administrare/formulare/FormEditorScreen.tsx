@@ -211,6 +211,14 @@ export default function FormEditorScreen() {
     );
 
   const state = states.data?.get(formId);
+  // A Form just created is missing from the states read until its refetch
+  // lands: wait for it rather than call the writer's own Form someone else's.
+  if (state === undefined && states.isFetching)
+    return (
+      <Page aria-label="Formular">
+        <Loading variant="page" label="Se încarcă formularul…" />
+      </Page>
+    );
   // Read but not written (R69): the server answers no state for it.
   if (state === undefined)
     return (

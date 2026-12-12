@@ -29,6 +29,10 @@ const api = vi.hoisted(() => ({
   instances: vi.fn(),
   // R69: the viewer's Group Roles, from which the Groups they write in.
   myGroups: [] as MyGroup[],
+  level: 6,
+}));
+vi.mock('../../../lib/auth', () => ({
+  useAuth: () => ({ claims: { member_level: api.level } }),
 }));
 vi.mock('../../../lib/supabase', () => ({ supabase: {} }));
 vi.mock('../../../lib/capabilities', () => ({
@@ -41,30 +45,46 @@ vi.mock('../../../lib/capabilities', () => ({
           : false,
   }),
 }));
-vi.mock('../../../queries/forms', () => ({
-  useForms: api.forms,
-  useFormStates: api.states,
-  // The list's actions and the delete dialog's share one command.
-  useFormAction: () => ({
-    isPending: false,
-    mutate: (
-      variables: { action: FormAction; formId: number },
-      handlers?: {
-        onSuccess?: (id: number) => void;
-        onError?: (error: unknown) => void;
-      },
-    ) => {
-      Promise.resolve()
-        .then(() => api.act(variables) as unknown)
-        .then(
-          (id) => handlers?.onSuccess?.(id as number),
-          (error: unknown) => handlers?.onError?.(error),
-        );
+vi.mock('../../../queries/forms', async () => {
+  const { useState } = await import('react');
+  return {
+    useForms: api.forms,
+    useFormStates: api.states,
+    // The list's actions and the delete dialog's share one command; each
+    // caller's own pending state, as React Query keeps it per mutation.
+    useFormAction: function useFormActionMock() {
+      const [pending, setPending] = useState(false);
+      return {
+        isPending: pending,
+        mutate: (
+          variables: { action: FormAction; formId: number },
+          handlers?: {
+            onSuccess?: (id: number) => void;
+            onError?: (error: unknown) => void;
+          },
+        ) => {
+          Promise.resolve()
+            .then(() => api.act(variables) as unknown)
+            .then(
+              (id) => handlers?.onSuccess?.(id as number),
+              (error: unknown) => handlers?.onError?.(error),
+            );
+        },
+        mutateAsync: async (variables: {
+          action: FormAction;
+          formId: number;
+        }) => {
+          setPending(true);
+          try {
+            return (await api.act(variables)) as unknown;
+          } finally {
+            setPending(false);
+          }
+        },
+      };
     },
-    mutateAsync: async (variables: { action: FormAction; formId: number }) =>
-      api.act(variables) as unknown,
-  }),
-}));
+  };
+});
 vi.mock('../../../queries/form-answers', () => ({
   useFormInstances: (filters: FormInstanceFilters = {}, enabled = true) => {
     api.instances(filters, enabled);
@@ -301,6 +321,7 @@ beforeEach(() => {
   groupsById.set(IT.id, IT);
   groupsById.set(PR.id, PR);
   api.myGroups = [];
+  api.level = 6;
   api.instances.mockReset();
   api.forms.mockReset();
   api.states.mockReset();
@@ -1167,6 +1188,48 @@ describe('Administrare › Formulare: Group Forms (R69, #1270)', () => {
       formId: ours.id,
       groupId: PR.id,
     });
+  });
+
+  it('offers Postează only on Forms the writer may place, not one above their Level', async () => {
+    api.myGroups = [mine(IT, 'manager')];
+    api.level = 3;
+    const low = groupForm(7, 'Chestionar IT', IT);
+    const high = groupForm(8, 'Doar BCE', IT, { minLevel: 5 });
+    show({
+      canWrite: false,
+      mayPlace: true,
+      forms: [low, high],
+      writes: [low.id, high.id],
+    });
+    expect(
+      await screen.findByRole('button', {
+        name: 'Postează formularul Chestionar IT',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Postează formularul Doar BCE' }),
+    ).toBeNull();
+  });
+
+  it('keeps the copy’s dialog open while the copy is being made', async () => {
+    const user = userEvent.setup();
+    api.myGroups = [mine(IT, 'manager'), mine(PR, 'responsible')];
+    // The copy never comes back while the test looks.
+    api.act.mockReturnValue(new Promise(() => {}));
+    const ours = groupForm(7, 'Chestionar IT', IT);
+    show({ canWrite: false, mayPlace: true, forms: [ours], writes: [ours.id] });
+    await user.click(
+      within(await openMenu(user, 'Chestionar IT')).getByRole('menuitem', {
+        name: 'Duplică',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Duplici formularul „Chestionar IT”?',
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Duplică' }));
+    await waitFor(() => expect(api.act).toHaveBeenCalledTimes(1));
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeInTheDocument();
   });
 
   it('names the Group’s leadership as an archived Group Form’s readers', async () => {

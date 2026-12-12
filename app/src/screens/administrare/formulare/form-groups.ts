@@ -67,6 +67,20 @@ export function formReaches(
 }
 
 /**
+ * Whether the viewer may place a Form they read (R67, R69): BC and the
+ * Moderator any; anyone else only at or above its Minimum Level. A Form's
+ * writers read it whatever its Level, but placing still asks the Level
+ * (`place_announcement_form`, `place_resource_form`, Presence). Presentation
+ * only: the server decides again.
+ */
+export function mayPlaceForm(
+  form: { minLevel: number },
+  actorLevel: number,
+): boolean {
+  return actorLevel >= 6 || form.minLevel <= actorLevel;
+}
+
+/**
  * The Groups the viewer writes Forms in, in tree order, and whether that is
  * known yet (the capability, the Groups and the viewer's Group Roles have
  * answered; a failed read counts as answered).

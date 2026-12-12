@@ -42,11 +42,13 @@ export function FormDuplicateDialog({
   returnFocus: () => HTMLElement | null;
   onDuplicated: (copyId: number) => void;
 }) {
+  const duplicate = useFormAction();
   return (
     <Dialog
       open={form !== null}
       onOpenChange={(next) => {
-        if (!next) onOpenChange(false);
+        // A copy on its way: the dialog stays to show its outcome.
+        if (!next && !duplicate.isPending) onOpenChange(false);
       }}
     >
       <DialogContent finalFocus={() => returnFocus() ?? true}>
@@ -56,6 +58,7 @@ export function FormDuplicateDialog({
             key={form.id}
             form={form}
             groups={groups}
+            duplicate={duplicate}
             onCancel={() => onOpenChange(false)}
             onDuplicated={(copyId) => {
               onOpenChange(false);
@@ -71,17 +74,20 @@ export function FormDuplicateDialog({
 function DuplicateBody({
   form,
   groups,
+  duplicate,
   onCancel,
   onDuplicated,
 }: {
   form: Original;
   groups: readonly Group[];
+  duplicate: ReturnType<typeof useFormAction>;
   onCancel: () => void;
   onDuplicated: (copyId: number) => void;
 }) {
   const id = useId();
-  const duplicate = useFormAction();
-  const [groupId, setGroupId] = useState(() => duplicateGroupId(form, groups));
+  // Until a Group is picked the default follows the Groups as they load.
+  const [picked, setPicked] = useState<number | null>(null);
+  const groupId = picked ?? duplicateGroupId(form, groups);
   const [error, setError] = useState<string | null>(null);
 
   async function confirm() {
@@ -129,7 +135,7 @@ function DuplicateBody({
           aria-describedby={error ? `${id}-error` : undefined}
           onValueChange={(next) => {
             setError(null);
-            setGroupId(next === '' ? null : Number(next));
+            setPicked(next === '' ? null : Number(next));
           }}
         />
         <FieldError id={`${id}-error`}>{error ?? undefined}</FieldError>

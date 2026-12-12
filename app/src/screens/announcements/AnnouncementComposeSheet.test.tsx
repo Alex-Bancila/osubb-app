@@ -98,6 +98,16 @@ vi.mock('../../queries/forms', () => {
                     groupName: 'Echipa A',
                     organization: false,
                   },
+                  // Its writers read it at any Level; placing asks Level 5.
+                  {
+                    ...forms[0],
+                    id: 16,
+                    title: 'Doar BCE',
+                    minLevel: 5,
+                    groupId: 2,
+                    groupName: 'Echipa A',
+                    organization: false,
+                  },
                 ]
               : forms,
             isPending: false,
@@ -793,9 +803,12 @@ describe('Announcement composer and its Form (R67, #1235)', () => {
       name: 'Formular (opțional)',
     });
     await chooseOption(user, origin, 'Proiect A');
-    expect(await optionNames(user, picker)).toContain(
+    const offered = await optionNames(user, picker);
+    expect(offered).toContain(
       'Feedback Echipa ARăspunsuri separate pe fiecare loc',
     );
+    // The author is at Level 3: a Form for Level 5 is not theirs to place.
+    expect(offered.filter((name) => name.startsWith('Doar BCE'))).toEqual([]);
     await chooseOption(user, picker, /^Feedback Echipa A/);
     expect(picker).toHaveTextContent('Feedback Echipa A');
 
