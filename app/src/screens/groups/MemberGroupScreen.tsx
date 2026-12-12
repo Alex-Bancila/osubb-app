@@ -88,6 +88,7 @@ export default function MemberGroupScreen() {
     group,
     mine.data,
     capabilities.data?.createTopLevelGroups === true,
+    capabilities.data?.seeLeadership === true,
   );
   // The viewer's own title on their own row for that position (#962, #967);
   // a position held from a Group above has no row here, so the Group's name

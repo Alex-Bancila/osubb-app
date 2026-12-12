@@ -781,6 +781,8 @@ function ArchivedGroups({
 export default function AdminGroupsTab() {
   const capabilities = useCapabilities();
   const createTopLevel = capabilities.data?.createTopLevelGroups === true;
+  // R68 (#1267): the live rank at BCE or above, which opens the BCE Reach.
+  const bceRank = capabilities.data?.seeLeadership === true;
   const groupsQuery = useAdminGroups();
   const myGroupsQuery = useMyGroupRoles();
   // The viewer's own roster rows: which position is held here, not above.
@@ -849,8 +851,9 @@ export default function AdminGroupsTab() {
     return archivedTree(groups, new Set(shown));
   }, [createTopLevel, groups, mine]);
   const canUnarchive = useCallback(
-    (group: AdminGroup) => groupAuthority(group, mine, createTopLevel).archive,
-    [mine, createTopLevel],
+    (group: AdminGroup) =>
+      groupAuthority(group, mine, createTopLevel, bceRank).archive,
+    [mine, createTopLevel, bceRank],
   );
   // BC and the Moderator choose Toate, Conduse de mine when they hold a Group
   // Role, and Arhivate; anyone else has their own Groups and Arhivate.

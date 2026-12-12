@@ -331,6 +331,8 @@ export type GroupCommand =
       isPrivate: boolean;
       confirmRemovals: boolean;
     }
+  /** R68 (#1267): privacy alone, for a BCE leader below their Home Group. */
+  | { kind: 'privacy'; groupId: number; isPrivate: boolean }
   | { kind: 'archive'; groupId: number }
   /** #1110 (ruling R65): the Group and its archived subtree return. */
   | { kind: 'unarchive'; groupId: number }
@@ -420,6 +422,11 @@ function callCommand(command: GroupCommand) {
         p_is_private: command.isPrivate,
         p_confirm_removals: command.confirmRemovals,
       } as never);
+    case 'privacy':
+      return supabase.rpc('set_group_private', {
+        p_group_id: command.groupId,
+        p_is_private: command.isPrivate,
+      });
     case 'archive':
       return supabase.rpc('archive_group', { p_group_id: command.groupId });
     case 'unarchive':
@@ -490,22 +497,43 @@ export type GroupAuthority = {
   archive: boolean;
   /** A root's Minimum Level is BC's; a Child's belongs to its Managers. */
   editMinLevel: boolean;
+  /**
+   * R68 (#1267): the viewer's powers here come only from the BCE Reach, not
+   * from BC or a Group Manager position, so a holder at BCE rank or above is
+   * neither demoted nor removed by them (`group_leader_protected`).
+   */
+  reachOnly: boolean;
+  /** R68: privacy alone (`set_group_private`), for a BCE leader in the Reach. */
+  switchPrivacy: boolean;
+  /** A private Child Group under this one: BC, or a BCE leader here or above. */
+  createPrivateChild: boolean;
 };
 
+const leads = (role: string | undefined) =>
+  role === 'manager' || role === 'responsible';
+
+/**
+ * `bceRank` is the viewer's live rank at BCE or above (`seeLeadership`).
+ * With it, a Manager or Responsible position on a Group puts every Group
+ * strictly below it in the viewer's Reach (ruling R68): `my_groups()` reports
+ * a position inherited from above, so the parent's row answers for the Child.
+ */
 export function groupAuthority(
   group: Pick<AdminGroup, 'id' | 'parent_id'>,
   myGroups: readonly MyGroup[] | undefined,
   createTopLevelGroups: boolean,
+  bceRank = false,
 ): GroupAuthority {
   const roleOn = (groupId: number | null) =>
     groupId === null
       ? undefined
       : myGroups?.find((row) => row.id === groupId)?.group_role;
   const role = roleOn(group.id);
-  const manageGroup = createTopLevelGroups || role === 'manager';
-  const parentManager =
-    createTopLevelGroups || roleOn(group.parent_id) === 'manager';
   const root = group.parent_id === null;
+  const inReach = bceRank && !root && leads(roleOn(group.parent_id));
+  const manageGroup = createTopLevelGroups || role === 'manager' || inReach;
+  const parentManager =
+    createTopLevelGroups || roleOn(group.parent_id) === 'manager' || inReach;
   return {
     manageWork:
       createTopLevelGroups || role === 'manager' || role === 'responsible',
@@ -514,6 +542,9 @@ export function groupAuthority(
     appointManager: root ? createTopLevelGroups : parentManager,
     archive: root ? createTopLevelGroups : manageGroup,
     editMinLevel: root ? createTopLevelGroups : manageGroup,
+    reachOnly: inReach && !createTopLevelGroups && role !== 'manager',
+    switchPrivacy: inReach && !createTopLevelGroups,
+    createPrivateChild: createTopLevelGroups || (bceRank && leads(role)),
   };
 }
 

@@ -4,6 +4,7 @@ import type {
   AdminGroup,
   AppointableMember,
   GroupAuthority,
+  RosterEntry,
 } from '../../queries/groups-admin';
 
 /**
@@ -629,4 +630,16 @@ export function createdGroupManager(
     ? members.find((candidate) => candidate.memberId === command.managerId)
     : undefined;
   return member ? { member, title: managerTitleFor(command.category) } : null;
+}
+
+/**
+ * R68 (#1267): whether the viewer may end this holder's position. A viewer
+ * whose powers here come only from the BCE Reach leaves a holder at BCE rank
+ * or above alone, as `set_group_role` refuses it.
+ */
+export function mayEndPosition(
+  entry: Pick<RosterEntry, 'level'>,
+  authority: Pick<GroupAuthority, 'reachOnly'>,
+): boolean {
+  return !(authority.reachOnly && entry.level >= 5);
 }

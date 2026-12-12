@@ -71,6 +71,7 @@ export function GroupCreateDialog({
   members,
   disabled,
   choosePrivate,
+  excludeMemberId,
   onCreate,
 }: {
   trigger: string;
@@ -83,8 +84,16 @@ export function GroupCreateDialog({
   actorLevel: number;
   members: AppointableMember[];
   disabled: boolean;
-  /** BC or the Moderator (`createTopLevelGroups`): may start a Private Group. */
+  /**
+   * BC or the Moderator (`createTopLevelGroups`), or a BCE leader under
+   * their Home Group (R68): may start a Private Group.
+   */
   choosePrivate: boolean;
+  /**
+   * R68 (#1267): through the BCE Reach nobody names themselves the new
+   * Group's Manager (`create_group` refuses it), so the viewer is not offered.
+   */
+  excludeMemberId?: string;
   onCreate: RunGroupCommand;
 }) {
   const [open, setOpen] = useState(false);
@@ -128,7 +137,7 @@ export function GroupCreateDialog({
   const managerChoices = directManagerCandidates(
     members,
     minLevelOf(minLevel, effectiveParent),
-  );
+  ).filter((member) => member.memberId !== excludeMemberId);
   const chosenManager =
     managerChoices.find((member) => member.memberId === manager?.memberId) ??
     null;
