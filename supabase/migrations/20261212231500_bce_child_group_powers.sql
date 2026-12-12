@@ -12,10 +12,13 @@
 --
 -- Shape: every Group command keeps its gate and falls back to the Reach only
 -- when that gate refuses (`exception when insufficient_privilege`), so nothing
--- anyone could do before changes. Two protections bind only the new powers:
--- a caller admitted by the Reach never removes or demotes a position holder at
--- BCE rank or above (42501 group_leader_protected), and never archives or
--- deletes a subtree where someone else at BCE rank or above holds a position
+-- anyone could do before changes. Three protections bind only the new powers:
+-- a caller admitted by the Reach never changes the existing position of a
+-- holder at BCE rank or above -- removal, demotion, promotion or title
+-- (42501 group_leader_protected); never appoints themselves, in set_group_role
+-- or as create_group's Manager (42501 group_manage_forbidden), since a row
+-- they gave themselves would lift the other two; and never archives or deletes
+-- a subtree where someone else at BCE rank or above holds a position
 -- (PT409 group_has_senior_leaders). Every other refusal stays
 -- 42501 group_manage_forbidden. No Notification is added (point 9).
 --
