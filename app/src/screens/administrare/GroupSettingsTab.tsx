@@ -310,6 +310,7 @@ export function GroupSettingsTab({
   const [short, setShort] = useState(group.short ?? '');
   const [isPrivate, setIsPrivate] = useState(group.is_private);
   const [structureConfirmed, setStructureConfirmed] = useState(false);
+  const [privacyConfirmed, setPrivacyConfirmed] = useState(false);
 
   // A refused save is the server saying the form was stale: re-ask before the
   // next attempt rather than resending the flag it already rejected. Adjusted
@@ -415,6 +416,24 @@ export function GroupSettingsTab({
     if (saved) setConfirmed(false);
   }
 
+  // R68 (#1267): a BCE leader switches privacy alone, both ways behind a
+  // second press, through set_group_private; the rest of Structura stays BC's.
+  const privacyChanged = privateValue !== group.is_private;
+  async function savePrivacy(event: FormEvent) {
+    event.preventDefault();
+    if (!privacyChanged) return;
+    if (!privacyConfirmed) {
+      setPrivacyConfirmed(true);
+      return;
+    }
+    const saved = await onRun({
+      kind: 'privacy',
+      groupId: group.id,
+      isPrivate: privateValue,
+    });
+    if (saved) setPrivacyConfirmed(false);
+  }
+
   async function saveStructure(event: FormEvent) {
     event.preventDefault();
     const values = structureForm.validate();
@@ -447,11 +466,18 @@ export function GroupSettingsTab({
 
   const showSettings = authority.manageGroup;
   const showStructure = authority.editStructure;
+  const showPrivacy = authority.switchPrivacy && !showStructure;
   const showArchive =
     authority.archive && group.status === 'active' && !protectedGroup;
   // The page shows this tab only to someone with one of the three; the one
   // refusal line lives on the page, not here (relevance B49).
-  if (!showSettings && !showStructure && !showArchive && !canDelete)
+  if (
+    !showSettings &&
+    !showStructure &&
+    !showPrivacy &&
+    !showArchive &&
+    !canDelete
+  )
     return null;
 
   const settingsPanel = showSettings && (
@@ -863,6 +889,54 @@ export function GroupSettingsTab({
     </Panel>
   );
 
+  const privacyPanel = showPrivacy && (
+    <Panel title="Vizibilitate">
+      <form
+        onSubmit={savePrivacy}
+        noValidate
+        aria-label="Vizibilitatea grupului"
+        className="flex flex-col gap-4"
+      >
+        <Check
+          label="Grup privat"
+          hint={
+            inheritsPrivate
+              ? reasonCopy('private_parent')
+              : group.is_private && !isPrivate && subtree.length > 0
+                ? 'Subgrupurile rămân private. Fiecare se face public din setările lui.'
+                : undefined
+          }
+          info={inheritsPrivate ? undefined : PRIVATE_GROUP_HINT}
+          checked={privateValue}
+          disabled={busy || inheritsPrivate}
+          onChange={(checked) => {
+            setIsPrivate(checked);
+            setPrivacyConfirmed(false);
+          }}
+        />
+        {privacyConfirmed && privacyChanged && turningPrivate && (
+          <PrivatePreview group={group} subtree={subtree} />
+        )}
+        {privacyConfirmed && privacyChanged && !turningPrivate && (
+          <p className="m-0 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm font-medium">
+            {group.name} va fi vizibil tuturor membrilor care îndeplinesc
+            nivelul minim.
+          </p>
+        )}
+        <FieldError>{privacyConfirmed ? error : null}</FieldError>
+        <div>
+          <Button type="submit" disabled={busy || !privacyChanged}>
+            {!privacyConfirmed
+              ? turningPrivate
+                ? 'Vezi ce devine privat'
+                : 'Fă grupul public'
+              : 'Confirmă'}
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+
   // One reading-width column: the forms are unrelated and of different
   // lengths, so each panel is as tall as its content rather than stretched
   // to its neighbour (Alex, 2026-09-28: no half-empty boxes).
@@ -870,6 +944,7 @@ export function GroupSettingsTab({
     <div className="flex max-w-2xl flex-col gap-6">
       {settingsPanel}
       {structurePanel}
+      {privacyPanel}
 
       {(showArchive || canDelete) && (
         <Panel

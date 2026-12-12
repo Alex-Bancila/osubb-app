@@ -186,6 +186,15 @@ const REASON_COPY = new Map<string, string>([
     'Unii membri au nivelul sub noul nivel minim. Confirmă scoaterea lor.',
   ],
   ['group_has_open_work', 'Grupul are lucru neterminat.'],
+  /* ---- BCE Reach (#1267, ruling R68) ---- */
+  [
+    'group_leader_protected',
+    'Un membru BCE sau BC rămâne în funcție: doar cine conduce grupul de deasupra sau BC îl poate schimba.',
+  ],
+  [
+    'group_has_senior_leaders',
+    'În grup sau într-un subgrup are o funcție un alt membru BCE sau BC. Doar coordonatorul grupului sau BC îl poate arhiva ori șterge.',
+  ],
   /* ---- Delete for good (#1017, ruling R38) ---- */
   [
     'group_protected',

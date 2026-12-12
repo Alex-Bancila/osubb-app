@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { useAuth } from '../../lib/auth';
 import { PrivateGroupBadge } from '../../components/group/PrivateGroupBadge';
 import {
   EmptyState,
@@ -55,24 +56,30 @@ export function GroupChildrenTab({
   // A category badge says something only when the children differ in it
   // (relevance B48).
   const showCategory = varies(childGroups, (child) => child.category);
+  // R68: creating here only through the BCE Reach (in a Group below the
+  // Home Group, or on the Home Group itself without a Manager position).
+  const viewer = useAuth().session?.user.id;
+  const reachOnly = authority.reachOnly || !authority.manageGroup;
   return (
     <>
       {/* The page's plus button; the tab already says Subgrupuri. */}
-      {authority.manageGroup && group.status === 'active' && (
-        <GroupCreateDialog
-          trigger="Subgrup nou"
-          title={`Subgrup al ${group.name}`}
-          parent={group}
-          groups={[]}
-          groupsById={new Map()}
-          levels={levels}
-          actorLevel={actorLevel}
-          members={members}
-          disabled={busy}
-          choosePrivate={authority.editStructure}
-          onCreate={onRun}
-        />
-      )}
+      {(authority.manageGroup || authority.createPrivateChild) &&
+        group.status === 'active' && (
+          <GroupCreateDialog
+            trigger="Subgrup nou"
+            title={`Subgrup al ${group.name}`}
+            parent={group}
+            groups={[]}
+            groupsById={new Map()}
+            levels={levels}
+            actorLevel={actorLevel}
+            members={members}
+            disabled={busy}
+            choosePrivate={authority.createPrivateChild}
+            excludeMemberId={reachOnly ? viewer : undefined}
+            onCreate={onRun}
+          />
+        )}
       {/* Not "Subgrupuri": the tab's own region around it has that name. */}
       <Panel aria-label="Subgrupurile grupului" flush={childGroups.length > 0}>
         {childGroups.length === 0 ? (

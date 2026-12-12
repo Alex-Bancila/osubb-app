@@ -52,6 +52,9 @@ const authority: GroupAuthority = {
   appointManager: false,
   archive: false,
   editMinLevel: true,
+  reachOnly: false,
+  switchPrivacy: false,
+  createPrivateChild: false,
 };
 
 function group(extra: Partial<AdminGroup> = {}): AdminGroup {
@@ -772,6 +775,9 @@ it('renders nothing for a viewer who can change none of it', () => {
           appointManager: false,
           archive: false,
           editMinLevel: false,
+          reachOnly: false,
+          switchPrivacy: false,
+          createPrivateChild: false,
         }}
         levels={[0, 1]}
         actorLevel={2}
@@ -905,5 +911,84 @@ describe('Categorie (Alex, 2026-10-11; CodeRabbit on #1044)', () => {
       }),
       expect.any(Function),
     );
+  });
+});
+
+/*
+ * #1267 (ruling R68): a BCE leader below their Home Group switches a Child
+ * Group's privacy alone, both ways, behind a second press -- never through
+ * Structura, which stays BC's.
+ */
+describe('Vizibilitate for a BCE leader (#1267)', () => {
+  const reach: GroupAuthority = {
+    ...authority,
+    reachOnly: true,
+    switchPrivacy: true,
+    createPrivateChild: true,
+  };
+  function showReach(stored: Partial<AdminGroup> = {}) {
+    return render(
+      <MemoryRouter>
+        <GroupSettingsTab
+          group={group(stored)}
+          parent={undefined}
+          roster={[]}
+          authority={reach}
+          levels={[0, 1, 2, 3, 5]}
+          actorLevel={5}
+          busy={false}
+          error={null}
+          lastReason={undefined}
+          onRun={run}
+        />
+      </MemoryRouter>,
+    );
+  }
+  const privacyForm = () =>
+    screen.getByRole('form', { name: 'Vizibilitatea grupului' });
+
+  it('turns a Child Group private only after showing what becomes private', async () => {
+    showReach();
+    expect(
+      screen.queryByRole('form', { name: 'Structura grupului' }),
+    ).not.toBeInTheDocument();
+    const form = within(privacyForm());
+    await userEvent.click(form.getByRole('checkbox', { name: /Grup privat/ }));
+    await userEvent.click(
+      form.getByRole('button', { name: 'Vezi ce devine privat' }),
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(
+      form.getByText(/va fi vizibil doar membrilor lui/),
+    ).toBeInTheDocument();
+    await userEvent.click(form.getByRole('button', { name: 'Confirmă' }));
+    expect(run).toHaveBeenCalledWith({
+      kind: 'privacy',
+      groupId: 2,
+      isPrivate: true,
+    });
+  });
+
+  it('makes a private Child Group public behind the same second press', async () => {
+    showReach({ is_private: true, accepts_applications: false });
+    const form = within(privacyForm());
+    await userEvent.click(form.getByRole('checkbox', { name: /Grup privat/ }));
+    await userEvent.click(
+      form.getByRole('button', { name: 'Fă grupul public' }),
+    );
+    expect(run).not.toHaveBeenCalled();
+    await userEvent.click(form.getByRole('button', { name: 'Confirmă' }));
+    expect(run).toHaveBeenCalledWith({
+      kind: 'privacy',
+      groupId: 2,
+      isPrivate: false,
+    });
+  });
+
+  it('is not offered to a viewer without the Reach', () => {
+    show();
+    expect(
+      screen.queryByRole('form', { name: 'Vizibilitatea grupului' }),
+    ).not.toBeInTheDocument();
   });
 });

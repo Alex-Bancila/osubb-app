@@ -34,7 +34,7 @@ import type {
 import { statusLabel } from '../volunteers/directory-filters';
 import { useMinWidth } from '../volunteers/use-min-width';
 import { MemberPicker } from './MemberPicker';
-import { groupRoleLabel, rosterBackState } from './group-tree';
+import { groupRoleLabel, mayEndPosition, rosterBackState } from './group-tree';
 
 /** Appointment: a Group Manager or Responsible adds a Member (ADR-0009). */
 function AddMemberDialog({
@@ -317,7 +317,7 @@ function rowAction(
   // An automatic member follows their Role: nothing to remove (#929).
   if (entry.source !== 'roster') return null;
   if (entry.groupRole === 'member') return 'remove';
-  return canWithdraw(entry.groupRole, authority) ? 'withdraw-first' : null;
+  return canWithdraw(entry, authority) ? 'withdraw-first' : null;
 }
 
 const WITHDRAW_FIRST = 'Retrage întâi funcția';
@@ -515,12 +515,12 @@ function BoardMembers({
 }
 
 /** Whether the viewer may end this Group Role (Roluri's own rule). */
-function canWithdraw(
-  groupRole: RosterEntry['groupRole'],
-  authority: GroupAuthority,
-) {
-  if (groupRole === 'manager') return authority.appointManager;
-  if (groupRole === 'responsible') return authority.manageGroup;
+function canWithdraw(entry: RosterEntry, authority: GroupAuthority) {
+  // R68 (#1267): through the BCE Reach alone, a holder at BCE rank or above
+  // stays (set_group_role refuses it with group_leader_protected).
+  if (!mayEndPosition(entry, authority)) return false;
+  if (entry.groupRole === 'manager') return authority.appointManager;
+  if (entry.groupRole === 'responsible') return authority.manageGroup;
   return false;
 }
 
