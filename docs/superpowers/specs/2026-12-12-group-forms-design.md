@@ -1,6 +1,6 @@
 # Group Forms — design
 
-Ruling R68, 2026-12-12. It amends ruling R67 (`2026-11-16-forms-resources-presence-design.md`): its decision 1, its first non-goal, and every power R67 keeps for BC and the Moderator over a Form, except deleting Responses for good.
+Ruling R69, 2026-12-12. It amends ruling R67 (`2026-11-16-forms-resources-presence-design.md`): its decision 1, its first non-goal, and every power R67 keeps for BC and the Moderator over a Form, except deleting Responses for good.
 
 ## The request
 
@@ -8,7 +8,7 @@ Ruling R68, 2026-12-12. It amends ruling R67 (`2026-11-16-forms-resources-presen
 
 Why: under R67 only BC and the Moderator write Forms. A Department that wants a sign-up or a feedback Form for its own Event has to ask BC to write it, and BC alone reads a single set's answers. Resources already belong to a Group and are written by its leadership. Forms now follow the same rule.
 
-## Decisions (ruling R68)
+## Decisions (ruling R69)
 
 1. **A Form belongs to one Group, as a Resource does.** That Group's Group Managers and Group Responsibles write it, and so do those of the Groups above it. BC and the Moderator write every Form. A Form for the whole organization belongs to the Organization Group, where only BC and the Moderator write. Every existing Form moves to the Organization Group, so nothing changes for the Forms in use today.
 2. **Where a Form may be placed.** A Form of the Organization Group may be placed on any Event, Resource or Announcement, as every Form may today. Any other Form may be placed only on items of its own Group and of the Groups below it. The Organization Group is a top-level Group like the Departments, not their parent, which is why it is named here. The Minimum Level still decides who sees a Form in Formulare and may place it (R67 decision 6). The exception is the Form's writers, who always see the Forms they write. A writer cannot set a Minimum Level above their own, as on an Event or a Resource.
@@ -27,9 +27,18 @@ Why: under R67 only BC and the Moderator write Forms. A Department that wants a 
 8. **An item cannot leave its Form's reach.** If an Event or a Resource carries a Form of another Group, it cannot move to a Group outside that Form's reach. The save is refused with a message naming the Form. The manager takes the Form off first, which closes its loc, or chooses a Group within the Form's reach. An Event whose Presence has started keeps its Form (R67 decision 18), so it cannot move out at all. An Announcement never changes Group, so the rule does not reach it.
 9. **Privacy Notice 1.7 ships in the same Release.** Its text is below, approved by Alex on 2026-12-12. Every Member acknowledges it again at their next sign-in.
 
+## Beside ruling R68 (BCE powers)
+
+R68 was decided the same day in another session (`2026-12-12-bce-child-group-powers-design.md`, #1267, #1268; not on `main` when this was written). The two rulings fit together, with one reading to keep:
+
+- R68 point 12 says a single set's answers stay BC's and the Moderator's "wherever it is placed". Under R69 that holds for a Form of the Organization Group. A Group's single set is read by that Group's writers (decision 3), wherever in its reach it is placed, including on an Announcement with the organisation Audience.
+- R68 point 12 lets every BCE member read a separate loc on an OSUBB-wide Event. That adds readers to a loc and takes none away, so it stands beside decision 3.
+- R68 Part 1 lets a BCE leader delete a Group in their Reach for good. Decision 6 applies to any deleter: the Group's Forms move up with their Responses.
+- Both rulings change `private.delete_group_impl`. Whichever merges second rebuilds that body from `main`'s latest version (`CLAUDE.md`).
+
 ## Names
 
-- **Form**, **Form Instance (loc)**, **Group Manager**, **Group Responsible**, **Organization Group**: unchanged terms in `CONTEXT.md`, whose Form and Form Instance entries carry R68.
+- **Form**, **Form Instance (loc)**, **Group Manager**, **Group Responsible**, **Organization Group**: unchanged terms in `CONTEXT.md`, whose Form and Form Instance entries carry R69.
 - A Form's **writers**: whoever writes in its Group. In code that is `private.can_manage_group_work(forms.group_id)`. It is not a new glossary term.
 - In copy, a Group's leadership is **conducerea grupului**. The Privacy Notice says **coordonatorii grupului**, as its section 4 already does.
 

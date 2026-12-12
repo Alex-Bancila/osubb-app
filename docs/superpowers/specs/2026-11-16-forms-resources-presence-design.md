@@ -15,7 +15,7 @@ Why: feedback and sign-ups run today on Google Forms, where every form asks agai
 
 Each point is an answer given in the session, in the order given. Where a later answer replaced an earlier one, only the later one is kept and the point says so.
 
-1. **Only BC and the Moderator write Forms.** Whoever creates an Event, a Resource or an Announcement, BC included, only picks a Form from a list; no Form is written from those forms. _Amended by R68 (2026-12-12, `2026-12-12-group-forms-design.md`): a Form belongs to one Group and is written by that Group's Managers and Responsibles and those above it; BC and the Moderator write every Form, and only they write the Organization Group's. Wherever this spec keeps a Form's Responses or actions for BC and the Moderator, read the Form's writers, except deleting Responses for good._
+1. **Only BC and the Moderator write Forms.** Whoever creates an Event, a Resource or an Announcement, BC included, only picks a Form from a list; no Form is written from those forms. _Amended by R69 (2026-12-12, `2026-12-12-group-forms-design.md`): a Form belongs to one Group and is written by that Group's Managers and Responsibles and those above it; BC and the Moderator write every Form, and only they write the Organization Group's. Wherever this spec keeps a Form's Responses or actions for BC and the Moderator, read the Form's writers, except deleting Responses for good._
 2. **The thing is a Form (Formular); the page is Formulare.** Not "Formulare de feedback": a Form also serves a sign-up or a survey, and Feedback is already the reviewer's note on a returned Task.
 3. **A Member answers once, and a sent Response is final.** It is never changed or sent again.
 4. **Each use of a Form is a Form Instance with its own Responses**, kept apart from every other instance, so Resurse Umane and Imagine & PR use one Form without reading each other's answers. The app names an instance after the item it sits on. A Group manager sees only the instances they read: no total, average or count across the Form's other instances and no other item's name; only BC and the Moderator read every instance of a Form (confirmed 2026-12-02). A comparison for managers would be its own decision, with a minimum number of answers before anything is shown.
@@ -237,7 +237,7 @@ The prototype branches stay unmerged and unpushed. The pages are built anew agai
 
 ## Non-goals
 
-- ~~No Form written by anyone below BC~~ (superseded by R68, 2026-12-12), and none written from the Event, Resource or Announcement form.
+- ~~No Form written by anyone below BC~~ (superseded by R69, 2026-12-12), and none written from the Event, Resource or Announcement form.
 - No anonymous Forms, no editing or withdrawing a sent Response, no second Response.
 - No export of Responses, no charts beyond counts, percentages and a scale's average, no comparison of answers across Forms, and none across a Form's instances for anyone below BC. Direction 5's side-by-side view of one Form across its locuri is not built in this version for BC either; it can follow as its own decision.
 - No question types beyond the five; no pages, conditions, files or dates.

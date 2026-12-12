@@ -1,4 +1,4 @@
-# Group Forms — issue drafts (ruling R68)
+# Group Forms — issue drafts (ruling R69)
 
 **Status: filed on 2026-12-12 on Alex's go-ahead ("file them and start implementing"), which also approved the Privacy Notice 1.7 text.** Issues 1, 2 and 3 are #1269, #1270 and #1271. The bodies below are the drafts as reviewed; the published issues carry the GitHub numbers, and #1271 dropped `ready-for-human` once the text was approved. Spec: `docs/superpowers/specs/2026-12-12-group-forms-design.md`.
 
@@ -21,7 +21,7 @@ Issues 1 and 3 can run side by side. Issue 3 must reach production in the same R
 
 ---
 
-## Issue 1 — Group Forms on the server: a Form belongs to a Group (R68)
+## Issue 1 — Group Forms on the server: a Form belongs to a Group (R69)
 
 **Labels:** `backend`, `database`, `rls`, `testing`, `page-administrare`
 
@@ -89,7 +89,7 @@ None — can start immediately.
 
 ---
 
-## Issue 2 — Group Forms in Formulare, the editor and the picker (R68)
+## Issue 2 — Group Forms in Formulare, the editor and the picker (R69)
 
 **Labels:** `frontend`, `page-administrare`
 
@@ -149,7 +149,7 @@ Issue 1 lets them write Forms. This issue gives them the page to do it in, and k
 
 ---
 
-## Issue 3 — Privacy Notice 1.7: a Group's leadership reads its Forms (R68)
+## Issue 3 — Privacy Notice 1.7: a Group's leadership reads its Forms (R69)
 
 **Labels:** `backend`, `database`, `frontend`, `docs`, `ready-for-human`
 
