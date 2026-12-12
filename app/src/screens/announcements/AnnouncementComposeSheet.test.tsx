@@ -31,10 +31,13 @@ vi.mock('../../lib/capabilities', () => ({
     const result = mock.capabilities(...args) as { data?: unknown };
     return {
       ...result,
-      refetch: async () => ({
-        isSuccess: true,
-        data: mock.liveCapabilities ?? result?.data,
-      }),
+      refetch: async () =>
+        mock.liveCapabilities === 'failed'
+          ? { isSuccess: false, data: result?.data }
+          : {
+              isSuccess: true,
+              data: mock.liveCapabilities ?? result?.data,
+            },
     };
   },
   useCapability: (name: string) => ({
@@ -417,6 +420,39 @@ describe('Announcement composer', () => {
     );
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Anunțul așteaptă aprobarea BC.',
+    );
+  });
+
+  it('says only that it was sent when the live rank cannot be read after the save (R68 #1268)', async () => {
+    mock.capabilities.mockReturnValue({
+      data: {
+        managesAnyGroup: true,
+        createTopLevelGroups: false,
+        seeLeadership: true,
+      },
+    });
+    mock.liveCapabilities = 'failed';
+    const user = userEvent.setup();
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Titlu' }),
+      'Ședință',
+    );
+    await user.type(
+      await findFormattedText('Mesaj', dialog),
+      'Vineri la 18:00',
+    );
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'OSUBB' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Publică anunțul' }),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Anunțul a fost trimis.',
     );
   });
 

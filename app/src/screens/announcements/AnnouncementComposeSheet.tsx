@@ -72,10 +72,11 @@ export default function AnnouncementComposeSheet({
     GROUP_MINIMUM_LEVELS,
     (level) => actorLevel >= 9 || level <= actorLevel,
   );
-  // What the last post became: published, or a request (spec 2026-10-11).
-  const [published, setPublished] = useState<'published' | 'pending' | null>(
-    null,
-  );
+  // What the last post became: published, or a request (spec 2026-10-11);
+  // 'sent' when the live rank could not be read after the save (R68 #1268).
+  const [published, setPublished] = useState<
+    'published' | 'pending' | 'sent' | null
+  >(null);
   // The Form chosen from Formulare, said once above the fields.
   const [preset, setPreset] = useState<number | null>(null);
   const forms = useForms();
@@ -194,14 +195,19 @@ export default function AnnouncementComposeSheet({
       // writer below BCE waits for approval (spec 2026-10-11, R68 point 10).
       // The stamp read the live rank, so the receipt reads it again after the
       // save rather than trust a cached rank or the token's claim; if that read
-      // fails, it says the Announcement waits, as it did before R68.
-      const live = await capabilities.refetch();
-      const bce = live.isSuccess && live.data?.seeLeadership === true;
-      setPublished(
-        !bce && (selected.is_organization || audience === 'org')
-          ? 'pending'
-          : 'published',
-      );
+      // fails, the receipt says only that the Announcement was sent.
+      if (selected.is_organization || audience === 'org') {
+        const live = await capabilities.refetch();
+        setPublished(
+          !live.isSuccess
+            ? 'sent'
+            : live.data?.seeLeadership === true
+              ? 'published'
+              : 'pending',
+        );
+      } else {
+        setPublished('published');
+      }
       setOpen(false);
       clear();
     } catch (cause) {
@@ -233,7 +239,9 @@ export default function AnnouncementComposeSheet({
           <Toast onClose={() => setPublished(null)}>
             {published === 'pending'
               ? 'Anunțul așteaptă aprobarea BC.'
-              : 'Anunțul a fost publicat.'}
+              : published === 'sent'
+                ? 'Anunțul a fost trimis.'
+                : 'Anunțul a fost publicat.'}
           </Toast>
         )}
       </div>
