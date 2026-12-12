@@ -87,6 +87,19 @@ language sql stable security definer set search_path = '' as $$
                                   and entry.member_id = ('68100000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid)
      and evaluation.reversed_at is null
 $$;
+-- A command's jsonb result, or its refusal as {"error": ...}, so a refusal
+-- fails the named assertion rather than end the file.
+create function pg_temp.result(p_sql text) returns jsonb
+language plpgsql as $$
+declare
+  v_result jsonb;
+begin
+  execute p_sql into v_result;
+  return v_result;
+exception when others then
+  return jsonb_build_object('error', sqlerrm);
+end;
+$$;
 create function pg_temp.answers(p_instance bigint) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_array(jsonb_build_object('question_id', question.id, 'option_ids', jsonb_build_array(option.id)))
@@ -309,12 +322,14 @@ select is((pg_temp.entry((pg_temp.ev('Eveniment BC #6810')).id, 1)).no_points_re
   'and receives no points: BC and the Moderator never do');
 
 select pg_temp.as_member(4);
-select lives_ok(
-  $$ select public.preview_event_presence_points((pg_temp.ev('Eveniment BC #6810')).id, 5, 4) $$,
-  'another BCE member previews a change of the points on the Organization Event');
-select lives_ok(
-  $$ select public.set_event_presence_points((pg_temp.ev('Eveniment BC #6810')).id, 5, 4, 'Mai multe puncte') $$,
-  'and changes them');
+select is(pg_temp.result($$ select public.preview_event_presence_points((pg_temp.ev('Eveniment BC #6810')).id, 5, 4) $$)
+            - 'form_open_until' - 'current' - 'proposed',
+  '{"members": 2, "added": 0, "changed": 1, "taken": 0, "without_points": 1, "form_closed": false, "owed": 0}'::jsonb,
+  'another BCE member previews a change of the points on the Organization Event: the Voluntar''s changes, BC gets none');
+select is(pg_temp.result($$ select public.set_event_presence_points((pg_temp.ev('Eveniment BC #6810')).id, 5, 4, 'Mai multe puncte') $$)
+            - 'presence',
+  '{"added": 0, "changed": 1, "taken": 0, "reopened": 0, "unchanged": 1}'::jsonb,
+  'and changes them: one award changed, BC''s entry left without points');
 reset role;
 select is(pg_temp.award((pg_temp.ev('Eveniment BC #6810')).id, 6), 10,
   'the Voluntar now holds the new award (5 x rating_mult(4))');
