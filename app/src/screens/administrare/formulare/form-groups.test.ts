@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// form-groups reads capabilities and auth, which import the Supabase client.
+vi.mock('../../../lib/supabase', () => ({ supabase: {} }));
+
 import type { Group } from '../../../queries/reference';
 import {
   duplicateGroupId,
