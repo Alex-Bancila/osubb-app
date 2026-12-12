@@ -192,11 +192,13 @@ export default function AnnouncementComposeSheet({
       // The insert returns no row (a writer may post outside their own read
       // audience), so the receipt follows the stamp's rule: OSUBB-wide by a
       // writer below BCE waits for approval (spec 2026-10-11, R68 point 10).
-      // The stamp reads the live rank, so the receipt does too
-      // (my_capabilities' seeLeadership), never the token's claim.
+      // The stamp read the live rank, so the receipt reads it again after the
+      // save rather than trust a cached rank or the token's claim; if that read
+      // fails, it says the Announcement waits, as it did before R68.
+      const live = await capabilities.refetch();
+      const bce = live.isSuccess && live.data?.seeLeadership === true;
       setPublished(
-        capabilities.data?.seeLeadership !== true &&
-          (selected.is_organization || audience === 'org')
+        !bce && (selected.is_organization || audience === 'org')
           ? 'pending'
           : 'published',
       );
