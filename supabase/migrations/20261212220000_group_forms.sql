@@ -454,7 +454,10 @@ begin
     from public.forms as form
    where form.id = p_form_id
      for no key update;
-  if not found then
+  -- A Form the caller does not see answers as a missing one (PT404, never
+  -- 42501): nobody learns which ids exist (conventions, PT404).
+  if not found
+     or not private.caller_sees_form(v_form.group_id, v_form.min_level, v_form.archived_at) then
     raise sqlstate 'PT404' using message = 'form_not_found';
   end if;
 
@@ -589,7 +592,7 @@ end;
 $$;
 
 comment on function private.update_form_impl(bigint, text, text, integer, jsonb, text, bigint) is
-  'R67 (#1232, #1231), R69 (#1269): body of public.update_form. Step 1: PT400 invalid_form (null id), the title, description and Minimum Level reasons of create_form, invalid_form_instance_mode (a kind other than separate, single or null), then private.normalize_form_questions (ids allowed). Step 2: private.require_form_member (42501 form_manage_forbidden), then the named Group FOR SHARE. Step 3: the Form FOR NO KEY UPDATE, which also serializes a change of kind or Group with a placing (every placing holds the Form FOR SHARE); PT404 form_not_found. Step 4: private.require_form_group_writer on the Form''s Group and, for a move, on the target (42501 form_manage_forbidden, an unknown one included), which must be active (PT409 group_archived). Nothing changed (the kind and Group included; null is the stored value): returns the Form unwritten. PT400 form_min_level_above_actor for a new Minimum Level above the caller''s live level (the Moderator exempt). A new Group: PT409 form_group_locked, a new kind: PT409 form_kind_locked, while the Form has a Response (private.form_has_responses) or an item carries one of its instances (private.form_in_use); else its unused instances are deleted and a single Form gets its one instance. Locked (private.form_has_responses): PT409 form_locked unless the Minimum Level is the same and the questions and their options are the same ids in the same order with the same type and required; every question text, scale end label and option label that changes is first kept in form_wording_changes. Unlocked: private.replace_form_questions (PT400 invalid_question_id / invalid_option_id), keeping nothing. Then the title, description, Minimum Level (the last unchanged once locked), kind and Group.';
+  'R67 (#1232, #1231), R69 (#1269): body of public.update_form. Step 1: PT400 invalid_form (null id), the title, description and Minimum Level reasons of create_form, invalid_form_instance_mode (a kind other than separate, single or null), then private.normalize_form_questions (ids allowed). Step 2: private.require_form_member (42501 form_manage_forbidden), then the named Group FOR SHARE. Step 3: the Form FOR NO KEY UPDATE, which also serializes a change of kind or Group with a placing (every placing holds the Form FOR SHARE); PT404 form_not_found (a Form the caller does not see answers the same). Step 4: private.require_form_group_writer on the Form''s Group and, for a move, on the target (42501 form_manage_forbidden, an unknown one included), which must be active (PT409 group_archived). Nothing changed (the kind and Group included; null is the stored value): returns the Form unwritten. PT400 form_min_level_above_actor for a new Minimum Level above the caller''s live level (the Moderator exempt). A new Group: PT409 form_group_locked, a new kind: PT409 form_kind_locked, while the Form has a Response (private.form_has_responses) or an item carries one of its instances (private.form_in_use); else its unused instances are deleted and a single Form gets its one instance. Locked (private.form_has_responses): PT409 form_locked unless the Minimum Level is the same and the questions and their options are the same ids in the same order with the same type and required; every question text, scale end label and option label that changes is first kept in form_wording_changes. Unlocked: private.replace_form_questions (PT400 invalid_question_id / invalid_option_id), keeping nothing. Then the title, description, Minimum Level (the last unchanged once locked), kind and Group.';
 
 create function public.update_form(
   p_form_id       bigint,
@@ -609,7 +612,7 @@ as $$
 $$;
 
 comment on function public.update_form(bigint, text, text, integer, jsonb, text, bigint) is
-  'R67 decision 10 (#1232, #1231), R69 decision 4 (#1269): a Form''s writers edit it. While nobody has answered: anything -- its title, description, Minimum Level (never above the caller''s own), questions and options (an id keeps a question or option, none adds one, a missing one goes). While it has never been placed (no Response, no item carrying it): also its kind (p_instance_mode) and its Group (p_group_id, which the caller must write in too); null keeps either as it is. Once answered: only wording -- the title, the description and the questions'' and options'' text, the earlier wording kept with its date. 42501 form_manage_forbidden; PT404 form_not_found; PT409 group_archived, form_group_locked, form_kind_locked, form_locked; PT400 invalid_form, form_min_level_above_actor and create_form''s reasons. Returns the Form.';
+  'R67 decision 10 (#1232, #1231), R69 decision 4 (#1269): a Form''s writers edit it. While nobody has answered: anything -- its title, description, Minimum Level (never above the caller''s own), questions and options (an id keeps a question or option, none adds one, a missing one goes). While it has never been placed (no Response, no item carrying it): also its kind (p_instance_mode) and its Group (p_group_id, which the caller must write in too); null keeps either as it is. Once answered: only wording -- the title, the description and the questions'' and options'' text, the earlier wording kept with its date. 42501 form_manage_forbidden; PT404 form_not_found (a Form the caller does not see answers the same); PT409 group_archived, form_group_locked, form_kind_locked, form_locked; PT400 invalid_form, form_min_level_above_actor and create_form''s reasons. Returns the Form.';
 
 revoke execute on function private.update_form_impl(bigint, text, text, integer, jsonb, text, bigint) from public, anon, authenticated, service_role;
 revoke execute on function public.update_form(bigint, text, text, integer, jsonb, text, bigint) from public, anon, authenticated, service_role;
@@ -657,7 +660,10 @@ begin
     from public.forms as form
    where form.id = p_form_id
      for share;
-  if not found then
+  -- A source the caller does not see answers as a missing one (PT404,
+  -- never 42501): nobody learns which ids exist (conventions, PT404).
+  if not found
+     or not private.caller_sees_form(v_source.group_id, v_source.min_level, v_source.archived_at) then
     raise sqlstate 'PT404' using message = 'form_not_found';
   end if;
 
@@ -696,7 +702,7 @@ end;
 $$;
 
 comment on function private.duplicate_form_impl(bigint, bigint) is
-  'R67 (#1232), R69 (#1269): body of public.duplicate_form. PT400 invalid_form; private.require_form_member (42501 form_manage_forbidden); the copy''s Group FOR SHARE (p_group_id, else the source''s), then the source FOR SHARE (PT404 form_not_found); private.require_form_group_writer on the source''s Group and on the copy''s (42501 form_manage_forbidden, an unknown one included), which must be active (PT409 group_archived). Writes a new, active Form in that Group with the source''s title, description, kind, questions and options and its Minimum Level -- lowered to the highest rung of the ladder at or below the copier''s live level when it is above it (the Moderator exempt) --, created_by = the caller, no wording history, and for a single Form its own instance.';
+  'R67 (#1232), R69 (#1269): body of public.duplicate_form. PT400 invalid_form; private.require_form_member (42501 form_manage_forbidden); the copy''s Group FOR SHARE (p_group_id, else the source''s), then the source FOR SHARE (PT404 form_not_found (a Form the caller does not see answers the same)); private.require_form_group_writer on the source''s Group and on the copy''s (42501 form_manage_forbidden, an unknown one included), which must be active (PT409 group_archived). Writes a new, active Form in that Group with the source''s title, description, kind, questions and options and its Minimum Level -- lowered to the highest rung of the ladder at or below the copier''s live level when it is above it (the Moderator exempt) --, created_by = the caller, no wording history, and for a single Form its own instance.';
 
 create function public.duplicate_form(p_form_id bigint, p_group_id bigint default null)
 returns public.forms
@@ -708,7 +714,7 @@ as $$
 $$;
 
 comment on function public.duplicate_form(bigint, bigint) is
-  'R67 decision 10 (#1232), R69 decision 4 (#1269): Duplică -- a Form''s writers copy it, archived or locked ones included, into a new unlocked Form in a Group they write in (p_group_id; the source''s own when null), to ask something different. Copies no instance, Response or earlier wording; a single copy gets its own instance; the copy''s Minimum Level is never above the copier''s own. 42501 form_manage_forbidden; PT400 invalid_form; PT404 form_not_found; PT409 group_archived. Returns the new Form.';
+  'R67 decision 10 (#1232), R69 decision 4 (#1269): Duplică -- a Form''s writers copy it, archived or locked ones included, into a new unlocked Form in a Group they write in (p_group_id; the source''s own when null), to ask something different. Copies no instance, Response or earlier wording; a single copy gets its own instance; the copy''s Minimum Level is never above the copier''s own. 42501 form_manage_forbidden; PT400 invalid_form; PT404 form_not_found (a Form the caller does not see answers the same); PT409 group_archived. Returns the new Form.';
 
 revoke execute on function private.duplicate_form_impl(bigint, bigint) from public, anon, authenticated, service_role;
 revoke execute on function public.duplicate_form(bigint, bigint) from public, anon, authenticated, service_role;
@@ -733,7 +739,10 @@ begin
     from public.forms as form
    where form.id = p_form_id
      for no key update;
-  if not found then
+  -- A Form the caller does not see answers as a missing one (PT404, never
+  -- 42501): nobody learns which ids exist (conventions, PT404).
+  if not found
+     or not private.caller_sees_form(v_form.group_id, v_form.min_level, v_form.archived_at) then
     raise sqlstate 'PT404' using message = 'form_not_found';
   end if;
   perform private.require_form_group_writer(v_form.group_id);
@@ -748,10 +757,10 @@ end;
 $$;
 
 comment on function private.archive_form_impl(bigint) is
-  'R67 (#1232), R69 (#1269): body of public.archive_form. PT400 invalid_form; private.require_form_member (42501 form_manage_forbidden); the Form FOR NO KEY UPDATE; PT404 form_not_found; private.require_form_group_writer on its Group (42501 form_manage_forbidden); PT409 form_archived. Sets archived_at and writes nothing else.';
+  'R67 (#1232), R69 (#1269): body of public.archive_form. PT400 invalid_form; private.require_form_member (42501 form_manage_forbidden); the Form FOR NO KEY UPDATE; PT404 form_not_found (a Form the caller does not see answers the same); private.require_form_group_writer on its Group (42501 form_manage_forbidden); PT409 form_archived. Sets archived_at and writes nothing else.';
 
 comment on function public.archive_form(bigint) is
-  'R67 decision 11 (#1232), R69 decision 3 (#1269): Arhivează -- a Form''s writers take it out of the pickers and out of every list but their own and BC''s; its locuri take no answer and their Responses are read only by its writers, BC and the Moderator. Its instances, placements and Responses stay as they are. 42501 form_manage_forbidden; PT400 invalid_form; PT404 form_not_found; PT409 form_archived. Returns the Form.';
+  'R67 decision 11 (#1232), R69 decision 3 (#1269): Arhivează -- a Form''s writers take it out of the pickers and out of every list but their own and BC''s; its locuri take no answer and their Responses are read only by its writers, BC and the Moderator. Its instances, placements and Responses stay as they are. 42501 form_manage_forbidden; PT400 invalid_form; PT404 form_not_found (a Form the caller does not see answers the same); PT409 form_archived. Returns the Form.';
 
 create or replace function private.unarchive_form_impl(p_form_id bigint)
 returns public.forms
@@ -770,7 +779,10 @@ begin
     from public.forms as form
    where form.id = p_form_id
      for no key update;
-  if not found then
+  -- A Form the caller does not see answers as a missing one (PT404, never
+  -- 42501): nobody learns which ids exist (conventions, PT404).
+  if not found
+     or not private.caller_sees_form(v_form.group_id, v_form.min_level, v_form.archived_at) then
     raise sqlstate 'PT404' using message = 'form_not_found';
   end if;
   perform private.require_form_group_writer(v_form.group_id);
@@ -784,10 +796,10 @@ end;
 $$;
 
 comment on function private.unarchive_form_impl(bigint) is
-  'R67 (#1232), R69 (#1269): body of public.unarchive_form. PT400 invalid_form; private.require_form_member (42501 form_manage_forbidden); the Form FOR NO KEY UPDATE; PT404 form_not_found; private.require_form_group_writer on its Group (42501 form_manage_forbidden); PT409 form_not_archived. Clears archived_at.';
+  'R67 (#1232), R69 (#1269): body of public.unarchive_form. PT400 invalid_form; private.require_form_member (42501 form_manage_forbidden); the Form FOR NO KEY UPDATE; PT404 form_not_found (a Form the caller does not see answers the same); private.require_form_group_writer on its Group (42501 form_manage_forbidden); PT409 form_not_archived. Clears archived_at.';
 
 comment on function public.unarchive_form(bigint) is
-  'R67 (#1232), R69 decision 3 (#1269): a Form''s writers bring an archived Form back to the pickers, with every loc as it was. 42501 form_manage_forbidden; PT400 invalid_form; PT404 form_not_found; PT409 form_not_archived. Returns the Form.';
+  'R67 (#1232), R69 decision 3 (#1269): a Form''s writers bring an archived Form back to the pickers, with every loc as it was. 42501 form_manage_forbidden; PT400 invalid_form; PT404 form_not_found (a Form the caller does not see answers the same); PT409 form_not_archived. Returns the Form.';
 
 create or replace function private.delete_form_impl(p_form_id bigint)
 returns public.forms
@@ -808,7 +820,10 @@ begin
     from public.forms as form
    where form.id = p_form_id
      for update;
-  if not found then
+  -- A Form the caller does not see answers as a missing one (PT404, never
+  -- 42501): nobody learns which ids exist (conventions, PT404).
+  if not found
+     or not private.caller_sees_form(v_form.group_id, v_form.min_level, v_form.archived_at) then
     raise sqlstate 'PT404' using message = 'form_not_found';
   end if;
   perform private.require_form_group_writer(v_form.group_id);
@@ -828,10 +843,10 @@ end;
 $$;
 
 comment on function private.delete_form_impl(bigint) is
-  'R67 (#1232), R69 (#1269): body of public.delete_form. PT400 invalid_form; private.require_form_member (42501 form_manage_forbidden); the Form FOR UPDATE; PT404 form_not_found; private.require_form_group_writer on its Group (42501 form_manage_forbidden); PT409 form_has_responses (private.form_has_responses), then form_in_use (private.form_in_use). Deletes its instances and the Form; questions, options and wording history cascade.';
+  'R67 (#1232), R69 (#1269): body of public.delete_form. PT400 invalid_form; private.require_form_member (42501 form_manage_forbidden); the Form FOR UPDATE; PT404 form_not_found (a Form the caller does not see answers the same); private.require_form_group_writer on its Group (42501 form_manage_forbidden); PT409 form_has_responses (private.form_has_responses), then form_in_use (private.form_in_use). Deletes its instances and the Form; questions, options and wording history cascade.';
 
 comment on function public.delete_form(bigint) is
-  'R67 decision 11 (#1232), R69 decision 3 (#1269): Șterge -- a Form''s writers delete it for good, with its questions and its instances. Only a Form nobody has answered (else PT409 form_has_responses; a Member who sent a Response has history, R59) and that no item carries (else PT409 form_in_use: take it off first). 42501 form_manage_forbidden; PT400 invalid_form; PT404 form_not_found. Returns the deleted Form.';
+  'R67 decision 11 (#1232), R69 decision 3 (#1269): Șterge -- a Form''s writers delete it for good, with its questions and its instances. Only a Form nobody has answered (else PT409 form_has_responses; a Member who sent a Response has history, R59) and that no item carries (else PT409 form_in_use: take it off first). 42501 form_manage_forbidden; PT400 invalid_form; PT404 form_not_found (a Form the caller does not see answers the same). Returns the deleted Form.';
 
 -- ---------------------------------------------------------------------------
 -- 5. Reading Responses: a Form's writers read every loc of it.

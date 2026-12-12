@@ -19,7 +19,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(114);
+select plan(122);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12690000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -245,7 +245,7 @@ select pg_temp.as_member(6);
 select ok(not pg_temp.sees('FA #1269'), 'a placer does not see an archived Form');
 select pg_temp.as_member(7);
 select throws_ok($$ select public.unarchive_form(pg_temp.f('FA #1269')) $$,
-  '42501', 'form_manage_forbidden', 'a non-writer cannot bring it back');
+  'PT404', 'form_not_found', 'a non-writer who does not see it cannot bring it back, nor learn it is there');
 select pg_temp.as_member(6);
 select throws_ok($$ select public.archive_form(pg_temp.f('FE #1269')) $$,
   '42501', 'form_manage_forbidden', 'a placer does not archive it');
@@ -282,6 +282,26 @@ select is((select array_agg(form_id order by form_id) from public.form_states()
 select pg_temp.as_member(6);
 select is((select count(*) from public.form_states() where form_id = pg_temp.f('FE #1269')), 0::bigint,
   'and none to a placer');
+-- A Form the caller does not see answers as a missing one (conventions,
+-- PT404): no command tells anyone which Form ids exist.
+select pg_temp.as_member(12);
+select throws_ok(format('select public.archive_form(%s)', pg_temp.f('FE #1269')),
+  'PT404', 'form_not_found', 'another Department''s Manager is told an unseen Form is not found');
+select throws_ok('select public.archive_form(-1)',
+  'PT404', 'form_not_found', 'as for an id that does not exist');
+select throws_ok(format('select public.unarchive_form(%s)', pg_temp.f('FE #1269')),
+  'PT404', 'form_not_found', 'unarchive_form answers the same');
+select throws_ok(format('select public.delete_form(%s)', pg_temp.f('FE #1269')),
+  'PT404', 'form_not_found', 'and delete_form');
+select throws_ok(format('select public.duplicate_form(%s)', pg_temp.f('FE #1269')),
+  'PT404', 'form_not_found', 'and duplicate_form');
+select throws_ok(format($q$ select public.update_form(%s, 'FE #1269', null, 0, pg_temp.question()) $q$, pg_temp.f('FE #1269')),
+  'PT404', 'form_not_found', 'and update_form');
+select throws_ok(format('select public.archive_form(%s)', pg_temp.f('FO #1269')),
+  '42501', 'form_manage_forbidden', 'a Form they see but do not write is refused as forbidden');
+select pg_temp.as_member(5);
+select throws_ok(format('select public.archive_form(%s)', pg_temp.f('FO #1269')),
+  'PT404', 'form_not_found', 'and a member who sees no Form finds none');
 reset role;
 
 -- ==================== 5. A Form's Group, and Duplică ====================
