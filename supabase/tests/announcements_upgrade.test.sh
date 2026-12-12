@@ -37,6 +37,9 @@ alter table public.announcements add column dept_id text;
 -- #936 dropped the free-text author byline; the pre-#581 rows below still carry one.
 alter table public.announcements add column author text;
 update public.announcements a set dept_id=g.legacy_dept_id from public.groups g where g.id=a.group_id;
+-- R69 (#1269) guards a move of group_id against the Form's reach; the
+-- pre-#581 table has no group_id to guard.
+drop trigger announcements_guard_form_reach on public.announcements;
 alter table public.announcements drop column audience, drop column group_id;
 create policy announcements_read on public.announcements for select to authenticated using (public.auth_is_member());
 create policy announcements_manage on public.announcements for all to authenticated

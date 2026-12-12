@@ -1364,6 +1364,7 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
+          group_id: number
           id: number
           instance_mode: string
           min_level: number
@@ -1376,6 +1377,7 @@ export type Database = {
           created_at?: string
           created_by: string
           description?: string | null
+          group_id: number
           id?: never
           instance_mode: string
           min_level?: number
@@ -1387,6 +1389,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           description?: string | null
+          group_id?: number
           id?: never
           instance_mode?: string
           min_level?: number
@@ -1413,6 +1416,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "forms_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
             referencedColumns: ["id"]
           },
         ]
@@ -3916,6 +3926,7 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
+          group_id: number
           id: number
           instance_mode: string
           min_level: number
@@ -4444,6 +4455,7 @@ export type Database = {
       create_form: {
         Args: {
           p_description: string
+          p_group_id?: number
           p_instance_mode: string
           p_min_level: number
           p_questions: Json
@@ -4454,6 +4466,7 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
+          group_id: number
           id: number
           instance_mode: string
           min_level: number
@@ -4692,6 +4705,7 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
+          group_id: number
           id: number
           instance_mode: string
           min_level: number
@@ -4765,12 +4779,13 @@ export type Database = {
         }[]
       }
       duplicate_form: {
-        Args: { p_form_id: number }
+        Args: { p_form_id: number; p_group_id?: number }
         Returns: {
           archived_at: string | null
           created_at: string
           created_by: string
           description: string | null
+          group_id: number
           id: number
           instance_mode: string
           min_level: number
@@ -6301,6 +6316,7 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
+          group_id: number
           id: number
           instance_mode: string
           min_level: number
@@ -6435,6 +6451,7 @@ export type Database = {
         Args: {
           p_description: string
           p_form_id: number
+          p_group_id?: number
           p_instance_mode?: string
           p_min_level: number
           p_questions: Json
@@ -6445,6 +6462,7 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
+          group_id: number
           id: number
           instance_mode: string
           min_level: number

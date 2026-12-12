@@ -464,6 +464,10 @@ it.each([
   'invalid_question_id',
   'invalid_option_id',
   'group_has_form_instances',
+  // R69 (#1269): Group Forms.
+  'form_group_locked',
+  'form_min_level_above_actor',
+  'form_outside_group',
   // #1233: placing a Form, answering it, stopping its answers, deleting them.
   'form_not_allowed_for_deal',
   'invalid_form_instance',
