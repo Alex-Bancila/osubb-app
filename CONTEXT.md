@@ -11,7 +11,7 @@ Organizația Studenților din Universitatea Babeș-Bolyai, the student NGO whose
 Biroul de Conducere, the organization’s highest operational leadership group. Every active BC member, like the Moderator, grants and removes the BC and Moderator Roles, changes the Membership Status of a Member holding either, and invites new Members at either rank. The organization always keeps at least one active BC member: whoever removes the last one names who replaces them in the same change. Every active BC member is a member of every Group by that Role (a Membru de drept), yet receives no Task, Event or Announcement Notification through that membership; only what asks them to decide, concerns them personally, or comes with a position they hold reaches them. A BC member may hold the Group Manager or the Group Responsible position of any Group or Child Group — each Department's Vicepreședinte is a Manager, and in Biroul de Conducere the Responsible title is the Board Title — and that position brings the Group's notices as it would for anyone: its Tasks, Events and Announcements, for that Group and every Group below it (ruling R42, 2026-10-07). A BC member who holds a Board Title is named by it wherever the app names their Role.
 
 **BCE**:
-Biroul de Conducere Extins, the extended leadership group immediately below BC. A Department's Group Responsibles are its BCE members, each under their own display name. A BCE member who holds a Board Title is named by it wherever the app names their Role.
+Biroul de Conducere Extins, the extended leadership group immediately below BC. A Department's Group Responsibles are its BCE members, each under their own display name. A BCE member who holds a Board Title is named by it wherever the app names their Role. A BCE member who holds a Group Manager or Group Responsible position runs every Group below that Group, their Reach (ruling R68).
 
 **Board Title** (Funcția în OSUBB):
 The display name of a BC or BCE member's function — Președinte, Vicepreședinte Executiv, Coordonator IT — held as their Group Responsible title in the Biroul de Conducere Group (decision D1, #824) and shown wherever the app names their Role.
@@ -85,8 +85,12 @@ A Member appointed to run a Group: its roster, Group Responsibles, Child Groups,
 _Avoid_: Lead, leader, coordinator, owner; Manager alone where it could be read as Task Manager
 
 **Group Responsible**:
-A Member appointed by a Group Manager to manage the ordinary members, their work, and the Events of a Group and every Group below it, under a custom display name. The Group's settings give the position its display name, such as Coordonator for a Department's BCE members; each holder still carries a title of their own, pre-filled from it at appointment, and shown before it. A Group Responsible never manages or evaluates the Tasks of a Group Manager or of another Group Responsible, and below BC never evaluates the Task of a BC member or of the Moderator (#1180).
+A Member appointed by a Group Manager to manage the ordinary members, their work, and the Events of a Group and every Group below it, under a custom display name. The Group's settings give the position its display name, such as Coordonator for a Department's BCE members; each holder still carries a title of their own, pre-filled from it at appointment, and shown before it. A Group Responsible never manages or evaluates the Tasks of a Group Manager or of another Group Responsible, and below BC never evaluates the Task of a BC member or of the Moderator (#1180). At BCE rank or above, a Group Responsible also runs the Groups below theirs as a Group Manager would (their Reach), but never removes or demotes a holder at BCE rank or above there (R68).
 _Avoid_: Deputy, sub-manager, co-lead
+
+**Reach**:
+The Groups strictly below a Group where a Member at BCE rank or above holds a Group Manager or Group Responsible position (their Home Group). In their Reach they change settings, appoint and remove Group Managers and Group Responsibles below BCE rank, create, archive and delete Child Groups, and switch privacy; their Home Group itself stays with its own Group Managers and BC (ruling R68).
+_Avoid_: Scope, domain, subtree powers
 
 **Appointment**:
 A Group Manager, Group Responsible, BC, or Moderator adding a Member to a Group directly. Provisioning uses an Appointment to place a new Member in their initial Department.
@@ -109,7 +113,7 @@ A Group setting under which every active Member at or above the Group's Minimum 
 _Avoid_: Derived roster, virtual group, implicit membership
 
 **Private Group**:
-A Group setting under which the Group, every Group below it, and their Tasks and Events are visible only to their members, to the Group Managers and Group Responsibles on its path, and to BC and Moderator. A Private Group accepts no Applications and offers no organization-wide Opportunity; a Member enters it by Appointment and sees it from that moment.
+A Group setting under which the Group, every Group below it, and their Tasks and Events are visible only to their members, to the Group Managers and Group Responsibles on its path, and to BC and Moderator. A Private Group accepts no Applications and offers no organization-wide Opportunity; a Member enters it by Appointment and sees it from that moment. BC and the Moderator set it on any Group; a BCE leader on a Group of their Reach and at creation under their Home Group (R68).
 _Avoid_: Hidden group, secret group, invite-only group
 
 **Group Members**:

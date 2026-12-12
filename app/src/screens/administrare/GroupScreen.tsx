@@ -85,6 +85,7 @@ const SUCCESS: Record<GroupCommand['kind'], string> = {
   create: 'Grupul a fost creat.',
   settings: 'Setările au fost salvate.',
   structure: 'Structura grupului a fost salvată.',
+  privacy: 'Vizibilitatea grupului a fost salvată.',
   archive: 'Grupul a fost arhivat.',
   unarchive: 'Grupul a fost dezarhivat.',
   addMember: 'Membrul a fost adăugat în grup.',
@@ -196,6 +197,9 @@ const READ_ONLY: GroupAuthority = {
   appointManager: false,
   archive: false,
   editMinLevel: false,
+  reachOnly: false,
+  switchPrivacy: false,
+  createPrivateChild: false,
 };
 
 /**
@@ -262,6 +266,8 @@ export default function GroupScreen() {
     [rolesQuery.data],
   );
   const createTopLevel = capabilities.data?.createTopLevelGroups === true;
+  // R68 (#1267): the live rank at BCE or above, which opens the BCE Reach.
+  const bceRank = capabilities.data?.seeLeadership === true;
   const archived = group !== undefined && group.status !== 'active';
   // #1129: the Groups archive_group refuses (PT409 group_protected) get no
   // Arhivează, here and in the Subgrupuri tab: the Organization Group, an
@@ -279,8 +285,9 @@ export default function GroupScreen() {
             group ?? { id, parent_id: null },
             myGroupsQuery.data,
             createTopLevel,
+            bceRank,
           ),
-    [archived, group, id, myGroupsQuery.data, createTopLevel],
+    [archived, group, id, myGroupsQuery.data, createTopLevel, bceRank],
   );
   // #1017: Șterge definitiv follows archiving; an archived Group, which
   // nobody may change, is still deleted by BC and the Moderator -- the
@@ -292,7 +299,7 @@ export default function GroupScreen() {
   const canUnarchive =
     archived &&
     group !== undefined &&
-    groupAuthority(group, myGroupsQuery.data, createTopLevel).archive;
+    groupAuthority(group, myGroupsQuery.data, createTopLevel, bceRank).archive;
   const returning = useMemo(
     () => (canUnarchive ? returningSubgroups({ id }, groups) : []),
     [canUnarchive, id, groups],
@@ -300,7 +307,11 @@ export default function GroupScreen() {
   const tabs = groupTabs(authority, {
     canDelete,
     hasChildren: children.length > 0,
-    canCreateChild: authority.manageGroup && group?.status === 'active',
+    // R68 (#1267): a BCE leader creates Child Groups under their Home Group
+    // too (createPrivateChild is BC, or BCE rank with a position here).
+    canCreateChild:
+      (authority.manageGroup || authority.createPrivateChild) &&
+      group?.status === 'active',
     acceptsApplications: group?.accepts_applications === true,
     pendingApplications: applicationsQuery.data?.length ?? 0,
   });
@@ -556,7 +567,12 @@ export default function GroupScreen() {
               authorityFor={(child) =>
                 archived
                   ? READ_ONLY
-                  : groupAuthority(child, myGroupsQuery.data, createTopLevel)
+                  : groupAuthority(
+                      child,
+                      myGroupsQuery.data,
+                      createTopLevel,
+                      bceRank,
+                    )
               }
               isProtected={isProtected}
               busy={busy}

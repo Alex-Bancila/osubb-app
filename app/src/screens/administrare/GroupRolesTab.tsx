@@ -35,7 +35,12 @@ import type {
 import { useAuth } from '../../lib/auth';
 import { fetchGroupCoordination } from '../../queries/group-applications';
 import { MemberPicker } from './MemberPicker';
-import { groupRoleLabel, positionCandidates, positionNoun } from './group-tree';
+import {
+  groupRoleLabel,
+  mayEndPosition,
+  positionCandidates,
+  positionNoun,
+} from './group-tree';
 
 /**
  * The Members holding a position in a Group above this one: theirs flows
@@ -324,6 +329,7 @@ function PositionList({
   entries,
   group,
   canChange,
+  reachOnly,
   busy,
   error,
   onWithdraw,
@@ -332,6 +338,8 @@ function PositionList({
   entries: RosterEntry[];
   group: AdminGroup;
   canChange: boolean;
+  /** R68: the viewer's powers here come only from the BCE Reach. */
+  reachOnly: boolean;
   busy: boolean;
   error: string | null;
   onWithdraw: (entry: RosterEntry) => Promise<boolean>;
@@ -346,7 +354,8 @@ function PositionList({
             <MemberAvatar name={entry.name} avatarColor={entry.avatarColor} />
           }
           action={
-            canChange && (
+            canChange &&
+            mayEndPosition(entry, { reachOnly }) && (
               <WithdrawDialog
                 entry={entry}
                 group={group}
@@ -482,6 +491,7 @@ export function GroupRolesTab({
           entries={managers}
           group={group}
           canChange={authority.appointManager}
+          reachOnly={authority.reachOnly}
           busy={busy}
           error={error}
           onWithdraw={withdraw}
@@ -527,6 +537,7 @@ export function GroupRolesTab({
           entries={responsibles}
           group={group}
           canChange={authority.manageGroup}
+          reachOnly={authority.reachOnly}
           busy={busy}
           error={error}
           onWithdraw={withdraw}

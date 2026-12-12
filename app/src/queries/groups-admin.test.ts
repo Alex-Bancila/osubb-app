@@ -15,6 +15,7 @@ import {
   runGroupCommand,
 } from './groups-admin';
 import type { MyGroup } from './my-groups';
+import { mayEndPosition } from '../screens/administrare/group-tree';
 
 beforeEach(() => {
   api.rpc.mockReset();
@@ -494,6 +495,9 @@ it('offers exactly what each command would accept, per persona', () => {
     appointManager: true,
     archive: true,
     editMinLevel: true,
+    reachOnly: false,
+    switchPrivacy: false,
+    createPrivateChild: true,
   });
 
   // A top-level Group's Manager runs the Group, but structure stays BC's and
@@ -506,6 +510,9 @@ it('offers exactly what each command would accept, per persona', () => {
     appointManager: false,
     archive: false,
     editMinLevel: false,
+    reachOnly: false,
+    switchPrivacy: false,
+    createPrivateChild: false,
   });
 
   // A Child Group's Manager owns the Child Group — including its Minimum
@@ -517,6 +524,9 @@ it('offers exactly what each command would accept, per persona', () => {
     appointManager: false,
     archive: true,
     editMinLevel: true,
+    reachOnly: false,
+    switchPrivacy: false,
+    createPrivateChild: false,
   });
 
   // The parent's Manager appoints the Child Group's Manager.
@@ -533,6 +543,9 @@ it('offers exactly what each command would accept, per persona', () => {
     appointManager: false,
     archive: false,
     editMinLevel: false,
+    reachOnly: false,
+    switchPrivacy: false,
+    createPrivateChild: false,
   });
 
   // An ordinary member of the Group may change nothing about it.
@@ -543,7 +556,77 @@ it('offers exactly what each command would accept, per persona', () => {
     appointManager: false,
     archive: false,
     editMinLevel: false,
+    reachOnly: false,
+    switchPrivacy: false,
+    createPrivateChild: false,
   });
+});
+
+/*
+ * #1267 (ruling R68): at BCE rank or above, a Manager or Responsible
+ * position puts every Group strictly below it in the viewer's Reach --
+ * settings, appointments, Child Groups, archiving, privacy -- and never the
+ * Home Group itself or a root.
+ */
+it('opens the BCE Reach below a Home Group, never on it (#1267)', () => {
+  const root = { id: 1, parent_id: null };
+  const child = { id: 2, parent_id: 1 };
+  // my_groups() reports an inherited position on every Group below.
+  const coordonator = [myGroup(1, 'responsible'), myGroup(2, 'responsible')];
+
+  expect(groupAuthority(child, coordonator, false, true)).toEqual({
+    manageWork: true,
+    manageGroup: true,
+    editStructure: false,
+    appointManager: true,
+    archive: true,
+    editMinLevel: true,
+    reachOnly: true,
+    switchPrivacy: true,
+    createPrivateChild: true,
+  });
+
+  // On the Home Group itself only the Group Responsible's own work, plus a
+  // private Child Group under it.
+  expect(groupAuthority(root, coordonator, false, true)).toEqual({
+    manageWork: true,
+    manageGroup: false,
+    editStructure: false,
+    appointManager: false,
+    archive: false,
+    editMinLevel: false,
+    reachOnly: false,
+    switchPrivacy: false,
+    createPrivateChild: true,
+  });
+
+  // The same positions below BCE rank give nothing new.
+  expect(groupAuthority(child, coordonator, false, false)).toMatchObject({
+    manageGroup: false,
+    appointManager: false,
+    reachOnly: false,
+    switchPrivacy: false,
+    createPrivateChild: false,
+  });
+
+  // A Group Manager of the Child keeps their own powers, so nobody on it is
+  // protected from them; BC switches privacy through Structura instead.
+  expect(
+    groupAuthority(
+      child,
+      [myGroup(1, 'responsible'), myGroup(2, 'manager')],
+      false,
+      true,
+    ).reachOnly,
+  ).toBe(false);
+  expect(groupAuthority(child, [], true, true).switchPrivacy).toBe(false);
+});
+
+it('leaves a BCE-rank holder to whoever leads from above (#1267)', () => {
+  expect(mayEndPosition({ level: 5 }, { reachOnly: true })).toBe(false);
+  expect(mayEndPosition({ level: 6 }, { reachOnly: true })).toBe(false);
+  expect(mayEndPosition({ level: 4 }, { reachOnly: true })).toBe(true);
+  expect(mayEndPosition({ level: 6 }, { reachOnly: false })).toBe(true);
 });
 
 /*

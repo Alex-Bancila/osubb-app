@@ -46,6 +46,9 @@ const everything: GroupAuthority = {
   appointManager: true,
   archive: true,
   editMinLevel: true,
+  reachOnly: false,
+  switchPrivacy: false,
+  createPrivateChild: true,
 };
 
 function entry(
