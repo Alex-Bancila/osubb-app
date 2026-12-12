@@ -169,8 +169,16 @@ export function editEventFormOptions(
   event: EventPresentation,
   groups: ReadonlyMap<number, Group> | undefined,
   allCampaigns: readonly EventFormCampaign[] = [],
+  /**
+   * R68 (#1268): a BCE member editing another author's Organization Event
+   * keeps it there (`update_event` answers `event_move_forbidden`), so its
+   * Group is the only one offered.
+   */
+  keepGroup = false,
 ): EventFormOptions {
-  let formGroups = options.groups;
+  let formGroups = keepGroup
+    ? options.groups.filter((group) => group.id === event.groupId)
+    : options.groups;
   const own = event.groupId === null ? undefined : groups?.get(event.groupId);
   if (own && !formGroups.some((group) => group.id === own.id))
     formGroups = [

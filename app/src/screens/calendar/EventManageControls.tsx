@@ -419,8 +419,15 @@ function EditEventFields({
   onSubmit,
   storedPresence,
 }: EditEventFormProps & { storedPresence: StoredPresence | null }) {
-  const { claims } = useAuth();
+  const { claims, session } = useAuth();
   const actorLevel = claims?.member_level ?? 0;
+  const bcOrModerator = useCapabilities().data?.createTopLevelGroups === true;
+  // R68 (#1268): another author's Organization Event stays on the
+  // Organization Group unless BC or the Moderator moves it.
+  const keepGroup =
+    event.group?.is_organization === true &&
+    event.createdBy !== session?.user.id &&
+    !bcOrModerator;
   // Only to name a Campaign the Event keeps after it went inactive.
   const campaigns = useCampaigns();
   const formOptions = useMemo(() => {
@@ -428,8 +435,14 @@ function EditEventFields({
       ...options,
       groups: groupsAvailableAtLevel(options, actorLevel),
     };
-    return editEventFormOptions(available, event, groups, campaigns.data);
-  }, [options, actorLevel, event, groups, campaigns.data]);
+    return editEventFormOptions(
+      available,
+      event,
+      groups,
+      campaigns.data,
+      keepGroup,
+    );
+  }, [options, actorLevel, event, groups, campaigns.data, keepGroup]);
   // Read once, when the sheet opens: a refetch must not reset what is typed.
   const [initialValues] = useState(() =>
     eventFormValuesFor(event, storedPresence?.placed.formId ?? null),

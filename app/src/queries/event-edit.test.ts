@@ -539,6 +539,22 @@ describe('R68 part 2 (#1268): BCE on Organization Group Events', () => {
     ).toBe(true);
   });
 
+  it("offers only the Organization Group when editing another author's Organization Event", () => {
+    const { options } = bce();
+    const kept = editEventFormOptions(
+      options,
+      orgEvent('someone-else'),
+      undefined,
+      [],
+      true,
+    );
+    expect(kept.groups.map((group) => group.id)).toEqual([5]);
+    expect(
+      editEventFormOptions(options, orgEvent('someone-else'), undefined).groups
+        .length,
+    ).toBeGreaterThan(1);
+  });
+
   it('gives the rank nothing in a Group the viewer does not lead', () => {
     expect(canManageEvent(event({ groupId: 20 }), bce())).toBe(false);
     expect(mayDeleteEvent(event({ groupId: 20 }), bce())).toBe(false);

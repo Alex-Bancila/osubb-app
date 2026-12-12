@@ -14,8 +14,10 @@
 --      every one they can read; private.can_award_presence lets them set its
 --      points, and presence_points_outcomes pays the points they set. Deleting
 --      for good stays the creator's, BC's and the Moderator's
---      (delete_event_impl, event_delete_forbidden), and presence points still
---      never reach BC or the Moderator.
+--      (delete_event_impl, event_delete_forbidden), and so does moving another
+--      author's off the Organization Group (update_event_impl,
+--      event_move_forbidden); presence points still never reach BC or the
+--      Moderator.
 --  12. Form answers: a separate Form Instance on an Organization Event or
 --      Announcement is read at level 5 (private.form_instance_reader_ids). A
 --      single set stays its Form's writers' (R69) and BC's; deleting answers
@@ -183,6 +185,314 @@ as $$
               end
      );
 $$;
+
+create or replace function private.update_event_impl(p_event_id bigint, p_title text, p_type text, p_group_id bigint, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_location text, p_capacity integer, p_description text, p_min_level integer, p_campaign_id bigint, p_all_day boolean DEFAULT NULL::boolean)
+ RETURNS events
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_actor uuid;
+  v_level integer;
+  v_event public.events%rowtype;
+  v_updated public.events%rowtype;
+  v_target public.groups%rowtype;
+  v_recipients uuid[];
+  v_old_members uuid[];
+  v_fields text[];
+  v_parts text[];
+  v_constraint text;
+  v_all_day boolean;
+begin
+  -- 1. Malformed input, judged for everyone before the gate.
+  if p_title is null or p_title !~ '[^[:space:]]' then
+    raise sqlstate 'PT400' using message = 'invalid_event_title';
+  end if;
+  -- #673 (R8): measured as stored (btrim).
+  perform private.require_text_length('title', btrim(p_title), 3, 240);
+  perform private.require_formatted_text_length('description', btrim(p_description));
+  -- Security pass 2026-09-27 (L1): events_location_length_ck, measured as stored.
+  perform private.require_text_length('location', btrim(p_location), null, 400);
+  if p_type is null or p_type not in ('sedinta', 'activitate', 'call', 'eveniment', 'deadline', 'recrutare') then
+    raise sqlstate 'PT400' using message = 'invalid_event_type';
+  end if;
+  if p_starts_at is null or (p_ends_at is not null and p_ends_at <= p_starts_at) then
+    raise sqlstate 'PT400' using message = 'invalid_event_interval';
+  end if;
+  -- #1098 (R63): events_all_day_bounds_ck, create_event's reason. A null
+  -- p_all_day (a client from before it) keeps the Event's own, judged at
+  -- step 5 once the row is loaded.
+  if p_all_day and (
+       p_ends_at is null
+       or (p_starts_at at time zone 'Europe/Bucharest')::time <> time '00:00'
+       or (p_ends_at at time zone 'Europe/Bucharest')::time <> time '00:00') then
+    raise sqlstate 'PT400' using message = 'invalid_all_day_bounds';
+  end if;
+  -- #673 (R8): capacity 1-1000 (events_capacity_range_ck).
+  if p_capacity is not null and (p_capacity <= 0 or p_capacity > 1000) then
+    raise sqlstate 'PT400' using message = 'invalid_event_capacity';
+  end if;
+  -- R57: every Role on the ladder.
+  if p_min_level is null or p_min_level not in (0, 1, 2, 3, 5, 6) then
+    raise sqlstate 'PT400' using message = 'invalid_event_min_level';
+  end if;
+  if p_group_id is null then
+    raise sqlstate 'PT400' using message = 'event_group_required';
+  end if;
+
+  -- 2. Gate.
+  begin
+    v_actor := private.require_active_member();
+  exception when insufficient_privilege then
+    raise exception using errcode = '42501', message = 'calendar_manage_forbidden';
+  end;
+
+  -- 3a. #1145 (audit M6): the Group the call names -- a move's target, or the
+  --     Event's own on an edit in place -- is held FOR SHARE before the Event
+  --     row, the order archive_group takes (the Groups, then the subtree's
+  --     Events), so the two serialize instead of deadlocking and a move's
+  --     target status, judged after authority, is the one a concurrent
+  --     archive committed; concurrent edits share the row. Unconditional on
+  --     purpose: whether the call is a move is known only once the Event row
+  --     is locked, and an edit in place only waits here (it is still not
+  --     refused when its Group has been archived meanwhile, the header's
+  --     reason 2). An unknown Group locks nothing and is judged below.
+  perform 1 from public.groups as target where target.id = p_group_id for share;
+  -- 3. Lock the Event before inspecting its state; concurrent edits and cancellation serialize.
+  select * into v_event from public.events where id = p_event_id for no key update;
+  if not found or coalesce(private.actor_level(v_actor), -1) < v_event.min_level then
+    raise sqlstate 'PT404' using message = 'event_not_found';
+  end if;
+  perform 1 from public.profiles where id = v_actor and status = 'activ' for share;
+  if not found then
+    raise exception using errcode = '42501', message = 'calendar_manage_forbidden';
+  end if;
+
+  -- 4. Visibility is judged before authority: a hidden Event is a missing one.
+  --    #756: the events_read rule itself, so an Event of a Private Group is
+  --    missing for an outsider rather than forbidden.
+  v_level := private.actor_level(v_actor);
+  if not private.can_read_event(v_event.group_id, v_event.min_level, v_actor) then
+    raise sqlstate 'PT404' using message = 'event_not_found';
+  end if;
+  -- #934: who manages the Event is one rule, private.can_manage_event, which
+  -- the other command and the event_attendance_read policy read too. Hold the
+  -- roster rows a Group Role answer rests on FOR SHARE, then ask again on the
+  -- locked snapshot (require_group_work_manager's discipline), so a Group Role
+  -- removed concurrently serializes behind this decision. BC, the Moderator and
+  -- an Organization Event's creator rest on the Profile row held above.
+  if not private.can_manage_event(p_event_id) then
+    raise exception using errcode = '42501', message = 'calendar_manage_forbidden';
+  end if;
+  perform 1
+     from public.groups as target
+     join public.group_members as gm on target.path @> array[gm.group_id]
+    where target.id = v_event.group_id
+      and gm.member_id = v_actor
+      and gm.group_role in ('manager', 'responsible')
+    order by gm.group_id
+      for share of gm;
+  if not private.can_manage_event(p_event_id) then
+    raise exception using errcode = '42501', message = 'calendar_manage_forbidden';
+  end if;
+
+  -- An unknown Group is refused as "you may not", never as "no such Group".
+  -- The ACTIVE requirement belongs to the move, not to the argument: see the
+  -- header (reason 2). An edit that keeps the Event in its own Group is left
+  -- to step 4's rule, which already gates a Group Role on the Group's status.
+  -- On a move this reads the row step 3a holds.
+  select * into v_target from public.groups where id = p_group_id;
+  if not found then
+    raise exception using errcode = '42501', message = 'calendar_manage_forbidden';
+  end if;
+  if p_group_id is distinct from v_event.group_id then
+    -- R68 (#1268), point 11: BCE edits another author's Organization Event but
+    -- never takes it off the Organization Group, where it would no longer be
+    -- delete_event's to refuse; that stays the creator's, BC's and the
+    -- Moderator's.
+    if v_level < 6
+       and v_event.created_by is distinct from v_actor
+       and exists (select 1 from public.groups as grp
+                    where grp.id = v_event.group_id and grp.is_organization) then
+      raise exception using errcode = '42501', message = 'event_move_forbidden';
+    end if;
+    -- Even an Organization Event's creator must hold authority in the new Group.
+    begin
+      if v_target.is_organization then
+        if v_level < 6 then
+          -- Lock only roster rows here; on a move the target Group row is
+          -- held FOR SHARE at step 3a (#1145). The legacy mirror upserts that
+          -- once made a Group SHARE lock unsafe are gone since #586.
+          perform 1 from public.group_members as gm
+            where gm.member_id = v_actor and gm.group_role in ('manager', 'responsible')
+            order by gm.group_id for share of gm;
+          if not found then
+            raise exception using errcode = '42501', message = 'calendar_manage_forbidden';
+          end if;
+        end if;
+      else
+        perform private.require_group_work_manager(p_group_id);
+      end if;
+    exception when insufficient_privilege then
+      raise exception using errcode = '42501', message = 'calendar_manage_forbidden';
+    end;
+    -- #1145 (audit M6): the target must be active, judged after its authority
+    -- on the row held at step 3a (PT409 group_archived, the creators' reason
+    -- since #1127). A Group Role below level 6 already failed the rule above.
+    if v_target.status <> 'active' then
+      raise sqlstate 'PT409' using message = 'group_archived';
+    end if;
+  end if;
+
+  -- 5. Minimum Level, judged against the loaded target Group and the live actor.
+  if p_min_level < v_target.min_level then
+    raise sqlstate 'PT400' using message = 'event_min_level_below_group';
+  end if;
+  if v_level < 9 and p_min_level > v_level then
+    raise sqlstate 'PT400' using message = 'event_min_level_above_actor';
+  end if;
+  -- #1098 (R63): Toată ziua as asked, or -- p_all_day null, a client from
+  -- before it -- as the Event already is, so such an edit never turns an
+  -- all-day Event into a timed one; its bounds then answer to the kept value.
+  v_all_day := coalesce(p_all_day, v_event.all_day);
+  if p_all_day is null and v_all_day and (
+       p_ends_at is null
+       or (p_starts_at at time zone 'Europe/Bucharest')::time <> time '00:00'
+       or (p_ends_at at time zone 'Europe/Bucharest')::time <> time '00:00') then
+    raise sqlstate 'PT400' using message = 'invalid_all_day_bounds';
+  end if;
+
+  -- 6. Terminal state.
+  if v_event.cancelled_at is not null then
+    raise sqlstate 'PT409' using message = 'event_cancelled';
+  end if;
+  -- 6b. #1239 (R67 decision 18): once a Presence Code is given, the Tasks
+  --     Presence pays name the Event's Group and Campaign, so neither
+  --     changes. The Event row held above keeps a first code from landing
+  --     meanwhile (give_presence_code holds it FOR SHARE).
+  if (p_group_id is distinct from v_event.group_id or p_campaign_id is distinct from v_event.campaign_id)
+     and private.event_presence_started(p_event_id) then
+    raise sqlstate 'PT409' using message = 'event_presence_started';
+  end if;
+
+  -- 7. Full-state replace: every column the caller names is written, so a null
+  --    argument CLEARS a nullable column instead of leaving the old value.
+  -- #601: the old Group's whole Group Audience, not only its explicit roster -- and,
+  -- like every Event recipient, only those who can read the Event at its NEW
+  -- Minimum Level (private.can_read_event, the events_read rule) -- and, since
+  -- #756, in its NEW Group, so a move into a Private Group tells no outsider.
+  -- #929 (R32): the Group Audience that Notifications reach, so no BC or
+  -- Moderator hears of it through membership.
+  -- Final review of 2026-10-13 (I2): an audience never told of a pending or
+  -- rejected Event is not told of its move either.
+  if v_event.approval_status = 'approved' then
+    select array_agg(member_id) into v_old_members
+      from private.group_notification_audience(v_event.group_id) as member_id
+     where private.can_read_event(p_group_id, p_min_level, member_id);
+  end if;
+  -- #691: the Campaign is judged by events_validate_campaign against the Event's
+  -- (possibly new) Group; a move carrying a Campaign off the new path, an unknown
+  -- id or a newly attached inactive Campaign is PT400 invalid_campaign.
+  begin
+    update public.events set title = btrim(p_title), type = p_type::public.event_type,
+      group_id = p_group_id, starts_at = p_starts_at, ends_at = p_ends_at,
+      all_day = v_all_day,
+      location = nullif(btrim(p_location), ''), capacity = p_capacity,
+      description = nullif(btrim(p_description), ''), min_level = p_min_level,
+      campaign_id = p_campaign_id
+     where id = p_event_id returning * into v_updated;
+  exception
+    when foreign_key_violation then
+      get stacked diagnostics v_constraint = constraint_name;
+      if v_constraint = 'events_campaign_id_fkey' then
+        raise sqlstate 'PT400' using message = 'invalid_campaign';
+      end if;
+      raise;
+    when check_violation then
+      if sqlerrm in ('event_campaign_origin_mismatch', 'event_campaign_inactive') then
+        raise sqlstate 'PT400' using message = 'invalid_campaign';
+      end if;
+      raise;
+  end;
+  -- #1239: the Presence instance takes the new title and Group, and the Form
+  -- window the new dates.
+  perform private.sync_event_presence(v_event, v_updated);
+  select array_agg(recipient) into v_recipients
+    from private.event_notification_recipients(p_event_id) as recipient;
+  -- Published by the move (spec 2026-10-11, final review I2): a pending or
+  -- rejected OSUBB-wide Event that left the Organization Group is approved by
+  -- private.stamp_approval; its new Group hears of it as a new Event, not of
+  -- the changes to one it never saw.
+  if v_event.approval_status <> 'approved' and v_updated.approval_status = 'approved' then
+    perform private.notify_event_created(v_updated, v_actor);
+    -- #1150: the Event's own Announcement follows it, after the Event's
+    -- notices, so who hears "new" or "changed" of the Event is decided as
+    -- before.
+    perform private.sync_event_announcement(v_event, v_updated);
+    return v_updated;
+  end if;
+  -- #1130 (audit M7): the old Group's audience hears of the move only while
+  -- the Event stays approved. A move by a Manager below BC onto the
+  -- Organization Group sends it back to pending (private.stamp_approval), so
+  -- v_recipients is empty and the old audience must not get "Eveniment
+  -- actualizat" of an Event events_read now hides from them: approve_event
+  -- tells them, "new" or "changed" through private.told_of, with the rest of
+  -- the organisation once BC decides.
+  if v_event.group_id is distinct from v_updated.group_id
+     and v_updated.approval_status = 'approved' then
+    v_recipients := coalesce(v_recipients, '{}'::uuid[]) || coalesce(v_old_members, '{}'::uuid[]);
+  end if;
+  -- R53 (2026-10-14): every content change tells them, in one notice per
+  -- edit that names what changed and spells out a new schedule, place, Group
+  -- or Minimum Level (private.notify_event: "Eveniment nou" to anyone never
+  -- told of the Event, such as a new Group's audience). #691: a Campaign is a
+  -- label -- absent from both lists, so a Campaign-only edit tells nobody.
+  v_fields := array_remove(array[
+    case when v_event.title is distinct from v_updated.title then 'titlu' end,
+    case when v_event.description is distinct from v_updated.description then 'descriere' end,
+    case when v_event.type is distinct from v_updated.type then 'tip' end,
+    case when v_event.starts_at is distinct from v_updated.starts_at
+           or v_event.ends_at is distinct from v_updated.ends_at
+           or v_event.all_day is distinct from v_updated.all_day then 'programare' end,
+    case when v_event.location is distinct from v_updated.location then 'locație' end,
+    case when v_event.capacity is distinct from v_updated.capacity then 'capacitate' end,
+    case when v_event.group_id is distinct from v_updated.group_id then 'grup' end,
+    case when v_event.min_level is distinct from v_updated.min_level then 'nivel minim' end
+  ], null);
+  -- The notice names what changed, then always the current schedule and
+  -- place: a later edit refreshes an unread notice in place, and must never
+  -- hide that the time or the place moved before it.
+  if cardinality(v_fields) > 0 then
+    v_parts := array_remove(array[
+      'Modificat: ' || array_to_string(v_fields, ', '),
+      'Programare: '
+        || case when v_updated.all_day then
+             -- #1098: days only, the last one the day before the exclusive end.
+             to_char(v_updated.starts_at at time zone 'Europe/Bucharest', 'DD.MM.YYYY')
+             || case when ((v_updated.ends_at at time zone 'Europe/Bucharest') - interval '1 day')::date
+                          > (v_updated.starts_at at time zone 'Europe/Bucharest')::date
+                     then ' - ' || to_char((v_updated.ends_at at time zone 'Europe/Bucharest') - interval '1 day', 'DD.MM.YYYY')
+                     else '' end
+             || ', toată ziua'
+           else
+             to_char(v_updated.starts_at at time zone 'Europe/Bucharest', 'DD.MM.YYYY HH24:MI')
+             || coalesce(' - ' || to_char(v_updated.ends_at at time zone 'Europe/Bucharest', 'DD.MM.YYYY HH24:MI'), '')
+           end,
+      'Locație: ' || v_updated.location,
+      case when v_event.group_id is distinct from v_updated.group_id then 'Grup: ' || v_target.name end,
+      case when v_event.min_level is distinct from v_updated.min_level
+        then 'Nivel minim: ' || v_updated.min_level::text end
+    ], null);
+    perform private.notify_event(v_updated, v_actor, v_recipients, array_to_string(v_parts, '. '));
+  end if;
+  -- #1150 (audit M8): the Event's own Announcement now says what the Event
+  -- says -- after the Event's notices, so who hears "new" or "changed" of the
+  -- Event is decided exactly as before.
+  perform private.sync_event_announcement(v_event, v_updated);
+  return v_updated;
+end;
+$function$;
 
 create or replace function private.delete_event_impl(p_event_id bigint)
 returns jsonb
@@ -661,6 +971,7 @@ as $$
     select announcement.form_instance_id as instance_id,
            announcement.group_id,
            announcement.created_by,
+           announcement.min_level,
            grp.is_organization
       from public.announcements as announcement
       join public.form_instances as instance on instance.id = announcement.form_instance_id
@@ -734,9 +1045,11 @@ as $$
         cross join caller
         left join decided on decided.group_id = item.group_id
        where caller.live
-         -- R68 (#1268), point 12: BCE reads an Organization item's separate set.
+         -- R68 (#1268), point 12: BCE reads an Organization item's separate
+         -- set, on an Announcement it can read (its Minimum Level).
          and case when item.is_organization
-                  then item.created_by = caller.uid or caller.level >= 5
+                  then item.created_by = caller.uid
+                       or (caller.level >= 5 and caller.level >= item.min_level)
                   else coalesce(decided.manages, false)
              end
       union all

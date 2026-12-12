@@ -12,7 +12,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(47);
 
 -- ==================== Fixtures ====================
 
@@ -66,6 +66,11 @@ create function pg_temp.entry(p_event bigint, n integer) returns public.event_pr
 language sql stable security definer set search_path = '' as $$
   select * from public.event_presence_entries where event_id = p_event and member_id = pg_temp.u(n)
 $$;
+-- Whether the session reads an instance's answers (private.form_instance_reader_ids).
+create function pg_temp.reads(p_instance bigint) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_instance = any (private.form_instance_reader_ids())
+$$;
 create function pg_temp.answers(p_instance bigint) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_array(jsonb_build_object('question_id', question.id, 'option_ids', jsonb_build_array(option.id)))
@@ -98,6 +103,8 @@ values ('Anunț BC #6810', 'Text', pg_temp.org(), 'org'),
 insert into public.announcements (title, body, group_id, audience, form_id)
 values ('Separat BC #6810', 'Text', pg_temp.org(), 'org', pg_temp.f('Separat #6810')),
        ('Unic BC #6810', 'Text', pg_temp.org(), 'org', pg_temp.f('Unic #6810'));
+insert into public.announcements (title, body, group_id, audience, form_id, min_level)
+values ('Doar BC #6810', 'Text', pg_temp.org(), 'org', pg_temp.f('Separat #6810'), 6);
 select public.create_event('Eveniment BC #6810', 'activitate', pg_temp.org(), now() + interval '30 minutes');
 select public.create_event('De anulat BC #6810', 'activitate', pg_temp.org(), now() + interval '2 days');
 select public.create_event('De șters BC #6810', 'activitate', pg_temp.org(), now() + interval '3 days');
@@ -221,6 +228,17 @@ select ok(private.can_manage_event((pg_temp.ev('Eveniment BC #6810')).id),
 select ok(not private.can_manage_event((pg_temp.ev('Local alt #6810')).id),
   'but not a local Event of a Group they do not lead');
 select lives_ok(
+  $$ select public.update_event(e.id, e.title, e.type::text, e.group_id, e.starts_at, e.ends_at, 'Aula Magna',
+                                 e.capacity, e.description, e.min_level, e.campaign_id)
+       from pg_temp.ev('De anulat BC #6810') as e $$,
+  'edits it in place');
+select throws_ok(
+  $$ select public.update_event(e.id, e.title, e.type::text, pg_temp.g('Departament #6810'), e.starts_at, e.ends_at,
+                                 e.location, e.capacity, e.description, e.min_level, e.campaign_id)
+       from pg_temp.ev('De anulat BC #6810') as e $$,
+  '42501', 'event_move_forbidden',
+  'but never moves it off the Organization Group, where deleting it would be theirs');
+select lives_ok(
   $$ select public.cancel_event((pg_temp.ev('De anulat BC #6810')).id, 'Nu mai are loc') $$,
   'and cancels it');
 select throws_ok($$ select public.delete_event((pg_temp.ev('De șters BC #6810')).id) $$,
@@ -290,6 +308,8 @@ select ok((public.form_instance_view((pg_temp.ann('Separat BC #6810')).form_inst
   'and of a separate Form on an Organization Group Announcement');
 select ok(not (public.form_instance_view((pg_temp.ann('Unic BC #6810')).form_instance_id) ->> 'can_read_responses')::boolean,
   'but not a single set, which stays its Form''s writers'' and BC''s');
+select ok(not pg_temp.reads((pg_temp.ann('Doar BC #6810')).form_instance_id),
+  'nor a separate set on an Organization Announcement above their level');
 reset role;
 select pg_temp.as_member(5);
 select ok(not (public.form_instance_view((pg_temp.ann('Separat BC #6810')).form_instance_id) ->> 'can_read_responses')::boolean,

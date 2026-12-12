@@ -460,6 +460,10 @@ const REASON_COPY = new Map<string, string>([
     'event_delete_forbidden',
     'Un eveniment OSUBB al altui autor îl pot șterge definitiv doar BC și Moderatorul. Îl poți anula.',
   ],
+  [
+    'event_move_forbidden',
+    'Un eveniment OSUBB al altui autor rămâne al întregii organizații: doar autorul, BC și Moderatorul îl pot muta în alt grup.',
+  ],
   /* ---- "Creează și un anunț" on create_event (#909) ---- */
   [
     'announcement_publish_forbidden',
