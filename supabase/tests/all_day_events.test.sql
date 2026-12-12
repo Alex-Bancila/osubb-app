@@ -17,7 +17,7 @@ $$;
 insert into auth.users(id, email)
 select pg_temp.u98(n), 'allday.' || n || '.1098@test.local' from generate_series(1, 5) n;
 insert into profiles(id, full_name, email, role, status)
-select pg_temp.u98(n), 'Toată ziua #1098 ' || n, 'allday.' || n || '.1098@test.local', (case n when 4 then 'bce' when 5 then 'bc' else 'voluntar' end)::public.member_role, 'activ'
+select pg_temp.u98(n), 'Toată ziua #1098 ' || n, 'allday.' || n || '.1098@test.local', (case n when 4 then 'activ' when 5 then 'bc' else 'voluntar' end)::public.member_role, 'activ'
   from generate_series(1, 5) n;
 insert into groups(name, category, min_level) values ('Toată ziua #1098', 'team', 0);
 insert into group_members(group_id, member_id, group_role)
@@ -247,7 +247,7 @@ select lives_ok(
        p_group_id => (select id from public.groups where is_organization),
        p_starts_at => pg_temp.midnight('2030-12-12'), p_ends_at => pg_temp.midnight('2030-12-14'),
        p_all_day => true, p_announce => true) $$,
-  'a BCE asks for an OSUBB-wide all-day Event with its Announcement');
+  'a Group Manager below BCE asks for an OSUBB-wide all-day Event with its Announcement (R68: BCE no longer asks)');
 reset role;
 select is((select approval_status from public.events where title = 'Cerere zi #1098'), 'pending',
           'it waits for BC');

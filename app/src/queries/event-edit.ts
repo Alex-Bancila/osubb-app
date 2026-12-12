@@ -27,9 +27,10 @@ type ManagedEvent = Pick<
  * (ADR-0008 amended by ADR-0009):
  *
  * - a cancelled Event is terminal (`event_cancelled`), so nobody is offered it;
- * - an Organization Group Event: its creator, or BC/Moderator (level ≥ 6,
- *   `createTopLevelGroups`) — holding a Group Role, which is enough to
- *   *create* one, is not enough to edit someone else's;
+ * - an Organization Group Event: its creator, or BCE, BC and the Moderator
+ *   (level ≥ 5, `seeLeadership`; R68 point 11) — holding a Group Role below
+ *   BCE, which is enough to *create* one, is not enough to edit someone
+ *   else's;
  * - any other Group: BC/Moderator, or a Group Manager/Responsible of the
  *   Group or of a Group above it while it is active — exactly the Groups
  *   `buildEventFormOptions` offers for a new Event, so the two stay one rule.
@@ -45,7 +46,8 @@ export function canManageEvent(
 
 export type EventManagerViewer = {
   memberId: string | undefined;
-  capabilities: Pick<Capabilities, 'createTopLevelGroups'>;
+  capabilities: Pick<Capabilities, 'createTopLevelGroups'> &
+    Partial<Pick<Capabilities, 'seeLeadership'>>;
   options: Pick<EventFormOptions, 'groups'>;
 };
 
@@ -62,8 +64,26 @@ export function managesEvent(
   if (!viewer.memberId || !event.group) return false;
   if (viewer.capabilities.createTopLevelGroups) return true;
   if (event.group.is_organization)
-    return event.createdBy !== null && event.createdBy === viewer.memberId;
+    return (
+      viewer.capabilities.seeLeadership === true ||
+      (event.createdBy !== null && event.createdBy === viewer.memberId)
+    );
   return viewer.options.groups.some((group) => group.id === event.groupId);
+}
+
+/**
+ * Whether to offer **Șterge definitiv**: `delete_event`'s gate, the managers
+ * less a BCE member on another author's Organization Group Event, which only
+ * BC and the Moderator delete for good (R68 point 11, `event_delete_forbidden`).
+ */
+export function mayDeleteEvent(
+  event: Omit<ManagedEvent, 'cancelledAt'>,
+  viewer: EventManagerViewer,
+): boolean {
+  if (!managesEvent(event, viewer)) return false;
+  if (viewer.capabilities.createTopLevelGroups || !event.group?.is_organization)
+    return true;
+  return event.createdBy !== null && event.createdBy === viewer.memberId;
 }
 
 export type EventAttendanceViewer = {
@@ -149,8 +169,16 @@ export function editEventFormOptions(
   event: EventPresentation,
   groups: ReadonlyMap<number, Group> | undefined,
   allCampaigns: readonly EventFormCampaign[] = [],
+  /**
+   * R68 (#1268): a BCE member editing another author's Organization Event
+   * keeps it there (`update_event` answers `event_move_forbidden`), so its
+   * Group is the only one offered.
+   */
+  keepGroup = false,
 ): EventFormOptions {
-  let formGroups = options.groups;
+  let formGroups = keepGroup
+    ? options.groups.filter((group) => group.id === event.groupId)
+    : options.groups;
   const own = event.groupId === null ? undefined : groups?.get(event.groupId);
   if (own && !formGroups.some((group) => group.id === own.id))
     formGroups = [

@@ -72,10 +72,11 @@ export default function AnnouncementComposeSheet({
     GROUP_MINIMUM_LEVELS,
     (level) => actorLevel >= 9 || level <= actorLevel,
   );
-  // What the last post became: published, or a request (spec 2026-10-11).
-  const [published, setPublished] = useState<'published' | 'pending' | null>(
-    null,
-  );
+  // What the last post became: published, or a request (spec 2026-10-11);
+  // 'sent' when the live rank could not be read after the save (R68 #1268).
+  const [published, setPublished] = useState<
+    'published' | 'pending' | 'sent' | null
+  >(null);
   // The Form chosen from Formulare, said once above the fields.
   const [preset, setPreset] = useState<number | null>(null);
   const forms = useForms();
@@ -144,12 +145,13 @@ export default function AnnouncementComposeSheet({
     myGroups.data ?? [],
     capabilities.data?.createTopLevelGroups === true,
   );
-  // R50: below BC, a pin is offered only on a local Announcement of a Group;
-  // an organisation-wide one (the Organization Group, or the organisation
-  // Audience) is pinned by BC and the Moderator alone.
+  // R50, R68 point 15: below BCE, a pin is offered only on a local
+  // Announcement of a Group; an organisation-wide one (the Organization Group,
+  // or the organisation Audience) is pinned by BCE, BC and the Moderator.
   const chosenOrigin = origins.find((group) => String(group.id) === originId);
   const mayPin =
     capabilities.data?.manageRoles === true ||
+    capabilities.data?.seeLeadership === true ||
     !(chosenOrigin?.is_organization === true || audience === 'org');
 
   if (capabilities.data?.managesAnyGroup !== true) return null;
@@ -190,12 +192,22 @@ export default function AnnouncementComposeSheet({
       });
       // The insert returns no row (a writer may post outside their own read
       // audience), so the receipt follows the stamp's rule: OSUBB-wide by a
-      // writer below BC waits for approval (spec 2026-10-11).
-      setPublished(
-        actorLevel < 6 && (selected.is_organization || audience === 'org')
-          ? 'pending'
-          : 'published',
-      );
+      // writer below BCE waits for approval (spec 2026-10-11, R68 point 10).
+      // The stamp read the live rank, so the receipt reads it again after the
+      // save rather than trust a cached rank or the token's claim; if that read
+      // fails, the receipt says only that the Announcement was sent.
+      if (selected.is_organization || audience === 'org') {
+        const live = await capabilities.refetch();
+        setPublished(
+          !live.isSuccess
+            ? 'sent'
+            : live.data?.seeLeadership === true
+              ? 'published'
+              : 'pending',
+        );
+      } else {
+        setPublished('published');
+      }
       setOpen(false);
       clear();
     } catch (cause) {
@@ -227,7 +239,9 @@ export default function AnnouncementComposeSheet({
           <Toast onClose={() => setPublished(null)}>
             {published === 'pending'
               ? 'Anunțul așteaptă aprobarea BC.'
-              : 'Anunțul a fost publicat.'}
+              : published === 'sent'
+                ? 'Anunțul a fost trimis.'
+                : 'Anunțul a fost publicat.'}
           </Toast>
         )}
       </div>

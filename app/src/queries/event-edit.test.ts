@@ -14,6 +14,7 @@ import {
   eventFormValuesFor,
   keepUntouchedTimes,
   managesEvent,
+  mayDeleteEvent,
   updateEvent,
 } from './event-edit';
 import type { EventPresentation } from './events';
@@ -516,5 +517,48 @@ describe('the commands', () => {
     'rate_limited',
   ])('says %s in Romanian', (reason) => {
     expect(reasonCopy(reason)).toMatch(/\S/);
+  });
+});
+
+describe('R68 part 2 (#1268): BCE on Organization Group Events', () => {
+  const bce = () => viewer([role(7, 'responsible')], { seeLeadership: true });
+
+  it("lets a BCE member manage another author's Organization Event", () => {
+    expect(canManageEvent(orgEvent('someone-else'), bce())).toBe(true);
+    expect(managesEvent(orgEvent('someone-else'), bce())).toBe(true);
+  });
+
+  it('keeps deleting it for good to its creator, BC and the Moderator', () => {
+    expect(mayDeleteEvent(orgEvent('someone-else'), bce())).toBe(false);
+    expect(mayDeleteEvent(orgEvent(MEMBER), bce())).toBe(true);
+    expect(
+      mayDeleteEvent(
+        orgEvent('someone-else'),
+        viewer([], { createTopLevelGroups: true, seeLeadership: true }),
+      ),
+    ).toBe(true);
+  });
+
+  it("offers only the Organization Group when editing another author's Organization Event", () => {
+    const { options } = bce();
+    const kept = editEventFormOptions(
+      options,
+      orgEvent('someone-else'),
+      undefined,
+      [],
+      true,
+    );
+    expect(kept.groups.map((group) => group.id)).toEqual([5]);
+    expect(
+      editEventFormOptions(options, orgEvent('someone-else'), undefined).groups
+        .length,
+    ).toBeGreaterThan(1);
+  });
+
+  it('gives the rank nothing in a Group the viewer does not lead', () => {
+    expect(canManageEvent(event({ groupId: 20 }), bce())).toBe(false);
+    expect(mayDeleteEvent(event({ groupId: 20 }), bce())).toBe(false);
+    // Their own Group's Event they delete as its manager.
+    expect(mayDeleteEvent(event(), bce())).toBe(true);
   });
 });

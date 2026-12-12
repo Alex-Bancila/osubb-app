@@ -13,6 +13,7 @@ const mock = vi.hoisted(() => ({
   groups: vi.fn(),
   create: vi.fn(),
   readsEverything: false,
+  liveCapabilities: undefined as unknown,
   formsLoad: 'ready' as 'ready' | 'loading' | 'failed',
   /** R69: add a Form of Echipa A (Group 2), placeable only there and below. */
   groupForm: false,
@@ -24,7 +25,21 @@ vi.mock('../../lib/auth', () => ({
   }),
 }));
 vi.mock('../../lib/capabilities', () => ({
-  useCapabilities: mock.capabilities,
+  // The receipt refetches the live rank after a save; by default the refetch
+  // reads what the cache holds, and mock.liveCapabilities overrides it.
+  useCapabilities: (...args: unknown[]) => {
+    const result = mock.capabilities(...args) as { data?: unknown };
+    return {
+      ...result,
+      refetch: async () =>
+        mock.liveCapabilities === 'failed'
+          ? { isSuccess: false, data: result?.data }
+          : {
+              isSuccess: true,
+              data: mock.liveCapabilities ?? result?.data,
+            },
+    };
+  },
   useCapability: (name: string) => ({
     data: name === 'manageRoles' && mock.readsEverything,
   }),
@@ -200,6 +215,7 @@ describe('Announcement composer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mock.readsEverything = false;
+    mock.liveCapabilities = undefined;
     mock.formsLoad = 'ready';
     mock.groupForm = false;
     mock.capabilities.mockReturnValue({
@@ -334,6 +350,109 @@ describe('Announcement composer', () => {
     );
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Anunțul așteaptă aprobarea BC.',
+    );
+  });
+
+  it('says a live BCE member published it at once, whatever the token says (R68 #1268)', async () => {
+    // The token still says level 3; the live rank (my_capabilities) is BCE.
+    mock.capabilities.mockReturnValue({
+      data: {
+        managesAnyGroup: true,
+        createTopLevelGroups: false,
+        seeLeadership: true,
+      },
+    });
+    const user = userEvent.setup();
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Titlu' }),
+      'Ședință',
+    );
+    await user.type(
+      await findFormattedText('Mesaj', dialog),
+      'Vineri la 18:00',
+    );
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'OSUBB' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Publică anunțul' }),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Anunțul a fost publicat.',
+    );
+  });
+
+  it('says it waits for BC when the live rank fell below BCE after the page cached it (R68 #1268)', async () => {
+    mock.capabilities.mockReturnValue({
+      data: {
+        managesAnyGroup: true,
+        createTopLevelGroups: false,
+        seeLeadership: true,
+      },
+    });
+    mock.liveCapabilities = {
+      managesAnyGroup: true,
+      createTopLevelGroups: false,
+      seeLeadership: false,
+    };
+    const user = userEvent.setup();
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Titlu' }),
+      'Ședință',
+    );
+    await user.type(
+      await findFormattedText('Mesaj', dialog),
+      'Vineri la 18:00',
+    );
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'OSUBB' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Publică anunțul' }),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Anunțul așteaptă aprobarea BC.',
+    );
+  });
+
+  it('says only that it was sent when the live rank cannot be read after the save (R68 #1268)', async () => {
+    mock.capabilities.mockReturnValue({
+      data: {
+        managesAnyGroup: true,
+        createTopLevelGroups: false,
+        seeLeadership: true,
+      },
+    });
+    mock.liveCapabilities = 'failed';
+    const user = userEvent.setup();
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Titlu' }),
+      'Ședință',
+    );
+    await user.type(
+      await findFormattedText('Mesaj', dialog),
+      'Vineri la 18:00',
+    );
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'OSUBB' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Publică anunțul' }),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Anunțul a fost trimis.',
     );
   });
 

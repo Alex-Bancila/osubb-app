@@ -41,6 +41,7 @@ import AnnouncementEditSheet from './AnnouncementEditSheet';
 import { AnnouncementMeta } from './AnnouncementMeta';
 import { AnnouncementTermen } from './AnnouncementTermen';
 import {
+  mayDeleteAnnouncement,
   mayManageAnnouncement,
   mayPinAnnouncement,
   type AnnouncementPresentation,
@@ -265,6 +266,7 @@ function AnnouncementManageActions({
   onDeleted: () => void;
 }) {
   const bcOrModerator = useCapability('manageRoles').data === true;
+  const bceRank = useCapability('seeLeadership').data === true;
   const memberId = useAuth().session?.user.id ?? null;
   const myGroups = useMyGroupRoles();
   const setPinned = useSetAnnouncementPinned();
@@ -276,10 +278,13 @@ function AnnouncementManageActions({
   const [confirming, setConfirming] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const viewer = { bcOrModerator, memberId, groups: myGroups.data };
+  const viewer = { bcOrModerator, bceRank, memberId, groups: myGroups.data };
   if (!mayManageAnnouncement(announcement, viewer)) return null;
   // R50: the pin is BC's on an organisation-wide Announcement.
   const mayPin = mayPinAnnouncement(announcement, viewer);
+  // R68 point 13: BCE edits another author's Organization Announcement but
+  // does not delete it.
+  const mayDelete = mayDeleteAnnouncement(announcement, viewer);
 
   const pinned = announcement.pinned;
   const busy = setPinned.isPending || remove.isPending;
@@ -360,20 +365,22 @@ function AnnouncementManageActions({
             </span>
           </Button>
         )}
-        <Button
-          type="button"
-          variant="destructive"
-          className="ml-auto shrink-0 gap-2 max-sm:px-0"
-          disabled={busy}
-          onClick={() => {
-            setOutcome(null);
-            setDeleteError(null);
-            setConfirming(true);
-          }}
-        >
-          <Trash2 className="size-4" aria-hidden="true" />
-          <span className="max-sm:sr-only">Șterge</span>
-        </Button>
+        {mayDelete && (
+          <Button
+            type="button"
+            variant="destructive"
+            className="ml-auto shrink-0 gap-2 max-sm:px-0"
+            disabled={busy}
+            onClick={() => {
+              setOutcome(null);
+              setDeleteError(null);
+              setConfirming(true);
+            }}
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+            <span className="max-sm:sr-only">Șterge</span>
+          </Button>
+        )}
       </div>
       {outcome && (
         <p

@@ -106,6 +106,19 @@ describe('Presence for an Event’s managers (R67, #1241)', () => {
     expect(awardsPresencePoints(null, viewer(true))).toBe(false);
   });
 
+  it('lets BCE set points on the Organization Group only (R68 #1268)', () => {
+    const bce = {
+      capabilities: { createTopLevelGroups: false, seeLeadership: true },
+      options: { groups: [] },
+    };
+    expect(awardsPresencePoints({ id: 1, isOrganization: true }, bce)).toBe(
+      true,
+    );
+    expect(awardsPresencePoints({ id: 8, isOrganization: false }, bce)).toBe(
+      false,
+    );
+  });
+
   it('knows when the Form’s window has passed', () => {
     const presence = { formOpenUntil: '2031-06-11T21:00:00Z' };
     expect(formClosed(presence, Date.parse('2031-06-11T20:59:59Z'))).toBe(

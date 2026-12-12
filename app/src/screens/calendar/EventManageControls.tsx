@@ -25,6 +25,7 @@ import {
   eventFormValuesFor,
   keepUntouchedTimes,
   managesEvent,
+  mayDeleteEvent,
   useCancelEvent,
   useUpdateEvent,
 } from '../../queries/event-edit';
@@ -54,7 +55,8 @@ import type { StoredPresence } from './presence/PresenceFields';
 /**
  * **Editează** and **Anulează evenimentul** on a Calendar card (#849), for the
  * people `update_event` / `cancel_event` accept (`canManageEvent`), and
- * **Șterge definitiv** (#1017) for the same managers — on a cancelled Event
+ * **Șterge definitiv** (#1017) for the same managers (`mayDeleteEvent`: not a
+ * BCE member on another author's Organization Event, R68) — on a cancelled Event
  * too, which `delete_event` accepts. Nobody else sees them; the server still
  * decides, and a refusal is shown in the sheet or dialog in Romanian.
  */
@@ -80,6 +82,17 @@ export function EventManageControls({
     });
   // canManageEvent: a cancelled Event is terminal for Editează and Anulează.
   const allowed = manages && event.cancelledAt === null;
+  // R68 point 11: BCE manages another author's Organization Event but only
+  // BC and the Moderator delete it for good.
+  const deletes =
+    manages &&
+    capabilities.data !== undefined &&
+    options.data !== undefined &&
+    mayDeleteEvent(event, {
+      memberId: session?.user.id,
+      capabilities: capabilities.data,
+      options: options.data,
+    });
 
   // The receipt outlives the buttons: after a cancellation the card turns
   // cancelled and the actions go, the sentence stays. It lives outside the
@@ -108,10 +121,12 @@ export function EventManageControls({
             </>
           )}
           {/* The card goes with the Event: its receipt is the Calendar's. */}
-          <EventDeleteDialog
-            event={event}
-            onDeleted={(text) => setCalendarReceipt(text)}
-          />
+          {deletes && (
+            <EventDeleteDialog
+              event={event}
+              onDeleted={(text) => setCalendarReceipt(text)}
+            />
+          )}
         </div>
       )}
       {receipt !== null && <Receipt key={receipt}>{receipt}</Receipt>}
@@ -404,8 +419,15 @@ function EditEventFields({
   onSubmit,
   storedPresence,
 }: EditEventFormProps & { storedPresence: StoredPresence | null }) {
-  const { claims } = useAuth();
+  const { claims, session } = useAuth();
   const actorLevel = claims?.member_level ?? 0;
+  const bcOrModerator = useCapabilities().data?.createTopLevelGroups === true;
+  // R68 (#1268): another author's Organization Event stays on the
+  // Organization Group unless BC or the Moderator moves it.
+  const keepGroup =
+    event.group?.is_organization === true &&
+    event.createdBy !== session?.user.id &&
+    !bcOrModerator;
   // Only to name a Campaign the Event keeps after it went inactive.
   const campaigns = useCampaigns();
   const formOptions = useMemo(() => {
@@ -413,8 +435,14 @@ function EditEventFields({
       ...options,
       groups: groupsAvailableAtLevel(options, actorLevel),
     };
-    return editEventFormOptions(available, event, groups, campaigns.data);
-  }, [options, actorLevel, event, groups, campaigns.data]);
+    return editEventFormOptions(
+      available,
+      event,
+      groups,
+      campaigns.data,
+      keepGroup,
+    );
+  }, [options, actorLevel, event, groups, campaigns.data, keepGroup]);
   // Read once, when the sheet opens: a refetch must not reset what is typed.
   const [initialValues] = useState(() =>
     eventFormValuesFor(event, storedPresence?.placed.formId ?? null),

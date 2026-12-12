@@ -172,15 +172,15 @@ select is((select count(*) from event_attendance),0::bigint,'level 4 cannot read
 reset role;
 -- M4: the level is read from the live Profile, so a level-5 token over a vot
 -- Profile reads nothing. R61 (#1096): a live BCE Profile reads every answer on
--- every Event they can read, managing none of them, and nothing on an Event
--- hidden from them.
+-- every Event they can read, and nothing on an Event hidden from them; R68
+-- (#1268) makes them a manager of the Organization Group's Events.
 select pg_temp.test_login('c3000000-0000-0000-0000-000000000063', '{"member_role":"bce","member_level":5}');
 select is((select count(*) from event_attendance),0::bigint,'a stale level-5 token over a vot Profile reads no colleague attendance');
 reset role;
 update profiles set role = 'bce' where id = 'c3000000-0000-0000-0000-000000000063';
 select pg_temp.test_login('c3000000-0000-0000-0000-000000000063', '{"member_role":"bce","member_level":5}');
-select ok(not private.can_manage_event((select org_event_id from attendance_fx)),
-  'R61: the live BCE manages none of these Events');
+select ok(private.can_manage_event((select org_event_id from attendance_fx)),
+  'R68 (#1268): the live BCE manages the Organization Group Event');
 select is(
   (select count(*) from event_attendance
     where event_id = (select org_event_id from attendance_fx)),

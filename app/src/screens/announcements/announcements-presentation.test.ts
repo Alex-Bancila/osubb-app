@@ -5,6 +5,7 @@ import {
   minLevelLabel,
   formatAnnouncementDate,
   mayAskForReaders,
+  mayDeleteAnnouncement,
   mayManageAnnouncement,
   mayPinAnnouncement,
   originLabel,
@@ -599,6 +600,73 @@ describe('mayPinAnnouncement (ruling R50, 2026-10-13: only BC pins organisation-
       mayPinAnnouncement(
         { ...local, audience: 'org' },
         { bcOrModerator: false, memberId: 'other', groups: responsible },
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('R68 part 2 (#1268): BCE on OSUBB-wide Announcements', () => {
+  const author = (memberId: string) => ({ memberId, fullName: 'Autorul' });
+  const organization = {
+    groupId: 1,
+    group: { id: 1, name: 'OSUBB', short: 'OSUBB', isOrganization: true },
+    audience: 'org' as const,
+    authorMember: author('bc'),
+  };
+  const otherGroupWide = {
+    groupId: 9,
+    group: { id: 9, name: 'Alt grup', short: 'ALT', isOrganization: false },
+    audience: 'org' as const,
+    authorMember: author('other'),
+  };
+  const bce = {
+    bcOrModerator: false,
+    bceRank: true,
+    memberId: 'me',
+    groups: [{ id: 7, group_role: 'responsible', status: 'active' }],
+  };
+
+  it("lets a BCE member edit and pin another author's Organization Group Announcement", () => {
+    expect(mayManageAnnouncement(organization, bce)).toBe(true);
+    expect(mayPinAnnouncement(organization, bce)).toBe(true);
+  });
+
+  it('keeps deleting it to its author, BC and the Moderator', () => {
+    expect(mayDeleteAnnouncement(organization, bce)).toBe(false);
+    expect(
+      mayDeleteAnnouncement(
+        { ...organization, authorMember: author('me') },
+        bce,
+      ),
+    ).toBe(true);
+    expect(
+      mayDeleteAnnouncement(organization, { ...bce, bcOrModerator: true }),
+    ).toBe(true);
+  });
+
+  it("gives a BCE member nothing over another Group's organisation-Audience Announcement", () => {
+    expect(mayManageAnnouncement(otherGroupWide, bce)).toBe(false);
+    expect(mayPinAnnouncement(otherGroupWide, bce)).toBe(false);
+    expect(mayDeleteAnnouncement(otherGroupWide, bce)).toBe(false);
+  });
+
+  it('lets them pin an organisation-Audience Announcement of a Group they lead', () => {
+    const ownGroupWide = {
+      ...otherGroupWide,
+      groupId: 7,
+      group: { ...otherGroupWide.group, id: 7 },
+    };
+    expect(mayPinAnnouncement(ownGroupWide, bce)).toBe(true);
+    expect(mayDeleteAnnouncement(ownGroupWide, bce)).toBe(true);
+  });
+
+  it('changes nothing below BCE', () => {
+    const below = { ...bce, bceRank: false };
+    expect(mayManageAnnouncement(organization, below)).toBe(false);
+    expect(
+      mayPinAnnouncement(
+        { ...organization, authorMember: author('me') },
+        below,
       ),
     ).toBe(false);
   });

@@ -298,15 +298,16 @@ export function mayAskForReaders(
 
 /**
  * Whether to offer Editează, "Fixează anunțul" / "Anulează fixarea" and
- * Șterge (#857, #930, #1042): the client copy of `announcements_update` and
- * `announcements_delete`, whose predicates are the same. BC/Moderator
+ * Șterge (#857, #930, #1042): the client copy of `announcements_update`
+ * (`mayDeleteAnnouncement` narrows Șterge). BC/Moderator
  * (`private.can_manage_group_work`'s level ≥ 6 arm, any Group status); a
  * Manager or Responsible on the Origin's path while the Origin is active (the
  * same function's other arm — `my_groups()` carries the Roles inherited from a
- * Group above). An Organization Group Announcement is its author's and BC's
- * alone (ruling R48: a Group Role holder may publish there, but manages only
- * their own) — not even a Manager or Responsible appointed on the Organization
- * Group itself (#1126, the `can_manage_event` shape). Being the author of a
+ * Group above). An Organization Group Announcement is its author's, BCE's,
+ * BC's and the Moderator's (ruling R48, widened by R68 point 13: a Group Role
+ * holder below BCE may publish there, but manages only their own) — not even a
+ * Manager or Responsible appointed on the Organization Group itself below BCE
+ * (#1126, the `can_manage_event` shape). Being the author of a
  * local Announcement grants nothing by itself. Presentation only: the policies
  * decide.
  */
@@ -318,6 +319,8 @@ export function mayManageAnnouncement(
   viewer: {
     /** BC/Moderator by live rank (`useCapability('manageRoles')`). */
     bcOrModerator: boolean;
+    /** BCE and above by live rank (`useCapability('seeLeadership')`; R68). */
+    bceRank?: boolean;
     /** The signed-in Member; null while unknown. */
     memberId: string | null;
     groups:
@@ -327,8 +330,9 @@ export function mayManageAnnouncement(
   if (viewer.bcOrModerator) return true;
   if (announcement.group.isOrganization === true)
     return (
-      viewer.memberId !== null &&
-      announcement.authorMember?.memberId === viewer.memberId
+      viewer.bceRank === true ||
+      (viewer.memberId !== null &&
+        announcement.authorMember?.memberId === viewer.memberId)
     );
   return (viewer.groups ?? []).some(
     (group) =>
@@ -339,11 +343,34 @@ export function mayManageAnnouncement(
 }
 
 /**
- * Fixează anunțul (ruling R50, 2026-10-13): BC and the Moderator pin anything;
- * below them, only a local Announcement is pinned, by whoever manages it
- * (`mayManageAnnouncement`). An organisation-wide Announcement -- the
- * Organization Group's, or one with the organisation Audience -- takes no pin
- * from its author (`announcements_guard_pin` refuses it too).
+ * Șterge (R68 point 13): `announcements_delete`'s
+ * `private.can_delete_announcement` — the edit rule, less a BCE member on
+ * another author's Organization Group Announcement, which stays its author's,
+ * BC's and the Moderator's.
+ */
+export function mayDeleteAnnouncement(
+  announcement: Pick<
+    AnnouncementPresentation,
+    'groupId' | 'group' | 'authorMember'
+  >,
+  viewer: Parameters<typeof mayManageAnnouncement>[1],
+): boolean {
+  if (!mayManageAnnouncement(announcement, viewer)) return false;
+  if (viewer.bcOrModerator || announcement.group.isOrganization !== true)
+    return true;
+  return (
+    viewer.memberId !== null &&
+    announcement.authorMember?.memberId === viewer.memberId
+  );
+}
+
+/**
+ * Fixează anunțul (ruling R50, 2026-10-13; R68 point 15): BCE, BC and the
+ * Moderator pin every Announcement they manage; below BCE, only a local
+ * Announcement is pinned, by whoever manages it (`mayManageAnnouncement`).
+ * An organisation-wide Announcement -- the Organization Group's, or one with
+ * the organisation Audience -- takes no pin from an author below BCE
+ * (`announcements_guard_pin` refuses it too).
  */
 export function mayPinAnnouncement(
   announcement: Pick<
@@ -353,6 +380,8 @@ export function mayPinAnnouncement(
   viewer: Parameters<typeof mayManageAnnouncement>[1],
 ): boolean {
   if (viewer.bcOrModerator) return true;
+  if (viewer.bceRank === true)
+    return mayManageAnnouncement(announcement, viewer);
   const organisationWide =
     announcement.group.isOrganization === true ||
     announcement.audience === 'org';
