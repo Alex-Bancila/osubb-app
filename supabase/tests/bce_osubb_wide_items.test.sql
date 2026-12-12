@@ -12,7 +12,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(59);
+select plan(60);
 
 -- ==================== Fixtures ====================
 
@@ -404,8 +404,21 @@ select public.update_event(e.id, e.title, e.type::text, e.group_id, e.starts_at,
                            e.location, e.capacity, e.description, 3, e.campaign_id)
   from pg_temp.ev('Cu anunț nou #6810') as e;
 reset role;
-select is((pg_temp.event_ann('Cu anunț nou #6810')).min_level, 3,
-  'a change of the Event''s own Minimum Level still carries to it');
+select is((pg_temp.event_ann('Cu anunț nou #6810')).min_level, 6,
+  'nor does lowering the Event''s own Minimum Level lower the level raised on the Announcement alone');
+select pg_temp.as_member(1);
+select public.create_event('Urmează #6810', 'activitate', pg_temp.org(), now() + interval '7 days', p_announce => true);
+select public.update_event(e.id, e.title, e.type::text, e.group_id, e.starts_at, e.ends_at,
+                           e.location, e.capacity, e.description, 5, e.campaign_id)
+  from pg_temp.ev('Urmează #6810') as e;
+reset role;
+select pg_temp.as_member(1);
+select public.update_event(e.id, e.title, e.type::text, e.group_id, e.starts_at, e.ends_at,
+                           e.location, e.capacity, e.description, 3, e.campaign_id)
+  from pg_temp.ev('Urmează #6810') as e;
+reset role;
+select is((pg_temp.event_ann('Urmează #6810')).min_level, 3,
+  'an Announcement that followed its Event takes the Event''s new Minimum Level, lower ones included');
 
 select * from finish();
 rollback;

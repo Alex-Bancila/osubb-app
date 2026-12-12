@@ -33,9 +33,9 @@
 --  15. Pins: the OSUBB-wide pin guard moves from level 6 to level 5.
 --
 -- And, since more people now edit Organization Events: an Event's own
--- Announcement follows the Event's Minimum Level only when that level changes
--- (private.sync_event_announcement), so a level raised on the Announcement
--- alone survives a title edit. The points preview refuses a cancelled Event,
+-- Announcement keeps a Minimum Level raised on it alone: an Event edit gives it
+-- the Event's level only while it followed the Event, and otherwise the higher
+-- of the two (private.sync_event_announcement). The points preview refuses a cancelled Event,
 -- as setting the points does.
 --
 -- Every replaced body is main's latest version of that function, rebuilt here.
@@ -556,18 +556,24 @@ begin
          body = case when announcement.body = v_old_body then v_new_body else announcement.body end,
          group_id = p_after.group_id,
          audience = v_audience,
-         -- R68 (#1268): the Minimum Level follows a change of the Event's own,
-         -- never a title or time edit, so a level raised on the Announcement
-         -- alone is not lowered by whoever may edit the Event.
-         min_level = case when p_before.min_level is distinct from p_after.min_level
-                          then p_after.min_level else announcement.min_level end,
+         -- R68 (#1268): a level raised on the Announcement alone is never
+         -- lowered by an Event edit: it takes the Event's level while it still
+         -- followed the Event, and otherwise the higher of the two.
+         min_level = case
+                       when announcement.min_level = p_before.min_level
+                         then p_after.min_level
+                       else greatest(announcement.min_level, p_after.min_level)
+                     end,
          deadline = v_deadline
    where announcement.event_id = p_after.id
      and (case when announcement.title = v_old_title then v_new_title else announcement.title end,
           case when announcement.body = v_old_body then v_new_body else announcement.body end,
           p_after.group_id, v_audience,
-          case when p_before.min_level is distinct from p_after.min_level
-               then p_after.min_level else announcement.min_level end,
+          case
+            when announcement.min_level = p_before.min_level
+              then p_after.min_level
+            else greatest(announcement.min_level, p_after.min_level)
+          end,
           v_deadline)
          is distinct from
          (announcement.title, announcement.body, announcement.group_id, announcement.audience,
