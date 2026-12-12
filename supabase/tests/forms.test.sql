@@ -74,6 +74,11 @@ create function pg_temp.form_id(p_title text) returns bigint
 language sql stable security definer set search_path = '' as $$
   select id from public.forms where title = p_title
 $$;
+-- R69 (#1269): the Group every Form written here belongs to.
+create function pg_temp.org() returns bigint
+language sql stable security definer set search_path = '' as $$
+  select id from public.groups where is_organization
+$$;
 -- The questions of this suite's own Forms, looked up as the owner: a seeded
 -- database's Forms (seed.sql's R67 demo) stay outside the counts below.
 create function pg_temp.suite_question_ids() returns bigint[]
@@ -222,9 +227,9 @@ select results_eq(
 select is((select count(*)::integer from public.form_instances where form_id = pg_temp.form_id('Feedback #1232')), 0,
   'a separate Form has no instance until it is placed');
 select is(
-  pg_catalog.pg_get_function_arguments('public.update_form(bigint, text, text, integer, jsonb, text)'::regprocedure),
-  'p_form_id bigint, p_title text, p_description text, p_min_level integer, p_questions jsonb, p_instance_mode text DEFAULT NULL::text',
-  'update_form takes the kind last, defaulting to null: an installed app that sends five arguments still saves (#1231)');
+  pg_catalog.pg_get_function_arguments('public.update_form(bigint, text, text, integer, jsonb, text, bigint)'::regprocedure),
+  'p_form_id bigint, p_title text, p_description text, p_min_level integer, p_questions jsonb, p_instance_mode text DEFAULT NULL::text, p_group_id bigint DEFAULT NULL::bigint',
+  'update_form takes the kind, then the Group (R69), each defaulting to null: an installed app that sends five arguments still saves (#1231)');
 select throws_ok(
   format('insert into public.form_instances (form_id) values (%s)', pg_temp.form_id('Moderator #1232')),
   '23505', null, 'a single Form never has a second instance (form_instances_single_uidx)');
@@ -254,9 +259,11 @@ select extensions.dblink_exec('forms_1231_setup', $setup$
   insert into public.profiles (id, full_name, email, role, status)
   values ('12310000-0000-0000-0000-000000000001', 'Race BC #1231', 'bc.race.1231@test.local', 'bc', 'activ');
   insert into public.groups (name, category, min_level) values ('Race #1231', 'department', 0);
-  insert into public.forms (title, instance_mode, min_level, created_by) values
-    ('Race kind first #1231',    'separate', 6, '12310000-0000-0000-0000-000000000001'),
-    ('Race placing first #1231', 'separate', 6, '12310000-0000-0000-0000-000000000001');
+  insert into public.forms (title, instance_mode, min_level, created_by, group_id) values
+    ('Race kind first #1231',    'separate', 6, '12310000-0000-0000-0000-000000000001',
+     (select id from public.groups where is_organization)),
+    ('Race placing first #1231', 'separate', 6, '12310000-0000-0000-0000-000000000001',
+     (select id from public.groups where is_organization));
   insert into public.form_questions (form_id, position, type, text)
   select id, 1, 'short_text', 'Ce?' from public.forms where title like 'Race % #1231';
   -- Test-only callable bridges, never a production grant.
@@ -486,11 +493,11 @@ reset role;
 
 -- The table holds each limit for any writer (constraints kit).
 select throws_ok(
-  format($$ insert into public.forms (title, instance_mode, created_by) values (%L, 'separate', %L) $$, repeat('a', 241), pg_temp.u(1)),
+  format($$ insert into public.forms (title, instance_mode, created_by, group_id) values (%L, 'separate', %L, %s) $$, repeat('a', 241), pg_temp.u(1), pg_temp.org()),
   '23514', 'new row for relation "forms" violates check constraint "forms_title_length_ck"',
   'forms_title_length_ck holds the title to 240 characters');
 select throws_ok(
-  format($$ insert into public.forms (title, description, instance_mode, created_by) values ('Direct #1232', %L, 'separate', %L) $$, repeat('d', 2001), pg_temp.u(1)),
+  format($$ insert into public.forms (title, description, instance_mode, created_by, group_id) values ('Direct #1232', %L, 'separate', %L, %s) $$, repeat('d', 2001), pg_temp.u(1), pg_temp.org()),
   '23514', 'new row for relation "forms" violates check constraint "forms_description_length_ck"',
   'forms_description_length_ck holds the description to 2000');
 select throws_ok(
@@ -809,19 +816,29 @@ select results_eq(
 select is((select count(*)::integer from public.form_states()), 0, 'nor any Form''s state');
 reset role;
 
--- ==================== 10. A Group holding a Form Instance stays ====================
--- 'Ședință #1232' sits on Grup #1232. Its Responses outlive their item, so
--- delete_group takes the Group in neither mode and names why, never 23503.
+-- ==================== 10. A Form Instance moves with a deleted Group ====================
+-- 'Ședință #1232' sits on Grup #1232. Its Responses outlive their item.
+-- R67 kept the Group for them (group_has_form_instances); since R69 decision
+-- 6 (#1269) the instance moves to the nearest Group above that remains --
+-- the Organization Group for this top-level one -- and never blocks.
+create temp table seat_1232 as
+  select instance.id,
+         (select count(*)::integer from public.form_responses as response where response.instance_id = instance.id) as responses
+    from public.form_instances as instance
+   where instance.label = 'Ședință #1232';
 
 select pg_temp.as_member(1);
 select is((public.group_delete_preview(pg_temp.g())->>'form_instances')::integer, 1,
   'the delete preview counts the Form Instances placed in the Group');
-select throws_ok(format('select public.delete_group(%s, %L)', pg_temp.g(), 'empty'),
-  'PT409', 'group_has_form_instances', 'an empty-mode delete of a Group holding a Form Instance is refused by name');
-select throws_ok(format('select public.delete_group(%s, %L)', pg_temp.g(), 'everything'),
-  'PT409', 'group_has_form_instances', 'and so is an everything-mode delete: the instance and its Responses stay');
+select lives_ok(format('select public.delete_group(%s, %L)', pg_temp.g(), 'empty'),
+  'an empty-mode delete of a Group holding a Form Instance goes ahead (R69)');
 reset role;
-select is((select count(*)::integer from public.groups where id = pg_temp.g()), 1, 'the Group is still there');
+select is((select count(*)::integer from public.groups where name = 'Grup #1232'), 0, 'the Group is gone');
+select results_eq(
+  $$ select instance.group_id, (select count(*)::integer from public.form_responses as response where response.instance_id = instance.id)
+       from public.form_instances as instance join seat_1232 on seat_1232.id = instance.id $$,
+  $$ select pg_temp.org(), responses from seat_1232 $$,
+  'its Form Instance stays with every Response, now naming the Organization Group');
 
 -- ==================== 11. The kind changes until the Form is placed (#1231) ====================
 -- "Never placed": no Response on any instance and no item carrying one. A

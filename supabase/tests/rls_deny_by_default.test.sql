@@ -235,8 +235,9 @@ select announcement.id, member.id
 -- earlier wording, one instance and a Response with an answer from each
 -- fixture Member. The owner writes them as the commands would; the Response
 -- owned by the claimless uid is the one an own-row limb would expose.
-insert into forms (title, instance_mode, created_by)
-  values ('rls-form', 'separate', 'ffffffff-0000-0000-0000-000000000006');
+insert into forms (title, instance_mode, created_by, group_id)
+  values ('rls-form', 'separate', 'ffffffff-0000-0000-0000-000000000006',
+          (select id from groups where is_organization));
 insert into form_questions (form_id, position, type, text)
   select id, 1, 'single_choice', 'rls-question' from forms where title = 'rls-form';
 insert into form_question_options (question_id, position, label)
