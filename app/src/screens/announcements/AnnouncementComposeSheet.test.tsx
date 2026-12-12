@@ -288,6 +288,39 @@ describe('Announcement composer', () => {
     );
   });
 
+  it('says a live BCE member published it at once, whatever the token says (R68 #1268)', async () => {
+    // The token still says level 3; the live rank (my_capabilities) is BCE.
+    mock.capabilities.mockReturnValue({
+      data: {
+        managesAnyGroup: true,
+        createTopLevelGroups: false,
+        seeLeadership: true,
+      },
+    });
+    const user = userEvent.setup();
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Titlu' }),
+      'Ședință',
+    );
+    await user.type(
+      await findFormattedText('Mesaj', dialog),
+      'Vineri la 18:00',
+    );
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'OSUBB' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Publică anunțul' }),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Anunțul a fost publicat.',
+    );
+  });
+
   it('offers Fixează anunțul below BC only for a local Announcement of a Group (R50)', async () => {
     const user = userEvent.setup();
     render(<AnnouncementComposeSheet />);

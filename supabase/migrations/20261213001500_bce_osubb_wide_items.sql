@@ -8,10 +8,12 @@
 --
 --  10. No approval: BCE counts as BC in private.stamp_approval, so what a BCE
 --      member creates is published at once and their edit keeps it approved.
---      Deciding other people's requests stays BC's (approval_decider).
+--      Deciding other people's requests stays BC's (approval_decider). A BCE
+--      author's content edit of an item rejected before R68 asks again.
 --  11. Events on the Organization Group: private.can_manage_event admits level
 --      5, so a BCE member edits, cancels, sets up Presence (Form, code) on
---      every one they can read; private.can_award_presence lets them set its
+--      every published one they can read (a Cerere de aprobare stays its
+--      author's, BC's and the Moderator's); private.can_award_presence lets them set its
 --      points, and presence_points_outcomes pays the points they set. Deleting
 --      for good stays the creator's, BC's and the Moderator's
 --      (delete_event_impl, event_delete_forbidden), and so does moving another
@@ -19,7 +21,8 @@
 --      event_move_forbidden); presence points still never reach BC or the
 --      Moderator.
 --  12. Form answers: a separate Form Instance on an Organization Event or
---      Announcement is read at level 5 (private.form_instance_reader_ids). A
+--      Announcement is read at level 5 (private.form_instance_reader_ids)
+--      while the item is published and within its Minimum Level. A
 --      single set stays its Form's writers' (R69) and BC's; deleting answers
 --      for good stays a Form writer's at level 6.
 --  13. Announcements on the Organization Group: private.can_manage_announcement
@@ -28,6 +31,12 @@
 --  14. An organisation-Audience Announcement on another Group: only the
 --      approval exemption; who edits and deletes it does not change.
 --  15. Pins: the OSUBB-wide pin guard moves from level 6 to level 5.
+--
+-- And, since more people now edit Organization Events: an Event's own
+-- Announcement follows the Event's Minimum Level only when that level changes
+-- (private.sync_event_announcement), so a level raised on the Announcement
+-- alone survives a title edit. The points preview refuses a cancelled Event,
+-- as setting the points does.
 --
 -- Every replaced body is main's latest version of that function, rebuilt here.
 
@@ -123,8 +132,18 @@ begin
     return new;
   end if;
   v_level := coalesce(private.actor_level(v_actor), 0);
-  -- R68 (#1268), point 10: a BCE edit keeps the status, as a BC edit does.
+  -- R68 (#1268), point 10: a BCE edit keeps the status, as a BC edit does --
+  -- except a BCE author's content edit of an item rejected before R68, which
+  -- asks again rather than stay rejected for good (BC approves only pending).
   if v_level >= 5 then
+    if v_level < 6
+       and old.approval_status = 'rejected'
+       and (to_jsonb(new) - v_skip) is distinct from (to_jsonb(old) - v_skip) then
+      new.approval_status := 'pending';
+      new.approval_decided_by := null;
+      new.approval_decided_at := null;
+      new.rejection_reason := null;
+    end if;
     return new;
   end if;
   -- Became OSUBB-wide by this very change -- a local Event moved onto the
@@ -175,10 +194,14 @@ as $$
                 -- #582: the Organization is the Group carrying the marker. Its
                 -- Events belong to their creator, or to BCE, BC and the
                 -- Moderator (R68 #1268, point 11; delete_event_impl keeps
-                -- deleting for good to the creator, BC and the Moderator).
+                -- deleting for good to the creator, BC and the Moderator). A
+                -- BCE member manages only a published one: a Cerere de
+                -- aprobare is read by its author, BC and the Moderator alone.
                 when grp.is_organization then
                   event.created_by = (select auth.uid())
-                  or coalesce(private.actor_level(), -1) >= 5
+                  or coalesce(private.actor_level(), -1) >= 6
+                  or (coalesce(private.actor_level(), -1) >= 5
+                      and event.approval_status = 'approved')
                 -- Every other Group: BC/Moderator, or a Group Manager/Responsible
                 -- on the path of an active Group.
                 else coalesce(private.can_manage_group_work(event.group_id), false)
@@ -493,6 +516,65 @@ begin
   return v_updated;
 end;
 $function$;
+
+create or replace function private.sync_event_announcement(p_before public.events, p_after public.events)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_old_title text;
+  v_old_body text;
+  v_new_title text;
+  v_new_body text;
+  v_audience text;
+  v_deadline timestamptz;
+begin
+  -- What the Event wrote, as announcements_guard_text stores it (trimmed), so
+  -- the comparison reads the stored text and the rewrite stores what it says.
+  v_old_title := regexp_replace(p_before.title, '^[[:space:]]+|[[:space:]]+$', '', 'g');
+  v_new_title := regexp_replace(p_after.title, '^[[:space:]]+|[[:space:]]+$', '', 'g');
+  v_old_body := regexp_replace(
+    private.event_announcement_body(p_before.starts_at, p_before.ends_at, p_before.location,
+                                    p_before.description, p_before.all_day),
+    '^[[:space:]]+|[[:space:]]+$', '', 'g');
+  v_new_body := regexp_replace(
+    private.event_announcement_body(p_after.starts_at, p_after.ends_at, p_after.location,
+                                    p_after.description, p_after.all_day),
+    '^[[:space:]]+|[[:space:]]+$', '', 'g');
+  -- create_event's rule: the Organization Group's Announcement goes to the
+  -- whole organisation, every other Group's to its own audience.
+  select case when grp.is_organization then 'org' else 'local' end into v_audience
+    from public.groups as grp
+   where grp.id = p_after.group_id;
+  -- The Termen is the start; an all-day Event's Announcement has none (R63).
+  v_deadline := case when not p_after.all_day then p_after.starts_at end;
+
+  perform set_config('osubb.announcement_event', p_after.id::text, true);
+  update public.announcements as announcement
+     set title = case when announcement.title = v_old_title then v_new_title else announcement.title end,
+         body = case when announcement.body = v_old_body then v_new_body else announcement.body end,
+         group_id = p_after.group_id,
+         audience = v_audience,
+         -- R68 (#1268): the Minimum Level follows a change of the Event's own,
+         -- never a title or time edit, so a level raised on the Announcement
+         -- alone is not lowered by whoever may edit the Event.
+         min_level = case when p_before.min_level is distinct from p_after.min_level
+                          then p_after.min_level else announcement.min_level end,
+         deadline = v_deadline
+   where announcement.event_id = p_after.id
+     and (case when announcement.title = v_old_title then v_new_title else announcement.title end,
+          case when announcement.body = v_old_body then v_new_body else announcement.body end,
+          p_after.group_id, v_audience,
+          case when p_before.min_level is distinct from p_after.min_level
+               then p_after.min_level else announcement.min_level end,
+          v_deadline)
+         is distinct from
+         (announcement.title, announcement.body, announcement.group_id, announcement.audience,
+          announcement.min_level, announcement.deadline);
+  perform set_config('osubb.announcement_event', '', true);
+end;
+$$;
 
 create or replace function private.delete_event_impl(p_event_id bigint)
 returns jsonb
@@ -834,6 +916,11 @@ begin
   if not private.can_award_presence(v_event.group_id) then
     raise exception using errcode = '42501', message = 'presence_points_forbidden';
   end if;
+  -- R68 (#1268): set_event_presence_points' state check, so a preview never
+  -- reports a change the command refuses.
+  if v_event.cancelled_at is not null then
+    raise sqlstate 'PT409' using message = 'event_cancelled';
+  end if;
 
   -- 3. settle_event_presence's outcomes, counted: the caller as the setter.
   select coalesce(array_agg(entry.member_id), '{}'::uuid[]) into v_members
@@ -972,6 +1059,7 @@ as $$
            announcement.group_id,
            announcement.created_by,
            announcement.min_level,
+           announcement.approval_status,
            grp.is_organization
       from public.announcements as announcement
       join public.form_instances as instance on instance.id = announcement.form_instance_id
@@ -999,6 +1087,7 @@ as $$
            event.group_id,
            event.min_level,
            event.created_by,
+           event.approval_status,
            grp.is_organization
       from public.event_presence as presence
       join public.events as event on event.id = presence.event_id
@@ -1046,10 +1135,12 @@ as $$
         left join decided on decided.group_id = item.group_id
        where caller.live
          -- R68 (#1268), point 12: BCE reads an Organization item's separate
-         -- set, on an Announcement it can read (its Minimum Level).
+         -- set, on a published Announcement it can read (its Minimum Level).
          and case when item.is_organization
                   then item.created_by = caller.uid
-                       or (caller.level >= 5 and caller.level >= item.min_level)
+                       or caller.level >= 6
+                       or (caller.level >= 5 and caller.level >= item.min_level
+                           and item.approval_status = 'approved')
                   else coalesce(decided.manages, false)
              end
       union all
@@ -1073,8 +1164,11 @@ as $$
        where caller.live
          and caller.level >= event_item.min_level
          and seen.sees
+         -- R68 (#1268), point 12: BCE on a published Organization Event.
          and case when event_item.is_organization
-                  then event_item.created_by = caller.uid or caller.level >= 5
+                  then event_item.created_by = caller.uid
+                       or caller.level >= 6
+                       or (caller.level >= 5 and event_item.approval_status = 'approved')
                   else coalesce(decided.manages, false)
              end
       -- R69 (#1269): the Form's writers.

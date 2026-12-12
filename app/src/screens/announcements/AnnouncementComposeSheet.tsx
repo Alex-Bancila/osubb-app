@@ -188,8 +188,11 @@ export default function AnnouncementComposeSheet({
       // The insert returns no row (a writer may post outside their own read
       // audience), so the receipt follows the stamp's rule: OSUBB-wide by a
       // writer below BCE waits for approval (spec 2026-10-11, R68 point 10).
+      // The stamp reads the live rank, so the receipt does too
+      // (my_capabilities' seeLeadership), never the token's claim.
       setPublished(
-        actorLevel < 5 && (selected.is_organization || audience === 'org')
+        capabilities.data?.seeLeadership !== true &&
+          (selected.is_organization || audience === 'org')
           ? 'pending'
           : 'published',
       );

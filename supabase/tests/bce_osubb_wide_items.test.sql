@@ -12,7 +12,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(47);
+select plan(59);
 
 -- ==================== Fixtures ====================
 
@@ -70,6 +70,22 @@ $$;
 create function pg_temp.reads(p_instance bigint) returns boolean
 language sql stable security definer set search_path = '' as $$
   select p_instance = any (private.form_instance_reader_ids())
+$$;
+-- The Announcement an Event wrote for itself.
+create function pg_temp.event_ann(p_event_title text) returns public.announcements
+language sql stable security definer set search_path = '' as $$
+  select announcement.* from public.announcements as announcement
+    join public.events as event on event.id = announcement.event_id
+   where event.title = p_event_title
+$$;
+-- The standing award on a present Member's Task.
+create function pg_temp.award(p_event bigint, n integer) returns integer
+language sql stable security definer set search_path = '' as $$
+  select evaluation.points from public.task_evaluations as evaluation
+   where evaluation.task_id = (select entry.task_id from public.event_presence_entries as entry
+                                where entry.event_id = p_event
+                                  and entry.member_id = ('68100000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid)
+     and evaluation.reversed_at is null
 $$;
 create function pg_temp.answers(p_instance bigint) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -239,8 +255,14 @@ select throws_ok(
   '42501', 'event_move_forbidden',
   'but never moves it off the Organization Group, where deleting it would be theirs');
 select lives_ok(
+  $$ select public.set_event_presence((pg_temp.ev('De anulat BC #6810')).id, pg_temp.f('Separat #6810'), 2, 3) $$,
+  'adds Presence to it');
+select lives_ok(
   $$ select public.cancel_event((pg_temp.ev('De anulat BC #6810')).id, 'Nu mai are loc') $$,
   'and cancels it');
+select throws_ok(
+  $$ select public.preview_event_presence_points((pg_temp.ev('De anulat BC #6810')).id, 5, 4) $$,
+  'PT409', 'event_cancelled', 'a cancelled Event previews no change of its points, as setting them refuses');
 select throws_ok($$ select public.delete_event((pg_temp.ev('De șters BC #6810')).id) $$,
   '42501', 'event_delete_forbidden',
   'but does not delete it for good: another author''s Organization Event is BC''s');
@@ -286,6 +308,17 @@ reset role;
 select is((pg_temp.entry((pg_temp.ev('Eveniment BC #6810')).id, 1)).no_points_reason, 'bc_or_moderator',
   'and receives no points: BC and the Moderator never do');
 
+select pg_temp.as_member(4);
+select lives_ok(
+  $$ select public.preview_event_presence_points((pg_temp.ev('Eveniment BC #6810')).id, 5, 4) $$,
+  'another BCE member previews a change of the points on the Organization Event');
+select lives_ok(
+  $$ select public.set_event_presence_points((pg_temp.ev('Eveniment BC #6810')).id, 5, 4, 'Mai multe puncte') $$,
+  'and changes them');
+reset role;
+select is(pg_temp.award((pg_temp.ev('Eveniment BC #6810')).id, 6), 10,
+  'the Voluntar now holds the new award (5 x rating_mult(4))');
+
 select is(
   (select no_points_reason from private.presence_points_outcomes(pg_temp.org(), pg_temp.u(5), true, array[pg_temp.u(6)])),
   'not_awardable', 'below BCE a Group Manager gives no points on an Organization Event');
@@ -315,6 +348,64 @@ select pg_temp.as_member(5);
 select ok(not (public.form_instance_view((pg_temp.ann('Separat BC #6810')).form_instance_id) ->> 'can_read_responses')::boolean,
   'below BCE nobody else reads an Organization Announcement''s answers');
 reset role;
+
+-- ==================== 8 · requests, rejected items and the Event's Announcement ====================
+
+select pg_temp.as_member(5);
+select public.create_event('Cerere Activ #6810', 'activitate', pg_temp.org(), now() + interval '5 days',
+                           p_presence_form_id => pg_temp.f('Separat #6810'));
+insert into public.announcements (title, body, group_id, audience, form_id)
+values ('Cerere anunț Activ #6810', 'Text', pg_temp.org(), 'org', pg_temp.f('Separat #6810'));
+reset role;
+select pg_temp.as_member(3);
+select ok(not private.can_manage_event((pg_temp.ev('Cerere Activ #6810')).id),
+  'a BCE member manages no Cerere de aprobare: it stays its author''s, BC''s and the Moderator''s');
+select ok(not pg_temp.reads((pg_temp.presence((pg_temp.ev('Cerere Activ #6810')).id)).form_instance_id),
+  'nor reads the answers of its Presence Form');
+select ok(not pg_temp.reads((pg_temp.ann('Cerere anunț Activ #6810')).form_instance_id),
+  'nor those of a pending Announcement''s Form');
+reset role;
+select pg_temp.as_member(1);
+select ok(private.can_manage_event((pg_temp.ev('Cerere Activ #6810')).id), 'BC still manages it, to decide it');
+reset role;
+
+-- An item of a BCE author rejected before R68.
+select pg_temp.test_clear_jwt();
+insert into public.announcements (title, body, group_id, audience, created_by)
+values ('Respins BCE #6810', 'Text', pg_temp.org(), 'org', pg_temp.u(3));
+select set_config('osubb.deciding_approval', 'on', true);
+update public.announcements
+   set approval_status = 'rejected', approval_decided_by = pg_temp.u(1), approval_decided_at = now(),
+       rejection_reason = 'Lipsesc detaliile.'
+ where title = 'Respins BCE #6810';
+select set_config('osubb.deciding_approval', 'off', true);
+select pg_temp.as_member(3);
+update public.announcements set body = 'Cu detaliile' where title = 'Respins BCE #6810';
+reset role;
+select is(array[(pg_temp.ann('Respins BCE #6810')).approval_status, (pg_temp.ann('Respins BCE #6810')).rejection_reason],
+  array['pending', null],
+  'its BCE author''s correction asks again rather than stay rejected');
+
+-- A level raised on an Event's own Announcement survives a title edit.
+select pg_temp.as_member(1);
+select public.create_event('Cu anunț #6810', 'activitate', pg_temp.org(), now() + interval '6 days', p_announce => true);
+update public.announcements set min_level = 6 where event_id = (pg_temp.ev('Cu anunț #6810')).id;
+reset role;
+select pg_temp.as_member(3);
+select public.update_event(e.id, 'Cu anunț nou #6810', e.type::text, e.group_id, e.starts_at, e.ends_at,
+                           e.location, e.capacity, e.description, e.min_level, e.campaign_id)
+  from pg_temp.ev('Cu anunț #6810') as e;
+reset role;
+select is(array[(pg_temp.event_ann('Cu anunț nou #6810')).title, (pg_temp.event_ann('Cu anunț nou #6810')).min_level::text],
+  array['Cu anunț nou #6810', '6'],
+  'a BCE member''s title edit renames the Event''s Announcement but keeps the level BC raised on it');
+select pg_temp.as_member(1);
+select public.update_event(e.id, e.title, e.type::text, e.group_id, e.starts_at, e.ends_at,
+                           e.location, e.capacity, e.description, 3, e.campaign_id)
+  from pg_temp.ev('Cu anunț nou #6810') as e;
+reset role;
+select is((pg_temp.event_ann('Cu anunț nou #6810')).min_level, 3,
+  'a change of the Event''s own Minimum Level still carries to it');
 
 select * from finish();
 rollback;
