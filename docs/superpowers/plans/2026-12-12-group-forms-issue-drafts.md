@@ -1,8 +1,8 @@
 # Group Forms — issue drafts (ruling R68)
 
-**Status: drafts, not filed.** They wait for Alex's go-ahead and for his approval of the Privacy Notice 1.7 text in the spec. Spec: `docs/superpowers/specs/2026-12-12-group-forms-design.md`.
+**Status: filed on 2026-12-12 on Alex's go-ahead ("file them and start implementing"), which also approved the Privacy Notice 1.7 text.** Issues 1, 2 and 3 are #1269, #1270 and #1271. The bodies below are the drafts as reviewed; the published issues carry the GitHub numbers, and #1271 dropped `ready-for-human` once the text was approved. Spec: `docs/superpowers/specs/2026-12-12-group-forms-design.md`.
 
-## How they will be filed
+## How they were filed
 
 - **No duplicate exists.** A search of `Alex-Bancila/osubb-app` on 2026-12-12 for Forms and Groups found only closed R67 work.
 - **The spec reaches `main` through a docs-only PR** of branch `claude/group-forms-design`, which also carries the glossary, the R67 amendment notes and the CLAUDE.md status line.
@@ -11,11 +11,11 @@
 
 ## Order and blockers
 
-| Issue | What                                                     | Blocked by |
-| ----- | -------------------------------------------------------- | ---------- |
-| 1     | Group Forms on the server                                | none       |
-| 2     | Group Forms in Formulare, the editor and the picker      | 1          |
-| 3     | Privacy Notice 1.7: a Group's leadership reads its Forms | none       |
+| Issue | GitHub | What                                                     | Blocked by |
+| ----- | ------ | -------------------------------------------------------- | ---------- |
+| 1     | #1269  | Group Forms on the server                                | none       |
+| 2     | #1270  | Group Forms in Formulare, the editor and the picker      | 1          |
+| 3     | #1271  | Privacy Notice 1.7: a Group's leadership reads its Forms | none       |
 
 Issues 1 and 3 can run side by side. Issue 3 must reach production in the same Release as Issue 1, never after.
 

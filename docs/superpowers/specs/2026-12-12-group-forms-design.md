@@ -25,7 +25,7 @@ Why: under R67 only BC and the Moderator write Forms. A Department that wants a 
 6. **Deleting a Group for good (R38) never deletes a Response.** The Forms of the Group and of every Group below it move to the nearest Group above the subtree that remains, each with all its Responses; for a top-level Group that is the Organization Group. The deleted items' locuri close, as they do when an item is deleted. Forms never block the delete, and its confirmation names how many Forms move and where.
 7. **Formulare's Group filter lists the Forms that belong to the chosen Group.** Each card shows its Group. Where a Form is used stays on its card ("pus în 4 locuri") and in Răspunsuri. Răspunsuri's own filter keeps reading locuri by their item's Group, unchanged.
 8. **An item cannot leave its Form's reach.** If an Event or a Resource carries a Form of another Group, it cannot move to a Group outside that Form's reach. The save is refused with a message naming the Form. The manager takes the Form off first, which closes its loc, or chooses a Group within the Form's reach. An Event whose Presence has started keeps its Form (R67 decision 18), so it cannot move out at all. An Announcement never changes Group, so the rule does not reach it.
-9. **Privacy Notice 1.7 ships in the same Release.** Its text is below and needs Alex's approval. Every Member acknowledges it again at their next sign-in.
+9. **Privacy Notice 1.7 ships in the same Release.** Its text is below, approved by Alex on 2026-12-12. Every Member acknowledges it again at their next sign-in.
 
 ## Names
 
@@ -162,7 +162,7 @@ Three issues, released together:
 - Whether placing and moving share one helper for "is this Form within that Group's reach".
 - How `can_write` reaches the Forms list (a column on `form_states`, or a read of its own).
 
-## Privacy Notice 1.7 (draft, for Alex's approval)
+## Privacy Notice 1.7 (approved by Alex on 2026-12-12)
 
 Section 4, "Cine vede datele tale în organizație", gets a new bullet after the one about item managers:
 
