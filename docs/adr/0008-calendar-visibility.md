@@ -15,6 +15,7 @@
 - **Amended:** 2026-10-23 — #1098 (ruling R63): an Event may be **Toată ziua**, stored midnight to midnight in Bucharest; an Event over several days is one bar across them in the month grid and is listed once, under its first day, naming its last; no reader prints an all-day Event's time
 - **Amended:** 2026-11-05 — #1150 (#1144, decision 2): an Event's own Announcement follows the Event — an edit moves its Group, Minimum Level and Termen and rewrites its untouched text, a cancellation marks it „Anulat: ”, a deletion deletes it
 - **Amended:** 2026-12-04 — a timed Event that has started still takes no RSVP, but it is **under way** until it is over: at its end, or, with no end, at midnight after its day (the end its Presence Code reads, R67). While under way its card says „Evenimentul e în desfășurare.” („a început” with no end) instead of „a avut loc”, and Acasă's Urmează keeps it, marked „În desfășurare”
+- **Amended:** 2026-12-12 — #1268 (ruling R68 part 2): every BCE member manages every Organization Group Event they can read, as BC does — edits, cancels, sets up its Presence, shows its code, sets its points and reads its separate Form's answers — and publishes one without a Cerere de aprobare; deleting another author's for good stays BC's and the Moderator's (`event_delete_forbidden`), and BC and the Moderator still receive no presence points. Spec `docs/superpowers/specs/2026-12-12-bce-child-group-powers-design.md`, points 10–12
 - **Deciders:** Alex Băncilă + team
 - **Supersedes:** —
 - **Superseded by:** —

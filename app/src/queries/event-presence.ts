@@ -29,7 +29,8 @@ import { readAllRows } from './read-all';
 /* ------------------------------------------------------------------------ */
 
 type PresenceViewer = {
-  capabilities: Pick<Capabilities, 'createTopLevelGroups'>;
+  capabilities: Pick<Capabilities, 'createTopLevelGroups'> &
+    Partial<Pick<Capabilities, 'seeLeadership'>>;
   options: Pick<EventFormOptions, 'groups'>;
 };
 
@@ -37,9 +38,10 @@ type PresenceViewer = {
  * Whether the viewer may set an Event's Presence points:
  * `private.can_award_in_group` on its Group, which is the Group's work
  * managers (`can_manage_group_work`) on an active Group. BC and the
- * Moderator everywhere; below them a Group Manager or Responsible on the
- * Group's path, which is the Event form's own Group list — never on the
- * Organization Group, where nobody below BC holds such a position.
+ * Moderator everywhere; BCE on the Organization Group
+ * (`private.can_award_presence`, R68 point 11); below them a Group Manager
+ * or Responsible on the Group's path, which is the Event form's own Group
+ * list — never on the Organization Group.
  */
 export function awardsPresencePoints(
   group: { id: number; isOrganization: boolean } | null,
@@ -47,6 +49,7 @@ export function awardsPresencePoints(
 ): boolean {
   if (!group) return false;
   if (viewer.capabilities.createTopLevelGroups) return true;
+  if (group.isOrganization) return viewer.capabilities.seeLeadership === true;
   return (
     !group.isOrganization &&
     viewer.options.groups.some((each) => each.id === group.id)

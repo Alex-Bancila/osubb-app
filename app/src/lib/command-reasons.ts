@@ -455,6 +455,11 @@ const REASON_COPY = new Map<string, string>([
     'calendar_manage_forbidden',
     'Nu mai ai permisiunea să gestionezi evenimentele acestui grup. Reîncarcă pagina și încearcă din nou.',
   ],
+  /* ---- OSUBB-wide Events (#1268, ruling R68 point 11) ---- */
+  [
+    'event_delete_forbidden',
+    'Un eveniment OSUBB al altui autor îl pot șterge definitiv doar BC și Moderatorul. Îl poți anula.',
+  ],
   /* ---- "Creează și un anunț" on create_event (#909) ---- */
   [
     'announcement_publish_forbidden',

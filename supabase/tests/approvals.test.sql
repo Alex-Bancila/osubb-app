@@ -1,8 +1,9 @@
 -- Cerere de aprobare (spec docs/superpowers/specs/2026-10-11-org-wide-approval-design.md):
--- an Announcement or Event on the Organization Group by a writer below BC waits
--- for a BC member or the Moderator, who approve it from its own form or reject
--- it with a reason; BC and the Moderator publish OSUBB-wide at once. Personas
--- (prefix 4700): 1 BCE, Manager of Dept A (holds a Group Role, so may post
+-- an Announcement or Event on the Organization Group by a writer below BCE
+-- (R68 #1268; below BC before it) waits for a BC member or the Moderator, who
+-- approve it from its own form or reject it with a reason; BCE, BC and the
+-- Moderator publish OSUBB-wide at once. Personas
+-- (prefix 4700): 1 Activ, Manager of Dept A (holds a Group Role, so may post
 -- OSUBB-wide); 2 BC; 3 Moderator; 4 Voluntar, member of Dept A; 5 Voluntar on
 -- no roster.
 begin;
@@ -20,7 +21,7 @@ insert into auth.users (id, email)
 select pg_temp.u47(n), 'm47.' || n || '@test.local' from generate_series(1, 5) n;
 insert into public.profiles (id, full_name, email, role, status)
 select pg_temp.u47(n), 'Membru 47 ' || n, 'm47.' || n || '@test.local',
-       (case n when 1 then 'bce' when 2 then 'bc' when 3 then 'moderator' else 'voluntar' end)::public.member_role, 'activ'
+       (case n when 1 then 'activ' when 2 then 'bc' when 3 then 'moderator' else 'voluntar' end)::public.member_role, 'activ'
   from generate_series(1, 5) n;
 insert into public.groups (name, category, min_level) values ('Dept A #4700', 'department', 0);
 insert into public.group_members (group_id, member_id, group_role)
@@ -49,7 +50,7 @@ insert into announcements (title, body, group_id, audience) select 'Ann pending 
 insert into announcements (title, body, group_id, audience) select 'Ann local #4700', 'x', dept, 'local' from fx47;
 reset role;
 select is((pg_temp.ann('Ann pending #4700')).approval_status, 'pending',
-  'an OSUBB-wide Announcement by a BCE waits for approval');
+  'an OSUBB-wide Announcement by an Activ Group Manager waits for approval (R68: BCE no longer asks)');
 select is((pg_temp.ann('Ann local #4700')).approval_status, 'approved',
   'a local Group Announcement by the same author publishes at once');
 select is((select count(*) from pg_temp.told('Anunț nou: Ann pending #4700'))::int, 0,
@@ -131,7 +132,7 @@ select is((pg_temp.ann('Ann pending #4700')).approval_status, 'pending', 'a clie
 -- ==================== 4. Events ====================
 select pg_temp.test_login_leadership(pg_temp.u47(1));
 select lives_ok($$select public.create_event('Ev pending #4700', 'activitate', (select org from fx47), '2031-05-05 10:00+00')$$,
-  'a BCE creates an OSUBB-wide Event');
+  'an Activ Group Manager creates an OSUBB-wide Event');
 select lives_ok($$select public.create_event('Ev announced #4700', 'activitate', (select org from fx47), '2031-05-06 10:00+00',
   p_announce => true)$$, 'and one that asks for its Announcement');
 reset role;
@@ -152,9 +153,9 @@ select is((pg_temp.ev('Ev by BC #4700')).approval_status, 'approved', 'published
 select ok(4 in (select * from pg_temp.told('Eveniment nou: Ev by BC #4700')), 'and its audience is told');
 select pg_temp.test_login_leadership(pg_temp.u47(1));
 select lives_ok($$select public.create_event('Ev to cancel #4700', 'activitate', (select dept from fx47), '2031-05-08 10:00+00')$$,
-  'a local Event by the BCE');
+  'a local Event by the Activ');
 reset role;
--- As the owner, no caller (the claims cleared): an approved OSUBB-wide Event of the BCE.
+-- As the owner, no caller (the claims cleared): an approved OSUBB-wide Event of the Activ.
 select pg_temp.test_clear_jwt();
 update events set group_id = (select org from fx47) where title = 'Ev to cancel #4700';
 select is((pg_temp.ev('Ev to cancel #4700')).approval_status, 'approved', 'precondition: approved (moved by the owner, no caller)');
@@ -279,7 +280,7 @@ reset role;
 -- I1: a cancelled pending Event is no request, and BC cannot publish it.
 select pg_temp.test_login_leadership(pg_temp.u47(1));
 select lives_ok($$select public.create_event('Ev cancelled #4700', 'activitate', (select org from fx47), '2031-07-01 10:00+00')$$,
-  'a BCE asks for an OSUBB-wide Event');
+  'an Activ Group Manager asks for an OSUBB-wide Event');
 select lives_ok($$select public.cancel_event((pg_temp.ev('Ev cancelled #4700')).id, 'Nu mai are loc')$$,
   'and cancels it while it waits');
 reset role;
@@ -296,7 +297,7 @@ reset role;
 -- would be in the past), only the notice.
 select pg_temp.test_login_leadership(pg_temp.u47(1));
 select lives_ok($$select public.create_event('Ev started #4700', 'activitate', (select org from fx47), '2031-07-02 10:00+00',
-  p_announce => true)$$, 'a BCE asks for an Event with its Announcement');
+  p_announce => true)$$, 'an Activ Group Manager asks for an Event with its Announcement');
 reset role;
 select pg_temp.test_clear_jwt();
 update public.events set starts_at = now() - interval '1 hour', ends_at = null where title = 'Ev started #4700';
@@ -312,7 +313,7 @@ select results_eq($$select * from pg_temp.told('Eveniment nou: Ev started #4700'
 -- approval any more: the move publishes it to its new Group, as a new Event.
 select pg_temp.test_login_leadership(pg_temp.u47(1));
 select lives_ok($$select public.create_event('Ev move local #4700', 'activitate', (select org from fx47), '2031-07-03 10:00+00')$$,
-  'a BCE asks for an OSUBB-wide Event');
+  'an Activ Group Manager asks for an OSUBB-wide Event');
 reset role;
 select pg_temp.test_login_leadership(pg_temp.u47(2));
 select lives_ok($$select public.reject_event((pg_temp.ev('Ev move local #4700')).id, 'Fă-l de departament')$$, 'BC rejects it');

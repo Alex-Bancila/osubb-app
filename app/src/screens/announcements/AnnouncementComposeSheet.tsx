@@ -140,12 +140,13 @@ export default function AnnouncementComposeSheet({
     myGroups.data ?? [],
     capabilities.data?.createTopLevelGroups === true,
   );
-  // R50: below BC, a pin is offered only on a local Announcement of a Group;
-  // an organisation-wide one (the Organization Group, or the organisation
-  // Audience) is pinned by BC and the Moderator alone.
+  // R50, R68 point 15: below BCE, a pin is offered only on a local
+  // Announcement of a Group; an organisation-wide one (the Organization Group,
+  // or the organisation Audience) is pinned by BCE, BC and the Moderator.
   const chosenOrigin = origins.find((group) => String(group.id) === originId);
   const mayPin =
     capabilities.data?.manageRoles === true ||
+    capabilities.data?.seeLeadership === true ||
     !(chosenOrigin?.is_organization === true || audience === 'org');
 
   if (capabilities.data?.managesAnyGroup !== true) return null;
@@ -186,9 +187,9 @@ export default function AnnouncementComposeSheet({
       });
       // The insert returns no row (a writer may post outside their own read
       // audience), so the receipt follows the stamp's rule: OSUBB-wide by a
-      // writer below BC waits for approval (spec 2026-10-11).
+      // writer below BCE waits for approval (spec 2026-10-11, R68 point 10).
       setPublished(
-        actorLevel < 6 && (selected.is_organization || audience === 'org')
+        actorLevel < 5 && (selected.is_organization || audience === 'org')
           ? 'pending'
           : 'published',
       );

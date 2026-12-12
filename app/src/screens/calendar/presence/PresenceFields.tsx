@@ -82,6 +82,7 @@ export function PresenceFields({
   const awards = awardsPresencePoints(group, {
     capabilities: {
       createTopLevelGroups: capabilities?.createTopLevelGroups === true,
+      seeLeadership: capabilities?.seeLeadership === true,
     },
     options,
   });

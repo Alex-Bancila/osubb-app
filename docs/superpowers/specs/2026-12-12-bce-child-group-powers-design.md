@@ -39,10 +39,19 @@ An **OSUBB-wide** item is an Event or Announcement on the Organization Group, or
 
 10. **No approval for BCE.** For OSUBB-wide Events and Announcements, BCE counts as BC under R49: what a BCE member creates is published at once, and their content edit keeps an approved item approved (it no longer goes back to pending). Below BCE nothing changes. Approving or rejecting other people's requests stays BC's and the Moderator's (Cereri de aprobare).
 11. **Every OSUBB-wide Event on the Organization Group.** A BCE member creates one, edits any one, attaches a Form to it, hands out its presence code and gives presence points on it, and cancels any one. They **delete for good only their own**; another author's Event is deleted only by BC and the Moderator. "Every" means every one they can read: an Event at Minimum Level 6 stays invisible to them. The rule that BC members and the Moderator receive no presence points stays.
-12. **Form answers on those Events.** A BCE member reads the answers of every **separate-instance** Form placed on an OSUBB-wide Event. A **single-instance** Form's answers stay BC's and the Moderator's alone, wherever it is placed (R67 decision 7), and so does deleting answers for good.
+12. **Form answers on those Events.** A BCE member reads the answers of every **separate-instance** Form placed on an OSUBB-wide Event. A **single-instance** Form's answers stay with whoever reads them today, wherever it is placed: BC, the Moderator and, since R69, its Form's writers (R67 decision 7); so does deleting answers for good.
 13. **Announcements on the Organization Group, the same way.** A BCE member publishes one, edits any one, attaches a Form to it and reads its separate-instance answers, and deletes for good only their own. An Announcement has no cancel. Deals (R45) keep their own OSUBB Deals team rules.
 14. **An organisation-Audience Announcement on another Group stays that Group's.** Point 10's approval exemption applies to it, but editing and deleting it stay with that Group's Managers and Responsibles, its author, BC and the Moderator.
 15. **Pins.** A BCE member pins and unpins any OSUBB-wide Announcement they can edit (every one on the Organization Group, an organisation-Audience one on a Group they lead or that they wrote). The BC-only pin guard moves to BCE.
+
+### Part 2 as built (#1268)
+
+One migration, `20261213001500_bce_osubb_wide_items.sql`, moves the level-6 thresholds of points 10–15 to level 5 in place: `private.stamp_approval`, `private.can_manage_event`, `private.can_manage_announcement`, `private.guard_announcement_pin` and `private.form_instance_reader_ids`. Two things needed more than a threshold:
+
+- **Presence points.** Setting them read `private.can_award_in_group`, which is the Group's work managers; nobody below BC manages work on the Organization Group. A new `private.can_award_presence` adds level 5 on the active Organization Group for Presence alone, so a BCE member still adds no other completed Task there, and `private.presence_points_outcomes` pays the points such a setter set.
+- **Deleting for good.** `delete_event` refuses another author's Organization Event below level 6 with the new `42501 event_delete_forbidden`; `announcements_delete` now reads `private.can_delete_announcement`, the edit rule less a BCE member on another author's Organization Group Announcement.
+
+The page follows: `seeLeadership` (live rank BCE+) opens Editează, the pin and Presence points on those items, and `mayDeleteEvent` / `mayDeleteAnnouncement` hide Șterge where the server refuses it. Tests: `supabase/tests/bce_osubb_wide_items.test.sql` (44), with a mutation check for each threshold; the approvals suites now ask with an Activ Group Manager.
 
 ## What does not change
 

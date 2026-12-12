@@ -10,6 +10,8 @@ import { resetSupabaseMock, supabaseMock } from '../../test/supabase-mock';
 const viewer = vi.hoisted(() => ({
   id: 'd0000000-0000-0000-0000-000000000001',
   bcOrModerator: false,
+  /** BCE and above by live rank (seeLeadership); BC counts too. */
+  bceRank: false,
   managesAnyGroup: false,
   groups: [] as { id: number; group_role: string; status: string }[],
 }));
@@ -31,7 +33,9 @@ vi.mock('../../lib/capabilities', () => ({
     data:
       name === 'managesAnyGroup'
         ? viewer.managesAnyGroup
-        : viewer.bcOrModerator,
+        : name === 'seeLeadership'
+          ? viewer.bceRank || viewer.bcOrModerator
+          : viewer.bcOrModerator,
   }),
 }));
 vi.mock('../../queries/my-groups', () => ({
@@ -100,6 +104,7 @@ function renderSheet(ui: ReactElement) {
 beforeEach(() => {
   resetSupabaseMock();
   viewer.bcOrModerator = false;
+  viewer.bceRank = false;
   viewer.managesAnyGroup = false;
   viewer.groups = [];
   carried.form = null;
@@ -595,6 +600,20 @@ describe('AnnouncementDetailsSheet', () => {
       expect(pinButton()).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Editează' })).toBeVisible();
       expect(screen.getByRole('button', { name: 'Șterge' })).toBeVisible();
+    });
+
+    it("lets a BCE member edit and pin another author's Organization Group Announcement, but not delete it (R68 #1268)", () => {
+      viewer.bceRank = true;
+      viewer.managesAnyGroup = true;
+      viewer.groups = [{ id: 9, group_role: 'responsible', status: 'active' }];
+      renderSheet(
+        <AnnouncementDetailsSheet announcement={org()} onClose={vi.fn()} />,
+      );
+      expect(screen.getByRole('button', { name: 'Editează' })).toBeVisible();
+      expect(pinButton()).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Șterge' }),
+      ).not.toBeInTheDocument();
     });
 
     it('offers BC/Moderator "Anulează fixarea" on a pinned Announcement of any Group', () => {
