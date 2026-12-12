@@ -73,8 +73,15 @@ vi.mock('../../queries/form-answers', () => ({
   }),
   useFormInstanceView: () => ({ data: undefined, isPending: false }),
 }));
+// R69: the edit sheet reads the Groups to bound the Form picker; an empty
+// map keeps every Form on offer and the shared select mock for the save.
+vi.mock('../../queries/reference', async (importActual) => ({
+  ...(await importActual<typeof import('../../queries/reference')>()),
+  useGroups: () => ({ data: new Map() }),
+}));
 vi.mock('../../queries/forms', () => ({
   useForms: () => ({ data: [], isPending: false, isError: false }),
+  useFormStates: () => ({ data: undefined }),
 }));
 vi.mock('../forms/ItemFormBlock', () => ({
   ItemFormBlock: ({

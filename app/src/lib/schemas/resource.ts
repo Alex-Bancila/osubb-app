@@ -71,6 +71,8 @@ export const fieldForReason: Readonly<Record<string, string>> = {
   resource_form_required: 'formId',
   form_not_found: 'formId',
   form_archived: 'formId',
+  // R69: a Group's Form placed outside its Group and those below it.
+  form_outside_group: 'formId',
   invalid_resource_min_level: 'minLevel',
   resource_min_level_below_group: 'minLevel',
   resource_min_level_above_actor: 'minLevel',

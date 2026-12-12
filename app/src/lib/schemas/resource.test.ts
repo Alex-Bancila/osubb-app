@@ -112,6 +112,7 @@ describe('resourceSchema (R67, #1238)', () => {
         'link_url_too_long',
         'form_not_found',
         'form_archived',
+        'form_outside_group',
         'invalid_resource_min_level',
         'resource_min_level_below_group',
         'resource_min_level_above_actor',

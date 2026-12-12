@@ -137,6 +137,8 @@ it('reads a Group’s preview and sends delete_group with its mode', async () =>
     requests: 0,
     resources: 0,
     form_instances: 2,
+    forms: 1,
+    forms_move_to: { id: 1, name: 'Organizația' },
     protected: false,
   };
   rpc.mockResolvedValue({ data: summary, error: null });
@@ -145,6 +147,9 @@ it('reads a Group’s preview and sends delete_group with its mode', async () =>
   expect(preview.members).toBe(3);
   // #1232: the Form Instances the subtree's items carry.
   expect(preview.formInstances).toBe(2);
+  // R69: its Forms, and the Group they move up into.
+  expect(preview.forms).toBe(1);
+  expect(preview.formsMoveTo).toEqual({ id: 1, name: 'Organizația' });
   // Roster Members do not count: the Group is empty.
   expect(groupIsEmpty(preview)).toBe(true);
   expect(groupIsEmpty({ ...preview, announcements: 1 })).toBe(false);

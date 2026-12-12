@@ -7,16 +7,25 @@ import {
 import { Button } from '../../components/ui/button';
 import { DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { describeFailure } from '../../lib/command-reasons';
+import { useFormGroup } from '../../queries/forms';
 import { useDeleteResource, type Resource } from '../../queries/resources';
+import { formReaders } from '../administrare/formulare/form-text';
 
 const FAILED = 'Nu am putut șterge resursa. Reîncearcă.';
 
-/** What deleting the Resource does to the Form it opens (decision 11). */
-function formConsequence(resource: Resource): string | null {
+/**
+ * What deleting the Resource does to the Form it opens (decision 11), and
+ * who reads the answers left behind (R69 decision 5).
+ */
+function formConsequence(
+  resource: Resource,
+  organization: boolean | undefined,
+): string | null {
   if (!resource.form) return null;
+  const readers = formReaders(organization);
   return resource.form.mode === 'single'
-    ? 'Formularul rămâne pus oriunde altundeva. Răspunsurile date prin această resursă rămân în setul lui, la BC și Moderator.'
-    : 'Formularul se închide: nimeni nu mai răspunde, iar răspunsurile primite rămân doar pentru BC și Moderator.';
+    ? `Formularul rămâne pus oriunde altundeva. Răspunsurile date prin această resursă rămân în setul lui; le citesc doar ${readers}.`
+    : `Formularul se închide: nimeni nu mai răspunde, iar răspunsurile primite le citesc doar ${readers}.`;
 }
 
 /**
@@ -67,7 +76,8 @@ function DeleteBody({
 }) {
   const remove = useDeleteResource();
   const [error, setError] = useState<string | null>(null);
-  const consequence = formConsequence(resource);
+  const formGroup = useFormGroup(resource.form?.formId ?? null);
+  const consequence = formConsequence(resource, formGroup.data?.organization);
 
   async function confirm() {
     setError(null);

@@ -157,6 +157,8 @@ export function PresenceFields({
             onChange={(presenceFormId) => onChange({ presenceFormId })}
             initial={stored?.placed ?? null}
             disabled={disabled || started}
+            // R69: only Forms within the Event's Group's reach.
+            group={group}
             selectProps={{
               ...form.field('presenceFormId'),
               'aria-required': true,

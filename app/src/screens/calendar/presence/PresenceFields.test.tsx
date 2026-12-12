@@ -25,6 +25,9 @@ vi.mock('../../../queries/forms', () => {
     archivedAt: null,
     updatedAt: '2026-12-01T10:00:00Z',
     questionCount: 3,
+    groupId: 1,
+    groupName: 'Organizația',
+    organization: true,
   });
   const forms = [
     form(7, 'Feedback după eveniment', 'separate'),
@@ -32,6 +35,7 @@ vi.mock('../../../queries/forms', () => {
   ];
   return {
     useForms: () => ({ data: forms, isPending: false, isError: false }),
+    useFormStates: () => ({ data: undefined }),
   };
 });
 vi.mock('../../../queries/reference', async (importActual) => ({

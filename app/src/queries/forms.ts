@@ -22,11 +22,12 @@ import { keys } from './keys';
 import { readAllRows } from './read-all';
 
 /**
- * Forms (R67, #1232/#1234): what Administrare › Formulare reads and the six
- * commands BC and the Moderator write Forms with. The server decides who
- * reads a Form (`forms_read`: a Group Role anywhere or BC+, at or above its
- * Minimum Level; an archived one only BC+) and who writes one (live level
- * ≥ 6); the page only shows what came back.
+ * Forms (R67, #1232/#1234; R69, #1269/#1270): what Administrare › Formulare
+ * reads and the six commands a Form's writers use. A Form belongs to a
+ * Group; its writers are that Group's Managers and Responsibles, those
+ * above them, BC and the Moderator. The server decides who reads a Form
+ * (`forms_read`) and who writes one (`form_states` answers a row per Form
+ * the caller writes); the page only shows what came back.
  */
 
 /** A Form as the list shows it. */
@@ -39,6 +40,12 @@ export type FormSummary = {
   archivedAt: string | null;
   updatedAt: string;
   questionCount: number;
+  /** The Group the Form belongs to (R69). */
+  groupId: number;
+  /** Its name, when the viewer reads that Group. */
+  groupName: string | null;
+  /** The Organization Group's Form: BC's, placed anywhere (R69). */
+  organization: boolean;
 };
 
 /** An earlier wording of a question's text, scale end label or option. */
@@ -82,8 +89,10 @@ export type FormPlace = {
 };
 
 /**
- * BC's view of one Form (`form_states()`): answered, carried by an item, and
- * by which items, newest first (#1231).
+ * A Form the viewer writes, as `form_states()` reads it: answered, carried
+ * by an item, and by which items, newest first (#1231). The read answers a
+ * row for exactly the Forms the viewer writes (R69), so a row is also the
+ * sign that Editează, Duplică, Arhivează and Șterge are theirs.
  */
 export type FormState = {
   locked: boolean;
@@ -136,7 +145,18 @@ function readWordingChanges(
 }
 
 const SUMMARY_COLUMNS =
-  'id,title,description,instance_mode,min_level,archived_at,updated_at';
+  'id,title,description,instance_mode,min_level,archived_at,updated_at,group_id,group:groups(name,is_organization)';
+
+type RawGroup = { name: string; is_organization: boolean } | null;
+
+/** The Form's Group as the page names it; a Group the viewer cannot read is unnamed. */
+function readGroup(groupId: number, group: RawGroup) {
+  return {
+    groupId,
+    groupName: group?.name ?? null,
+    organization: group?.is_organization === true,
+  };
+}
 
 export async function fetchForms(): Promise<FormSummary[]> {
   const rows = await readAllRows((from, to) =>
@@ -156,10 +176,11 @@ export async function fetchForms(): Promise<FormSummary[]> {
     archivedAt: row.archived_at,
     updatedAt: row.updated_at,
     questionCount: row.form_questions.length,
+    ...readGroup(row.group_id, row.group),
   }));
 }
 
-/** The Forms the viewer may place; for BC and the Moderator every Form. */
+/** The Forms the viewer reads: those they write, then those they may place. */
 export function useForms() {
   const viewerId = useAuth().session?.user.id;
   return useQuery({
@@ -213,15 +234,47 @@ export async function fetchFormStates(): Promise<Map<number, FormState>> {
 }
 
 /**
- * Whether each Form is locked and in use, and where it is placed: BC's and
- * the Moderator's alone (the read answers nobody else, decision 4), so it is
- * asked only for them.
+ * The Forms the viewer writes, each locked or in use and where it is placed
+ * (R69: a Form's writers, not only BC). Asked only of someone who writes
+ * in some Group; for anyone else the read is empty.
  */
 export function useFormStates(enabled: boolean) {
   const viewerId = useAuth().session?.user.id;
   return useQuery({
     queryKey: keys.forms.states(viewerId),
     queryFn: viewerId && enabled ? fetchFormStates : skipToken,
+  });
+}
+
+/** A Form's Group as copy names it; `null` for a Form the viewer cannot read. */
+export type FormGroup = Pick<
+  FormSummary,
+  'groupId' | 'groupName' | 'organization'
+>;
+
+export async function fetchFormGroup(
+  formId: number,
+): Promise<FormGroup | null> {
+  const { data, error } = await supabase
+    .from('forms')
+    .select('group_id,group:groups(name,is_organization)')
+    .eq('id', formId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? readGroup(data.group_id, data.group) : null;
+}
+
+/**
+ * One Form's Group (R69, #1270): Răspunsuri names who reads a single set or
+ * an archived Form's answers by it. Only the Form's writers and BC read
+ * those notes, and they read the Form; anyone else gets `null`.
+ */
+export function useFormGroup(formId: number | null) {
+  const viewerId = useAuth().session?.user.id;
+  return useQuery({
+    queryKey: keys.forms.group(formId ?? 0, viewerId),
+    queryFn:
+      viewerId && formId !== null ? () => fetchFormGroup(formId) : skipToken,
   });
 }
 
@@ -243,6 +296,7 @@ export async function fetchForm(formId: number): Promise<FormDetail | null> {
     minLevel: data.min_level,
     archivedAt: data.archived_at,
     updatedAt: data.updated_at,
+    ...readGroup(data.group_id, data.group),
     questions: [...data.form_questions]
       .sort((a, b) => a.position - b.position)
       .map((question) => ({
@@ -310,6 +364,7 @@ export async function saveForm(save: FormSave): Promise<number> {
           p_instance_mode: values.instanceMode,
           p_min_level: values.minLevel,
           p_questions: questions,
+          p_group_id: values.groupId,
         })
       : await supabase.rpc('update_form', {
           p_form_id: save.formId,
@@ -320,6 +375,9 @@ export async function saveForm(save: FormSave): Promise<number> {
           // The same kind is no change; another one only before the Form is
           // placed or answered (#1231), else form_kind_locked.
           p_instance_mode: values.instanceMode,
+          // The same Group is no change; another one only before the Form is
+          // first placed (R69), else form_group_locked.
+          p_group_id: values.groupId,
         });
   if (result.error) throw new FormCommandError(result.error, SAVE_FAILED);
   return result.data.id;
@@ -349,17 +407,26 @@ const ACTION_FAILED: Record<FormAction, string> = {
   delete: 'Nu am putut șterge formularul. Reîncearcă.',
 };
 
-/** Duplică, Arhivează, Dezarhivează or Șterge; the Form it returned. */
+/**
+ * Duplică, Arhivează, Dezarhivează or Șterge; the Form it returned. Duplică
+ * puts the copy in `groupId` (R69), the original's Group when none is given.
+ */
 export async function runFormAction({
   action,
   formId,
+  groupId,
 }: {
   action: FormAction;
   formId: number;
+  groupId?: number;
 }): Promise<number> {
-  const { data, error } = await supabase.rpc(ACTION_COMMAND[action], {
-    p_form_id: formId,
-  });
+  const { data, error } =
+    action === 'duplicate'
+      ? await supabase.rpc('duplicate_form', {
+          p_form_id: formId,
+          ...(groupId === undefined ? {} : { p_group_id: groupId }),
+        })
+      : await supabase.rpc(ACTION_COMMAND[action], { p_form_id: formId });
   if (error) throw new FormCommandError(error, ACTION_FAILED[action]);
   return data.id;
 }

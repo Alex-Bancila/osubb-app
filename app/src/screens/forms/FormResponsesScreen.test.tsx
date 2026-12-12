@@ -15,6 +15,12 @@ import { Where } from '../../test/where';
 
 const api = vi.hoisted(() => ({
   readsEverything: false,
+  // R69: the Form's Group names who reads a single set or an archive.
+  formGroup: { groupId: 1, groupName: 'Organizația', organization: true } as {
+    groupId: number;
+    groupName: string | null;
+    organization: boolean;
+  } | null,
   locs: [] as FormInstanceSummary[],
   views: new Map<number, FormInstanceView | null>(),
   results: new Map<number, FormInstanceResults>(),
@@ -39,6 +45,11 @@ const presenceEntries = vi.hoisted(() => ({
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 vi.mock('../../lib/auth', () => ({
   useAuth: () => ({ session: { user: { id: 'viewer-1' } } }),
+}));
+vi.mock('../../queries/forms', () => ({
+  useFormGroup: (formId: number | null) => ({
+    data: formId === null ? undefined : api.formGroup,
+  }),
 }));
 vi.mock('../../lib/capabilities', () => ({
   useCapability: (name: string) => ({
@@ -343,6 +354,7 @@ const resultCard = (text: string) =>
 
 beforeEach(() => {
   api.readsEverything = false;
+  api.formGroup = { groupId: 1, groupName: 'Organizația', organization: true };
   api.nextFails = false;
   api.locs = [loc(41), loc(40, { closedAt: '2026-12-02T08:00:00Z' })];
   api.views = new Map([
@@ -1136,6 +1148,20 @@ describe('Răspunsuri of a single set (R67, decisions 5 and 7)', () => {
     ]);
   });
 
+  it('names who reads the set by its Form’s Group: BC for an Organization Form, the Group’s leadership for any other (R69)', () => {
+    const org = show('/administrare/formulare/raspunsuri/38');
+    expect(document.body).toHaveTextContent(
+      'Un singur set de răspunsuri: vin din toate locurile unde e pus formularul. Le citesc doar BC și Moderatorul.',
+    );
+    org.unmount();
+    api.formGroup = { groupId: 5, groupName: 'IT', organization: false };
+    show('/administrare/formulare/raspunsuri/38');
+    expect(document.body).toHaveTextContent(
+      'Le citesc doar conducerea grupului, BC și Moderatorul.',
+    );
+    expect(document.body).not.toHaveTextContent('doar BC și Moderatorul');
+  });
+
   it('says it is one set, and counts where they answered and their Groups as a question’s options, with what each counts (2026-12-04)', () => {
     show('/administrare/formulare/raspunsuri/38');
     expect(document.body).toHaveTextContent(
@@ -1227,7 +1253,7 @@ describe('Răspunsuri of a closed loc (R67, decision 11)', () => {
     ) as HTMLElement;
     expect(closed).toHaveTextContent('Nimeni nu mai răspunde aici.');
     expect(closed).toHaveTextContent(
-      'Cele 20 de răspunsuri au rămas doar pentru BC și Moderator.',
+      'Cele 20 de răspunsuri au rămas: le citesc doar BC și Moderatorul.',
     );
     await user.click(
       within(closed).getByRole('button', { name: 'Șterge definitiv' }),
