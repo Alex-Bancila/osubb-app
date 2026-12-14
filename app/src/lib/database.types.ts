@@ -4906,6 +4906,10 @@ export type Database = {
       }
       form_instance_results: { Args: { p_instance_id: number }; Returns: Json }
       form_instance_view: { Args: { p_instance_id: number }; Returns: Json }
+      form_responses_export: {
+        Args: { p_form_id: number; p_instance_id?: number }
+        Returns: Json
+      }
       form_states: {
         Args: Record<PropertyKey, never>
         Returns: {
