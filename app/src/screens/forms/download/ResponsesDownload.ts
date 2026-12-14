@@ -87,7 +87,7 @@ export async function downloadResponses(
   });
   const fileName = responsesFileName(
     data.form.title,
-    request.instanceId === null ? null : request.locName,
+    request.instanceId === null ? null : { name: request.locName },
   );
   saveFile(writeXlsx(sheets), fileName);
   return fileName;

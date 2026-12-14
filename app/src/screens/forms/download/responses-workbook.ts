@@ -453,9 +453,13 @@ function isControl(character: string): boolean {
  * `<Form title> – <loc or „toate locurile”> – <YYYY-MM-DD>.xlsx`, the day in
  * Romania; characters a file name cannot hold become a dash.
  */
+/**
+ * `<Form> – <loc> – <day>.xlsx`. `loc` null is the whole Form ('toate
+ * locurile'); a loc without a name (a single set's only loc) leaves its part out.
+ */
 export function responsesFileName(
   formTitle: string,
-  locName: string | null,
+  loc: { name: string | null } | null,
   now: Date = new Date(),
 ): string {
   const clean = (text: string) =>
@@ -466,7 +470,10 @@ export function responsesFileName(
       .replace(/\s+/g, ' ')
       .trim();
   const title = clean(formTitle).slice(0, 80) || 'Formular';
-  const where = clean(locName ?? 'toate locurile').slice(0, 80);
+  const where = clean(loc === null ? 'toate locurile' : (loc.name ?? '')).slice(
+    0,
+    80,
+  );
   const day = bucharestDayKey(now) ?? '';
   return `${[title, where, day].filter(Boolean).join(' – ')}.xlsx`;
 }

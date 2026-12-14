@@ -495,14 +495,18 @@ describe('the file', () => {
 
   it('is named after the Form, the loc and the day in Romania, without characters a file name cannot hold', () => {
     const now = new Date('2026-12-14T23:30:00Z'); // already the 15th in Romania
-    expect(responsesFileName('Feedback training', 'Training IT', now)).toBe(
-      'Feedback training – Training IT – 2026-12-15.xlsx',
-    );
+    expect(
+      responsesFileName('Feedback training', { name: 'Training IT' }, now),
+    ).toBe('Feedback training – Training IT – 2026-12-15.xlsx');
     expect(responsesFileName('Feedback: ziua 1/2?', null, now)).toBe(
       'Feedback- ziua 1-2- – toate locurile – 2026-12-15.xlsx',
     );
-    expect(responsesFileName('  ', 'Loc\tnou', now)).toBe(
+    expect(responsesFileName('  ', { name: 'Loc\tnou' }, now)).toBe(
       'Formular – Loc-nou – 2026-12-15.xlsx',
+    );
+    // A single set's only loc has no name: it is not 'toate locurile'.
+    expect(responsesFileName('Chestionar', { name: null }, now)).toBe(
+      'Chestionar – 2026-12-15.xlsx',
     );
   });
 });
