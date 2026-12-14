@@ -52,7 +52,7 @@ export type RawDealRow = {
   body: string;
   group_id: number;
   published_at: string;
-  deadline: string | null;
+  deadline: string;
   created_by: string | null;
   kind: string;
   /** Whether the Deal has a code (#1152); the code is never on the row. */
@@ -236,7 +236,7 @@ export function useDealRevealCount(announcementId: number, enabled: boolean) {
 export type DealInput = {
   title: string;
   body: string;
-  deadline: string | null;
+  deadline: string;
   links: DealLink[];
   code: string | null;
 };

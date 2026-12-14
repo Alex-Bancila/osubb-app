@@ -1914,7 +1914,7 @@ insert into announcements (title, body, priority, pinned, form_label, form_url, 
   ('Ședință extraordinară BC — vineri',
    'Vineri, ora 18:00, Aula Magna. Prezența tuturor coordonatorilor este obligatorie.',
    'critical', true, null, null,
-   now() - interval '1 day',  'd0000000-0000-0000-0000-000000000007', (select id from groups where is_organization), 'org', null),
+   now() - interval '1 day',  'd0000000-0000-0000-0000-000000000007', (select id from groups where is_organization), 'org', now() + interval '2 days'),
   ('Feedback eveniment de deschidere',
    'Spune-ne cum ți s-a părut. Durează două minute și chiar ne ajută.',
    'important', false,
@@ -1931,7 +1931,7 @@ insert into announcements (title, body, priority, pinned, form_label, form_url, 
   ('Noul ghid de punctaj',
    'Dificultatea și nota se înmulțesc — detaliile sunt în aplicație, la Ghid.',
    'normal', false, null, null,
-   now() - interval '8 days', 'd0000000-0000-0000-0000-000000000007', (select id from groups where is_organization), 'org', null);
+   now() - interval '8 days', 'd0000000-0000-0000-0000-000000000007', (select id from groups where is_organization), 'org', now() - interval '1 day');
 
 -- ==================== OSUBB Deals (R44, R45, R47) ====================
 -- Nobody holds an Atribuție (R47): the demo BCE member is Coordonator and the
@@ -2217,7 +2217,7 @@ with placed as (
     ('Feedback: Ziua porților deschise',
      'Mulțumim tuturor celor care au fost la **Ziua porților deschise**! Spune-ne în formularul de mai jos ce a mers și ce nu.',
      'normal', false, now() - interval '4 days', 'd0000000-0000-0000-0000-000000000007',
-     (select id from groups where name = 'Educațional'), 'local', null,
+     (select id from groups where name = 'Educațional'), 'local', now() + interval '3 days',
      (select id from pg_temp.demo_form where key = 'feedback')),
     ('Chestionarul anual de satisfacție',
      'Avem nevoie de părerea ta despre anul acesta în OSUBB. Răspunsurile le citesc doar BC și Moderatorul.',

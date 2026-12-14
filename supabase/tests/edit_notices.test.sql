@@ -92,7 +92,7 @@ update announcements set title = 'Local edited #53', body = 'New body #53'
 select set_eq($$ select pg_temp.told('Anunț actualizat: Local edited #53') $$,
   $$ values (pg_temp.u53(2)), (pg_temp.u53(3)), (pg_temp.u53(5)) $$,
   'an edit while published tells everyone its notice reaches, never the editor');
-select ok((select bool_and(body = 'Modificat: titlu, text.' and kind = 'announce'
+select ok((select bool_and(body like 'Modificat: titlu, text. Termen: %' and kind = 'announce'
                            and link = '/anunturi?anunt=' || pg_temp.a53('Local edited #53'))
              from notifications where title = 'Anunț actualizat: Local edited #53'),
   'the notice names what changed and opens the Announcement');
@@ -124,7 +124,7 @@ select set_eq($$ select pg_temp.told('Anunț nou: Vot only #53') $$,
   'fixture: at Minimum Level 3 the first notice reached only the Voluntar cu Drept de Vot');
 select pg_temp.as53(1);
 update announcements set min_level = 0 where id = pg_temp.a53('Vot only #53');
-select ok((select title = 'Anunț actualizat: Vot only #53' and body = 'Modificat: nivel minim.'
+select ok((select title = 'Anunț actualizat: Vot only #53' and body like 'Modificat: nivel minim. Termen: %'
              from notifications
             where member_id = pg_temp.u53(5)
               and dedupe_key = 'announcement:' || pg_temp.a53('Vot only #53')),

@@ -5,7 +5,7 @@ import { dealFieldForReason, dealSchema } from './deal';
 const valid = {
   title: 'Reducere',
   body: 'Corp',
-  deadline: null as string | null,
+  deadline: '2099-10-02T20:59:00.000Z' as string | null,
   links: [] as { label: string; url: string }[],
   code: null as string | null,
 };
@@ -29,4 +29,12 @@ it('measures the body as Formatted Text (R60)', () => {
     'body: body_too_long',
   ]);
   expect(check({ body: '   ' })).toEqual(['body: body_required']);
+});
+
+// R71: every Deal has a Termen, like every Announcement.
+it('refuses a Deal without a Termen', () => {
+  expect(check({ deadline: null })).toEqual([
+    'deadline: announcement_deadline_required',
+  ]);
+  expect(check({ deadline: '' })).toEqual(['deadline: deadline_invalid']);
 });

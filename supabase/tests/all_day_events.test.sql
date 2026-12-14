@@ -9,7 +9,7 @@ begin;
 \ir _helpers.sql
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(46);
 
 create function pg_temp.u98(n integer) returns uuid language sql immutable as $$
   select ('10980000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -229,8 +229,9 @@ select is(pg_temp.body(2, 'Mâine: Day #1098'), 'Toată ziua.',
           'a one-day all-day Event''s reminder says "Toată ziua"');
 
 -- ==================== The Announcement of an all-day Event ====================
--- It lasts its whole days from a midnight, so its Announcement has no Termen
--- (a timed Event's is its start), whether published at once or at approval.
+-- It lasts its whole days from a midnight, so its Announcement's Termen is its
+-- end, the midnight after its last day (R63, R71; a timed Event's is its
+-- start), whether published at once, at approval or after an edit.
 select pg_temp.login();
 select lives_ok(
   $$ select public.create_event(p_title => 'Anunț zi #1098', p_type => 'eveniment', p_group_id => pg_temp.grp(),
@@ -239,8 +240,19 @@ select lives_ok(
   'an all-day Event publishes its Announcement');
 select pg_temp.test_clear_jwt();
 reset role;
-select is((select count(*)::int from public.announcements where title = 'Anunț zi #1098' and deadline is null), 1,
-          'which has no Termen');
+select is((select deadline from public.announcements where title = 'Anunț zi #1098'), pg_temp.midnight('2030-12-07'),
+          'whose Termen is the Event''s end (R71)');
+select pg_temp.login();
+select lives_ok(
+  $$ select public.update_event(event.id, event.title, event.type::text, event.group_id, event.starts_at,
+       pg_temp.midnight('2030-12-08'), event.location, event.capacity, event.description, event.min_level,
+       event.campaign_id, event.all_day)
+       from public.events as event where event.title = 'Anunț zi #1098' $$,
+  'the all-day Event gains a day');
+select pg_temp.test_clear_jwt();
+reset role;
+select is((select deadline from public.announcements where title = 'Anunț zi #1098'), pg_temp.midnight('2030-12-08'),
+          'and its Announcement''s Termen moves to the new end (R71)');
 select pg_temp.test_login_leadership(pg_temp.u98(4));
 select lives_ok(
   $$ select public.create_event(p_title => 'Cerere zi #1098', p_type => 'eveniment',
@@ -256,8 +268,8 @@ select lives_ok(
   $$ select public.approve_event((select id from public.events where title = 'Cerere zi #1098')) $$,
   'BC approves it');
 reset role;
-select is((select count(*)::int from public.announcements where title = 'Cerere zi #1098' and deadline is null), 1,
-          'its Announcement, written at the approval, has no Termen');
+select is((select deadline from public.announcements where title = 'Cerere zi #1098'), pg_temp.midnight('2030-12-14'),
+          'its Announcement, written at the approval, has the Event''s end as its Termen (R71)');
 
 select * from finish();
 rollback;

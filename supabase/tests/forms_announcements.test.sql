@@ -180,7 +180,8 @@ select is(array[(pg_temp.instance((pg_temp.ann('Anunț nou #1233a')).form_instan
 select ok(exists (select 1 from public.notifications
                    where member_id = pg_temp.u(4)
                      and title = 'Anunț actualizat: Anunț nou #1233a'
-                     and body = 'Modificat: formular.'),
+                     -- R71: every Announcement has a Termen, which the notice carries.
+                     and body like 'Modificat: formular. Termen: %'),
   'a Form placed, swapped or taken off tells the readers the formular changed');
 
 -- ==================== 2. What may be placed, and by whom ====================

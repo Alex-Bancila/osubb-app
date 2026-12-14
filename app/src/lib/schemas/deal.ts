@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { announcementTermen } from './announcement';
 import { attachedLinksSchema, linksFieldForReason } from './attached-link';
 import { optionalText, requiredFormattedText, requiredText } from './text';
 
@@ -7,8 +8,8 @@ export const DEAL_CODE_MAX = 160;
 
 /**
  * A Deal (ruling R45), as the announcement guards store it: the
- * Announcement's title and body rules (`announcements_guard_text`), an
- * optional Termen that is not in the past, up to ten Attached Links, each
+ * Announcement's title and body rules (`announcements_guard_text`), the
+ * Announcement's required Termen (`announcementTermen`, ruling R71), up to ten Attached Links, each
  * label-and-address pair validated as one, and an optional Deal Code of at
  * most 160 characters. The Group, Audience, Minimum Level, Priority and pin are
  * not the author's to choose: every Deal is the Organization's, for everyone.
@@ -26,17 +27,7 @@ export const dealSchema = z.object({
     required: 'body_required',
     tooLong: 'body_too_long',
   }),
-  deadline: z
-    .string()
-    .nullable()
-    .superRefine((deadline, ctx) => {
-      if (deadline === null) return;
-      const time = deadline ? Date.parse(deadline) : Number.NaN;
-      if (!Number.isFinite(time))
-        ctx.addIssue({ code: 'custom', message: 'deadline_invalid' });
-      else if (time < Date.now())
-        ctx.addIssue({ code: 'custom', message: 'deadline_in_past' });
-    }),
+  deadline: announcementTermen(),
   links: attachedLinksSchema,
   code: optionalText({ max: DEAL_CODE_MAX, tooLong: 'deal_code_too_long' }),
 });
@@ -56,6 +47,7 @@ export const dealFieldForReason: Readonly<Record<string, string>> = {
   body_too_long: 'body',
   deadline_invalid: 'deadline',
   deadline_in_past: 'deadline',
+  announcement_deadline_required: 'deadline',
   deal_code_too_long: 'code',
   ...linksFieldForReason('links'),
 };

@@ -210,6 +210,19 @@ function nearDate(months: number, time: string) {
   return `${day.toISOString().slice(0, 10)}T${time}`;
 }
 
+/** R71: every Announcement has a Termen; a test about something else picks next month's. */
+const TERMEN = nearDate(1, '23:59');
+async function setTermen(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+) {
+  await pickDate(
+    user,
+    within(dialog).getByLabelText('Termen — ora României'),
+    TERMEN,
+  );
+}
+
 describe('Announcement composer', () => {
   const mutateAsync = vi.fn();
   beforeEach(() => {
@@ -272,6 +285,7 @@ describe('Announcement composer', () => {
     await user.click(
       within(dialog).getByRole('radio', { name: 'Toată organizația' }),
     );
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
@@ -281,8 +295,8 @@ describe('Announcement composer', () => {
         body: 'Vineri la 18:00',
         group_id: 2,
         audience: 'org',
-        // No Termen typed: the Announcement has none (#909).
-        deadline: null,
+        // The Termen read in Romania (#909); one is required (R71).
+        deadline: bucharestWallTimeToIso(TERMEN),
         // Everyone in the Audience unless a Minimum Level is chosen (#909).
         min_level: 0,
       }),
@@ -314,6 +328,7 @@ describe('Announcement composer', () => {
       within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
     );
     await user.click(await screen.findByRole('option', { name: 'Echipa A' }));
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
@@ -342,6 +357,7 @@ describe('Announcement composer', () => {
       within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
     );
     await user.click(await screen.findByRole('option', { name: 'OSUBB' }));
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
@@ -378,6 +394,7 @@ describe('Announcement composer', () => {
       within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
     );
     await user.click(await screen.findByRole('option', { name: 'OSUBB' }));
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
@@ -415,6 +432,7 @@ describe('Announcement composer', () => {
       within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
     );
     await user.click(await screen.findByRole('option', { name: 'OSUBB' }));
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
@@ -448,6 +466,7 @@ describe('Announcement composer', () => {
       within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
     );
     await user.click(await screen.findByRole('option', { name: 'OSUBB' }));
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
@@ -511,7 +530,7 @@ describe('Announcement composer', () => {
     ).toBeChecked();
 
     expect(
-      within(dialog).getByLabelText('Termen (opțional) — ora României'),
+      within(dialog).getByLabelText('Termen — ora României'),
     ).toHaveAttribute('data-slot', 'date-picker');
     expect(
       within(dialog).getByRole('textbox', { name: 'Titlu' }),
@@ -554,6 +573,7 @@ describe('Announcement composer', () => {
       'Echipa A',
     );
     await user.click(within(dialog).getByRole('radio', { name: 'Importantă' }));
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
@@ -582,7 +602,7 @@ describe('Announcement composer', () => {
     );
     await pickDate(
       user,
-      within(dialog).getByLabelText('Termen (opțional) — ora României'),
+      within(dialog).getByLabelText('Termen — ora României'),
       termen,
     );
     await user.click(
@@ -637,12 +657,37 @@ describe('Announcement composer', () => {
       'Echipa A',
     );
     await chooseOption(user, picker, 'Voluntar cu Drept de Vot');
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
     expect(mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ min_level: 3 }),
     );
+  });
+
+  it('refuses to publish without a Termen (R71)', async () => {
+    const user = userEvent.setup();
+    render(<AnnouncementComposeSheet />);
+    await user.click(screen.getByRole('button', { name: 'Anunț nou' }));
+    const dialog = screen.getByRole('dialog', { name: 'Anunț nou' });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Titlu' }),
+      'Fără termen',
+    );
+    await user.type(await findFormattedText('Mesaj', dialog), 'Corp.');
+    await chooseOption(
+      user,
+      within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
+      'Echipa A',
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Publică anunțul' }),
+    );
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(
+      within(dialog).getByLabelText('Termen — ora României'),
+    ).toHaveAccessibleDescription('Alege termenul.');
   });
 
   it('refuses a Termen in the past under its field (#909, R8)', async () => {
@@ -669,6 +714,7 @@ describe('Announcement composer', () => {
       within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
       'Echipa A',
     );
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
@@ -697,6 +743,7 @@ describe('Announcement composer', () => {
       within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
       'Echipa A',
     );
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );
@@ -855,6 +902,7 @@ describe('Announcement composer and its Form (R67, #1235)', () => {
       within(dialog).getByRole('combobox', { name: 'Grup de origine' }),
       'Echipa A',
     );
+    await setTermen(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Publică anunțul' }),
     );

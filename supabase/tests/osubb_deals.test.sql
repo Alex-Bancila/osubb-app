@@ -61,7 +61,7 @@ grant execute on function pg_temp.u45(integer), pg_temp.org(), pg_temp.dept(), p
 -- Deals as fixtures (owner writes; the expired one is written in the past).
 insert into public.announcements(kind, title, body, code, group_id, audience, created_by, deadline) values
   ('deal', 'Deal R45 resp', 'Corp.', 'RESP45', pg_temp.org(), 'org', pg_temp.u45(4), now() + interval '10 days'),
-  ('deal', 'Deal R45 coord', 'Corp.', null,    pg_temp.org(), 'org', pg_temp.u45(3), null),
+  ('deal', 'Deal R45 coord', 'Corp.', null,    pg_temp.org(), 'org', pg_temp.u45(3), now() + interval '20 days'),
   ('deal', 'Deal R45 expirat', 'Corp.', 'EXP45', pg_temp.org(), 'org', pg_temp.u45(4), now() - interval '1 day');
 insert into public.announcements(title, body, group_id, audience, created_by) values
   ('Anunt R45 org', 'Corp.', pg_temp.org(), 'org', pg_temp.u45(8));
@@ -213,7 +213,7 @@ begin
   return v;
 end $$;
 select is(pg_temp.reads(7, 'Deal R45 resp'), 1, 'a Recrut reads an active Deal');
-select is(pg_temp.reads(5, 'Deal R45 coord'), 1, 'a Deal with no Termen reads for every Member');
+select is(pg_temp.reads(5, 'Deal R45 coord'), 1, 'a Deal before its Termen reads for every Member');
 select is(pg_temp.reads(5, 'Deal R45 expirat'), 0, 'a Voluntar does not read a Deal past its Termen');
 select is(pg_temp.reads(8, 'Deal R45 expirat'), 0, 'nor does a Group Manager outside the team');
 select is(pg_temp.reads(4, 'Deal R45 expirat'), 1, 'the Responsabil still reads it');

@@ -48,7 +48,7 @@ function deal(overrides: Partial<RawDealRow>): RawDealRow {
     body: 'Detalii.',
     group_id: 1,
     published_at: '2026-10-07T10:00:00Z',
-    deadline: null,
+    deadline: '2030-10-07T20:59:00.000Z',
     created_by: 'someone',
     kind: 'deal',
     has_code: false,
