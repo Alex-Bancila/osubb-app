@@ -100,5 +100,19 @@ it("names a Group's Coordinators among those who read a Form's answers (R69, #12
   expect(document.body.textContent?.replace(/\s+/g, '')).toContain(
     markdownText(sentence),
   );
-  expect(PRIVACY_NOTICE_VERSION).toBe('1.7');
+});
+
+it("says a Form's answers can be downloaded and what happens to those copies (R70, #1280)", () => {
+  render(<PrivacyNoticeContent />);
+  const sentences = [
+    'Cine vede răspunsurile la un formular le poate și descărca, într-un fișier Excel: numele celor care au răspuns, rolul lor de atunci, data și răspunsurile lor. BC, BCE și Moderatorul pot adăuga în fișier emailul și telefonul.',
+    'Fișierele cu răspunsuri descărcate: sunt copii în afara aplicației, așa că ștergerea unui răspuns, a unui formular sau a contului tău nu ajunge la ele. Cine descarcă un astfel de fișier îl păstrează doar cât are nevoie de el, nu îl transmite în afara organizației și îl șterge apoi.',
+  ];
+  for (const sentence of sentences) {
+    expect(markdownText(body)).toContain(markdownText(sentence));
+    expect(document.body.textContent?.replace(/\s+/g, '')).toContain(
+      markdownText(sentence),
+    );
+  }
+  expect(PRIVACY_NOTICE_VERSION).toBe('1.8');
 });
