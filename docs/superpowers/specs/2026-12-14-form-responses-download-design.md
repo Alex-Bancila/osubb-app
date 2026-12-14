@@ -67,8 +67,8 @@ Why: Răspunsuri shows a Form's answers one loc at a time, in the app only. A De
 - **Contents:**
   - the Form: id, title, kind, Group, archived;
   - its questions in order: type, required, scale end labels, options in order, and every earlier wording with its date;
-  - the locs included: id, label, Group, closed;
-  - the Responses: id, loc, Member, `role_at`, `groups_at`, `via_label`, `sent_at`;
+  - the locs included: id, label, Group, closed, and for a Presence loc its Event and whether the caller reads that Event's list of those present;
+  - the Responses: id, loc, Member, `role_at`, `groups_at`, `via_label`, `sent_at`, and whether an Event took the Member off its list of those present (true or false only where the caller reads that list: live level ≥ 5 or the Event's managers, as `event_presence_entries_read`; null otherwise, never "not taken off");
   - each Response's answers: text, option ids, scale.
 
   Within that, it returns exactly the Responses the caller reads on Răspunsuri.
@@ -92,13 +92,13 @@ Why: Răspunsuri shows a Form's answers one loc at a time, in the app only. A De
     - Rol atunci;
     - for a single set, Grupuri atunci (names joined by `; `) and Prin (the item's label);
     - Email and Telefon, when ticked;
-    - for an Event's Presence loc, Scos din prezență, reading „Da” for a Member taken off, as the page's badge says;
+    - for an Event's Presence loc whose list of those present the viewer reads, Scos din prezență, reading „Da” for a Member taken off, as the page's badge says (the export says whom that is, decided by the Event's own read rule);
     - then one column per question (decision 6).
 - **The Întrebări tab:** Nr., Întrebare, Tip (the app's Romanian type names), Obligatoriu (Da/Nu), Variante (labels joined by `; `, or `1 = …, 5 = …` for a scale) and Formulări anterioare (each earlier wording with the date it changed).
 - **The Grafice tab:** one block per closed question, in the Form's order: the question as a title, its count table, and its chart anchored beside the table and drawn from its cells. Bars run in the options' order, and the scale from 1 to 5. The average sits under the scale's table.
 - **The file is written by the app's own small .xlsx writer,** on a zip library (`fflate` or equal: permissive licence, maintained, no open advisory). No free library writes charts. The writer emits:
   - the workbook, the three sheets, shared strings and styles;
-  - one drawing and one chart part per chart, with their relationships and content types.
+  - one drawing part for each sheet with charts, anchoring each of its charts, and one chart part per chart, with their relationships and content types (a worksheet holds one drawing part).
 
   The writer and the download live in a lazy chunk, kept out of the precache and cached at runtime, like the Formatted Text editor.
 

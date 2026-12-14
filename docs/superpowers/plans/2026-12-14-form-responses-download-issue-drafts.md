@@ -38,8 +38,8 @@ Răspunsuri reads a loc's answers one Response at a time (`form_answers` per Res
 - `public.form_responses_export(p_form_id bigint, p_instance_id bigint default null)` returning one jsonb:
   - the Form: id, title, kind, Group, archived;
   - its questions in order: type, required, scale end labels, options in order, every earlier wording with its date;
-  - the locs included: id, label, Group, closed;
-  - the Responses: id, loc, Member, `role_at`, `groups_at`, `via_label`, `sent_at`, and their answers: text, option ids, scale.
+  - the locs included: id, label, Group, closed, and for a Presence loc its Event and whether the caller reads that Event's list of those present;
+  - the Responses: id, loc, Member, `role_at`, `groups_at`, `via_label`, `sent_at`, whether an Event took the Member off its list of those present (true or false only where the caller reads that list: live level ≥ 5 or the Event's managers, as `event_presence_entries_read`; null otherwise, never "not taken off"), and their answers: text, option ids, scale.
 - **Gate:**
   - **A loc** (`p_instance_id` given, belonging to the Form): the caller must be someone `form_instance_view` reports with `can_read_responses`. The caller's own Response never counts.
   - **The whole Form** (`p_instance_id` null): the caller must write the Form (`private.can_manage_group_work(forms.group_id)`) or be at live level ≥ 6.
@@ -60,6 +60,7 @@ Read only: no table, column or policy changes. The migration is dated after the 
 - A loc that does not belong to the given Form is refused.
 - A Form's writer gets a closed loc and an archived Form's locs.
 - Answers, earlier wordings, and question and option order come back as stored, a Mai multe variante answer included.
+- On a Presence loc, who was taken off the Event's list is marked for those who read that list, and null for a Form's writer below the Event's Level.
 
 ## Required tests
 
@@ -101,7 +102,7 @@ Leadership wants to sort, filter and chart a Form's answers outside the app, as 
     - Rol atunci;
     - Grupuri atunci and Prin: single set only;
     - Email and Telefon: when ticked;
-    - Scos din prezență: an Event's Presence loc only;
+    - Scos din prezență: an Event's Presence loc only, whose list the viewer reads (from the export, never a separate read);
     - then one column per question, headed by its current wording.
   - Cells:
     - text answers as text;
@@ -117,7 +118,7 @@ Leadership wants to sort, filter and chart a Form's answers outside the app, as 
 
   Counts and shares match Răspunsuri › Rezumat. A whole-Form file counts every loc together.
 
-- **The app's own small .xlsx writer** on a zip library (`fflate` or equal: permissive licence, maintained, no open advisory), since no free library writes charts. It writes the workbook, the sheets, shared strings, styles, and a drawing and a chart part per chart, with relationships and content types. Writer and download sit in a lazy chunk, out of the precache and cached at runtime, like the Formatted Text editor.
+- **The app's own small .xlsx writer** on a zip library (`fflate` or equal: permissive licence, maintained, no open advisory), since no free library writes charts. It writes the workbook, the sheets, shared strings, styles, one drawing part per sheet with charts (a worksheet holds one) and one chart part per chart, with relationships and content types. Writer and download sit in a lazy chunk, out of the precache and cached at runtime, like the Formatted Text editor.
 
 ## Implementation boundary
 
@@ -125,7 +126,7 @@ No server change beyond Issue 1, and no Google sign-in or Google API. The Conten
 
 ## Acceptance criteria
 
-- The whole-Form option and the contacts box appear only for the people decisions 4 and 5 name. Nobody else sees Descarcă.
+- The whole-Form option and the contacts box appear only for the people decisions 4 and 5 name. Anyone else who reads the loc sees Descarcă without them.
 - A downloaded file opens without a repair prompt in Excel or LibreOffice, and in Google Sheets after an upload to Drive. It shows the three tabs and the charts; dates sort as dates, and the scale column averages.
 - For one loc, the Grafice counts equal `form_instance_results`.
 - It works on a phone: iOS share sheet, Android Downloads.
