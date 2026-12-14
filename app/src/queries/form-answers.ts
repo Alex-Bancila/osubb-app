@@ -300,6 +300,36 @@ function readGivenAnswers(value: unknown): GivenAnswer[] {
   });
 }
 
+/** The questions in order, each with its options in order and earlier wordings. */
+function readQuestions(value: unknown): InstanceQuestion[] {
+  return asArray(value)
+    .map((raw) => {
+      const question = asRecord(raw);
+      return {
+        id: asNumber(question.id) ?? 0,
+        position: asNumber(question.position) ?? 0,
+        type: questionType(question.type),
+        text: asString(question.text) ?? '',
+        required: question.required === true,
+        scaleMinLabel: asString(question.scale_min_label),
+        scaleMaxLabel: asString(question.scale_max_label),
+        reworded: readReworded(question.reworded),
+        options: asArray(question.options)
+          .map((rawOption) => {
+            const option = asRecord(rawOption);
+            return {
+              id: asNumber(option.id) ?? 0,
+              position: asNumber(option.position) ?? 0,
+              label: asString(option.label) ?? '',
+              reworded: readReworded(option.reworded),
+            };
+          })
+          .sort((a, b) => a.position - b.position),
+      };
+    })
+    .sort((a, b) => a.position - b.position);
+}
+
 /** The view's JSON in the page's shape; exported for its tests. */
 export function readFormInstanceView(data: Json): FormInstanceView {
   const root = asRecord(data);
@@ -323,32 +353,7 @@ export function readFormInstanceView(data: Json): FormInstanceView {
       instanceMode: instanceMode(form.instance_mode),
       archivedAt: asString(form.archived_at),
     },
-    questions: asArray(root.questions)
-      .map((raw) => {
-        const question = asRecord(raw);
-        return {
-          id: asNumber(question.id) ?? 0,
-          position: asNumber(question.position) ?? 0,
-          type: questionType(question.type),
-          text: asString(question.text) ?? '',
-          required: question.required === true,
-          scaleMinLabel: asString(question.scale_min_label),
-          scaleMaxLabel: asString(question.scale_max_label),
-          reworded: readReworded(question.reworded),
-          options: asArray(question.options)
-            .map((rawOption) => {
-              const option = asRecord(rawOption);
-              return {
-                id: asNumber(option.id) ?? 0,
-                position: asNumber(option.position) ?? 0,
-                label: asString(option.label) ?? '',
-                reworded: readReworded(option.reworded),
-              };
-            })
-            .sort((a, b) => a.position - b.position),
-        };
-      })
-      .sort((a, b) => a.position - b.position),
+    questions: readQuestions(root.questions),
     items: asArray(root.items).flatMap((raw) => {
       const item = asRecord(raw);
       const kind = itemKind(item.kind);
@@ -414,6 +419,117 @@ export function useFormInstanceView(instanceId: number | null) {
         ? () => fetchFormInstanceView(instanceId)
         : skipToken,
   });
+}
+
+/* ------------------------------------------------------------------------ */
+/* The download (R70, #1279)                                                  */
+/* ------------------------------------------------------------------------ */
+
+/** One loc in a download. */
+export type ExportLoc = {
+  id: number;
+  /** Its item's title; null for a single set's one loc. */
+  label: string | null;
+  groupId: number | null;
+  closedAt: string | null;
+  /** The Event whose Presence carries this loc; null for any other loc. */
+  eventId: number | null;
+};
+
+/** One Response in a download, with its answers. */
+export type ExportResponse = {
+  id: number;
+  instanceId: number;
+  memberId: string;
+  roleAt: string;
+  /** A single set only: the Groups then, named while they exist. */
+  groupsAt: { id: number; name: string | null }[] | null;
+  via: FormVia | null;
+  viaLabel: string | null;
+  sentAt: string;
+  answers: GivenAnswer[];
+};
+
+/** Everything a file of a Form's Responses holds (`form_responses_export`). */
+export type FormResponsesExport = {
+  form: {
+    id: number;
+    title: string;
+    instanceMode: InstanceMode;
+    archivedAt: string | null;
+  };
+  questions: InstanceQuestion[];
+  locs: ExportLoc[];
+  /** Oldest first. */
+  responses: ExportResponse[];
+};
+
+/** The download's JSON in the app's shape; exported for its tests. */
+export function readFormResponsesExport(data: Json): FormResponsesExport {
+  const root = asRecord(data);
+  const form = asRecord(root.form);
+  return {
+    form: {
+      id: asNumber(form.id) ?? 0,
+      title: asString(form.title) ?? '',
+      instanceMode: instanceMode(form.instance_mode),
+      archivedAt: asString(form.archived_at),
+    },
+    questions: readQuestions(root.questions),
+    locs: asArray(root.locs).map((raw) => {
+      const loc = asRecord(raw);
+      return {
+        id: asNumber(loc.id) ?? 0,
+        label: asString(loc.label),
+        groupId: asNumber(loc.group_id),
+        closedAt: asString(loc.closed_at),
+        eventId: asNumber(loc.event_id),
+      };
+    }),
+    responses: asArray(root.responses).map((raw) => {
+      const response = asRecord(raw);
+      const kind = itemKind(response.via_kind);
+      const viaId = asNumber(response.via_id);
+      return {
+        id: asNumber(response.id) ?? 0,
+        instanceId: asNumber(response.instance_id) ?? 0,
+        memberId: asString(response.member_id) ?? '',
+        roleAt: asString(response.role_at) ?? '',
+        groupsAt: Array.isArray(response.groups_at)
+          ? response.groups_at.map((rawGroup) => {
+              const group = asRecord(rawGroup);
+              return {
+                id: asNumber(group.id) ?? 0,
+                name: asString(group.name),
+              };
+            })
+          : null,
+        via: kind && viaId !== null ? { kind, id: viaId } : null,
+        viaLabel: asString(response.via_label),
+        sentAt: asString(response.sent_at) ?? '',
+        answers: readGivenAnswers(response.answers),
+      };
+    }),
+  };
+}
+
+/**
+ * One loc's Responses, or with `instanceId` null every loc of the Form the
+ * viewer reads (its writers, BC and the Moderator only). The server refuses
+ * anyone else with PT404, as it refuses a loc they cannot open.
+ */
+export async function fetchFormResponsesExport(
+  formId: number,
+  instanceId: number | null,
+): Promise<FormResponsesExport> {
+  const { data, error } = await supabase.rpc(
+    'form_responses_export',
+    instanceId === null
+      ? { p_form_id: formId }
+      : { p_form_id: formId, p_instance_id: instanceId },
+  );
+  if (error) throw error;
+  return readFormResponsesExport(data);
 }
 
 /* ------------------------------------------------------------------------ */
