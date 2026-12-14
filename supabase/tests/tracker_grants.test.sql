@@ -490,6 +490,9 @@ insert into expected_function_privs (proname, args, anon, auth_ex, svc, pub) val
                                                                      false, true,  false, false),
   ('form_instance_view',            'p_instance_id bigint',          false, true,  false, false),
   ('form_instance_results',         'p_instance_id bigint',          false, true,  false, false),
+  -- #1278 (R70): the download of a Form's Responses.
+  ('form_responses_export',         'p_form_id bigint, p_instance_id bigint',
+                                                                     false, true,  false, false),
   -- #1239 (R67 part 3): Presence on an Event -- adding it, showing and
   -- giving the code, stopping it.
   ('set_event_presence',            'p_event_id bigint, p_form_id bigint, p_difficulty integer, p_rating integer',
@@ -1172,6 +1175,7 @@ insert into pinned_private_functions (proname, args, category) values
   ('form_instance_list_impl',       'p_group_id bigint, p_form_id bigint', 'impl'),
   ('form_instance_view_impl',       'p_instance_id bigint',     'impl'),
   ('form_instance_results_impl',    'p_instance_id bigint',     'impl'),
+  ('form_responses_export_impl',    'p_form_id bigint, p_instance_id bigint', 'impl'),
   -- #1239 (R67 part 3): Presence. The Event's times and the code (pure
   -- reads granted to nobody), the managers' locked gate and the points' and
   -- Form window's step checks, the instance release and its after-delete
