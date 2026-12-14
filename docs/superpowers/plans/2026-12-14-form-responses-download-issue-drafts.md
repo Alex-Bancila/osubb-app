@@ -1,8 +1,8 @@
 # Downloading a Form's Responses — issue drafts (ruling R70)
 
-**Status: drafts, awaiting Alex's go-ahead to file them, which also approves the Privacy Notice 1.8 text in the spec.** Spec: `docs/superpowers/specs/2026-12-14-form-responses-download-design.md`.
+**Status: filed on 2026-12-14 on Alex's go-ahead ("Yes, file and build"), which also approved the Privacy Notice 1.8 text in the spec.** Issues 1, 2 and 3 are #1278, #1279 and #1280. The bodies below are the drafts as reviewed; the published issues carry the GitHub numbers. Spec: `docs/superpowers/specs/2026-12-14-form-responses-download-design.md`.
 
-## How they will be filed
+## How they were filed
 
 - **No duplicate exists.** A search of `Alex-Bancila/osubb-app` on 2026-12-14 for xlsx, export, Descarcă and Google Sheets found none.
 - **The spec reaches `main` through a docs-only PR** of branch `claude/form-responses-download-design`, which also carries the glossary.
@@ -143,7 +143,7 @@ No server change beyond Issue 1, and no Google sign-in or Google API. The Conten
 
 ## Blocked by
 
-- #<Issue 1>
+- #1278
 
 ---
 

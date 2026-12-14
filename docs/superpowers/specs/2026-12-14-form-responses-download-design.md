@@ -36,7 +36,7 @@ Why: Răspunsuri shows a Form's answers one loc at a time, in the app only. A De
 
    The counts and shares are those of Răspunsuri › Rezumat; a whole-Form file counts every loc together. The charts are real Excel charts, not pictures, so they open as charts in Excel and in Google Sheets after an upload.
 
-9. **Privacy Notice 1.8 ships in the same Release.** It says who may download answers and what happens to a copy. Its text is below and needs Alex's approval. The download dialog carries no reminder of its own. Every Member acknowledges the Notice again at their next sign-in.
+9. **Privacy Notice 1.8 ships in the same Release.** It says who may download answers and what happens to a copy. Its text is below, approved by Alex on 2026-12-14. The download dialog carries no reminder of its own. Every Member acknowledges the Notice again at their next sign-in.
 
 ## Names
 
@@ -154,7 +154,7 @@ Issue 3 must reach production in the same Release as Issue 2, never after.
 - Truncating cells: Excel holds 32 767 characters per cell, more than any answer.
 - Where the Descarcă button sits in Răspunsuri's header on a phone and on a laptop.
 
-## Privacy Notice 1.8 (draft, awaiting Alex's approval)
+## Privacy Notice 1.8 (approved by Alex on 2026-12-14)
 
 Section 4, "Cine vede datele tale în organizație", gets a new paragraph after the bullets about who sees Form answers:
 
