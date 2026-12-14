@@ -423,6 +423,11 @@ describe('writeXlsx: charts', () => {
       expect(formula).toContain('cod_x0041_aici');
       expect(formula).not.toContain('_x005F_');
     }
+    // The tab name itself is ST_Xstring, so the workbook escapes it; Excel
+    // reads it back as cod_x0041_aici, the name the formulas use.
+    expect(one(pkg.xml('xl/workbook.xml'), 'sheet').getAttribute('name')).toBe(
+      'cod_x005F_x0041_aici',
+    );
   });
 
   it('steps the value axis by a given whole unit, or leaves the step to the reader', () => {
