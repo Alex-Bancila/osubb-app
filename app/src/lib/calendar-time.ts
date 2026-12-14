@@ -45,6 +45,31 @@ export function bucharestDayKey(value: Instant): string | null {
   return date ? wallValue(date).slice(0, 10) : null;
 }
 
+/**
+ * An instant's wall clock in Romania, as numbers: what a spreadsheet's date
+ * cell holds, since a spreadsheet has no time zone (R70, #1279).
+ */
+export function bucharestWallParts(value: Instant): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+} | null {
+  const date = validDate(value);
+  if (!date) return null;
+  const [day, time] = wallValue(date).split('T');
+  const [year, month, dayOfMonth] = (day ?? '').split('-').map(Number);
+  const [hour, minute] = (time ?? '').split(':').map(Number);
+  return {
+    year: year ?? 0,
+    month: month ?? 0,
+    day: dayOfMonth ?? 0,
+    hour: hour ?? 0,
+    minute: minute ?? 0,
+  };
+}
+
 /** `duminică, 30 august 2026`, regardless of the device's own timezone. */
 export function formatBucharestDay(value: Instant): string {
   const date = validDate(value);

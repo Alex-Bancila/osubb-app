@@ -29,10 +29,11 @@ describe('PWA build options', () => {
     ]);
   });
 
-  it('leaves the Formatted Text editor and the Presence QR out of the precache (R60, R67)', () => {
+  it('leaves the Formatted Text editor, the Presence QR and the Responses download out of the precache (R60, R67, R70)', () => {
     expect(createPwaOptions().injectManifest.globIgnores).toEqual([
       'assets/FormattedTextEditor-*.js',
       'assets/PresenceQr-*.js',
+      'assets/ResponsesDownload-*.js',
     ]);
   });
 
@@ -109,6 +110,9 @@ describe('service worker cache boundary', () => {
     expect(chunk('https://cdn.example.com/assets/PresenceQr-a1.js')).toBe(
       false,
     );
+    // R70 (#1279): the download of a Form's Responses, by the same rule.
+    expect(chunk(`${origin}/assets/ResponsesDownload-Bq9_x2.js`)).toBe(true);
+    expect(chunk(`${origin}/assets/ResponsesDownload-Bq9_x2.css`)).toBe(false);
   });
 
   it('keeps an answer for the editor’s chunk only when it is a script (R60)', () => {
