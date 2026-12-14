@@ -35,6 +35,9 @@ export type {
   XlsxSheet,
 } from './types';
 
+/** Excel's limit on a cell's text; the writer cuts longer text there. */
+export { MAX_CELL_CHARS } from './xml';
+
 /** MIME type for the Blob. */
 export const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -133,7 +136,7 @@ function workbookXml(sheets: readonly PreparedSheet[]): string {
     const { toCol, toRow } = usedRange(sheet);
     const ref = absoluteRange(sheet.name, 0, 0, toCol, toRow);
     return [
-      `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${escapeXstring(ref)}</definedName>`,
+      `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${escapeXml(ref)}</definedName>`,
     ];
   });
   return (

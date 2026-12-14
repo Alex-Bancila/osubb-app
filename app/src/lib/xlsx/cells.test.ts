@@ -207,6 +207,16 @@ describe('writeXlsx: dates', () => {
     expect(excelSerial(at(26, 1, 1))).toBeNull();
     expect(excelSerial(at(2026, 1, Number.NaN))).toBeNull();
   });
+
+  it('writes no date for fields outside the calendar, rather than rolling them over', () => {
+    expect(excelSerial(at(2026, 2, 30))).toBeNull();
+    expect(excelSerial(at(2026, 13, 1))).toBeNull();
+    expect(excelSerial(at(2026, 1, 1, 24, 0))).toBeNull();
+    expect(excelSerial(at(2026, 1, 1, 12, 60))).toBeNull();
+    expect(excelSerial(at(2026, 1, 1.5))).toBeNull();
+    expect(excelSerial(at(2026, 2, 28))).toBe(46081);
+    expect(excelSerial(at(2024, 2, 29))).toBe(45351);
+  });
 });
 
 describe('writeXlsx: text', () => {

@@ -111,6 +111,13 @@ describe('writeXlsx: sheet settings', () => {
     expect(name.textContent).toBe("'Răspunsuri'!$A$1:$C$4");
   });
 
+  it('names the filtered sheet in its defined name as written', () => {
+    const pkg = write([{ name: 'cod_x0041_aici', rows, autoFilter: true }]);
+    const name = one(pkg.xml('xl/workbook.xml'), 'definedName');
+    expect(name.textContent).toContain('cod_x0041_aici');
+    expect(name.textContent).not.toContain('_x005F_');
+  });
+
   it('writes no defined names without a filter', () => {
     const pkg = write([{ name: 'A', rows, freezeHeader: true }]);
     expect(all(pkg.xml('xl/workbook.xml'), 'definedNames')).toHaveLength(0);
@@ -210,6 +217,12 @@ describe('writeXlsx: sheet names', () => {
     expect(sheetNames(['', ' [*] ', 'History', "'citat'", 'a\u0000b'])).toEqual(
       ['Foaie1', 'Foaie2', 'History (2)', 'citat', 'ab'],
     );
+    expect(sheetNames(["' 'a", "O'Brien", "a' '"])).toEqual([
+      'a',
+      "O'Brien",
+      // "a' '" is also "a" once its end is trimmed: the repeat is numbered.
+      'a (2)',
+    ]);
   });
 
   it('writes the final names into the workbook', () => {

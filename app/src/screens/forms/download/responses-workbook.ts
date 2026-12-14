@@ -3,11 +3,12 @@ import {
   bucharestDayKey,
   bucharestWallParts,
 } from '../../../lib/calendar-time';
-import type {
-  XlsxCell,
-  XlsxChart,
-  XlsxColumnRange,
-  XlsxSheet,
+import {
+  MAX_CELL_CHARS,
+  type XlsxCell,
+  type XlsxChart,
+  type XlsxColumnRange,
+  type XlsxSheet,
 } from '../../../lib/xlsx';
 import type {
   ExportResponse,
@@ -262,6 +263,28 @@ export function earlierWordings(question: InstanceQuestion): string[] {
     .map((each) => each.line);
 }
 
+/**
+ * Earlier wordings, one per line, in as many cells as Excel's cell limit
+ * needs: a long history goes on in the next columns rather than being cut.
+ */
+export function historyCells(lines: readonly string[]): XlsxCell[] {
+  const cells: XlsxCell[] = [];
+  let current: string[] = [];
+  let length = 0;
+  for (const line of lines) {
+    const added = (current.length ? 1 : 0) + line.length;
+    if (current.length && length + added > MAX_CELL_CHARS) {
+      cells.push({ text: current.join('\n'), wrap: true });
+      current = [];
+      length = 0;
+    }
+    length += (current.length ? 1 : 0) + line.length;
+    current.push(line);
+  }
+  if (current.length) cells.push({ text: current.join('\n'), wrap: true });
+  return cells;
+}
+
 /** The Întrebări tab: what each column of answers asked. */
 export function questionsSheet(data: FormResponsesExport): XlsxSheet {
   return {
@@ -292,7 +315,7 @@ export function questionsSheet(data: FormResponsesExport): XlsxSheet {
                   wrap: true,
                 }
               : null,
-          earlier.length ? { text: earlier.join('\n'), wrap: true } : null,
+          ...(earlier.length ? historyCells(earlier) : [null]),
         ];
       }),
     ],
@@ -331,8 +354,10 @@ export function questionCounts(
         label: String(value),
         count: values.filter((each) => each === value).length,
       })),
+      // sum * 100 / count first: one rounding of an exact ratio, as the
+      // server's round(avg(scale), 2) (sum / count * 100 is 100.49999… for 1.005).
       average: values.length
-        ? Math.round((sum / values.length) * 100) / 100
+        ? Math.round((sum * 100) / values.length) / 100
         : null,
     };
   }

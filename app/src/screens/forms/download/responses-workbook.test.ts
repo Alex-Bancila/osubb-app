@@ -23,6 +23,7 @@ import {
   chartsSheet,
   countStep,
   earlierWordings,
+  historyCells,
   questionCounts,
   questionsSheet,
   responsesFileName,
@@ -380,6 +381,41 @@ describe('the Întrebări tab', () => {
       text: '09.12.2026: Varianta „Sigur” (acum „Da”)\n10.12.2026: „Vii mâine?” (acum „Vii la training?”)',
       wrap: true,
     });
+  });
+});
+
+describe('the scale average', () => {
+  it('rounds as the server’s round(avg, 2) does: 1.005 is 1.01', () => {
+    const scale = QUESTIONS[4] as InstanceQuestion;
+    const rated = (id: number, value: number) =>
+      response(id, `m-${id}`, [
+        { questionId: 5, text: null, scale: value, optionIds: [] },
+      ]);
+    const responses = [
+      ...Array.from({ length: 199 }, (_, index) => rated(index, 1)),
+      rated(199, 2),
+    ];
+    expect(questionCounts(scale, responses).average).toBe(1.01);
+  });
+});
+
+describe('historyCells', () => {
+  it('goes on in the next cells rather than cutting a history past Excel’s cell limit', () => {
+    // 60 changes of a 600-character question: about 37 000 characters.
+    const lines = Array.from(
+      { length: 60 },
+      (_, index) => `${String(index).padStart(2, '0')}: ${'a'.repeat(600)}`,
+    );
+    const cells = historyCells(lines);
+    expect(cells.length).toBeGreaterThan(1);
+    const texts = cells.map((each) =>
+      each && typeof each === 'object' && 'text' in each ? each.text : '',
+    );
+    for (const text of texts) expect(text.length).toBeLessThanOrEqual(32767);
+    expect(texts.join('\n')).toBe(lines.join('\n'));
+    expect(historyCells(['o singură schimbare'])).toEqual([
+      { text: 'o singură schimbare', wrap: true },
+    ]);
   });
 });
 

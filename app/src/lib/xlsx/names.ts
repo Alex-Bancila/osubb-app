@@ -29,8 +29,8 @@ export function sheetNames(requested: readonly string[]): string[] {
           .replace(/[[\]:*?/\\]/g, '')
           .replace(/\s+/g, ' ')
           .trim()
-          .replace(/^'+/, '')
-          .trimStart(),
+          // The whole leading run at once: "' 'a" must not leave "'a".
+          .replace(/^[\s']+/, ''),
         MAX_SHEET_NAME,
       ) || `Foaie${index + 1}`;
     let name = base;

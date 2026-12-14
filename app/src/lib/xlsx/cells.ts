@@ -16,14 +16,24 @@ const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
 /**
  * The Excel serial of a wall-clock date and time: days since 1899-12-30 plus
  * the fraction of the day. Pure UTC arithmetic, so the machine's time zone
- * never moves it. `null` when the fields make no date.
+ * never moves it. `null` when the fields make no date: not whole numbers, or
+ * outside the calendar (30 February, 24:00), which Date.UTC would roll over.
  */
 export function excelSerial(dt: XlsxDateTime): number | null {
   const { year, month, day, hour, minute } = dt;
-  if (![year, month, day, hour, minute].every(Number.isFinite)) return null;
+  if (![year, month, day, hour, minute].every(Number.isInteger)) return null;
   // Before 1900 Excel has no dates (and Date.UTC would read 0–99 as 19xx).
   if (year < 100) return null;
   const ms = Date.UTC(year, month - 1, day, hour, minute);
+  const back = new Date(ms);
+  if (
+    back.getUTCFullYear() !== year ||
+    back.getUTCMonth() !== month - 1 ||
+    back.getUTCDate() !== day ||
+    back.getUTCHours() !== hour ||
+    back.getUTCMinutes() !== minute
+  )
+    return null;
   // One division of a whole number of milliseconds: the nearest double.
   const serial = (ms - EXCEL_EPOCH_MS) / DAY_MS;
   return Number.isFinite(serial) && serial >= 0 ? serial : null;

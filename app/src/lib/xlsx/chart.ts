@@ -38,7 +38,9 @@ function rangeCells(
 }
 
 function rangeRef(sheet: PreparedSheet, range: XlsxColumnRange): string {
-  return escapeXstring(
+  // c:f is xsd:string: readers never decode _xHHHH_ there, so only XML
+  // escaping, and the sheet's own name as written.
+  return escapeXml(
     absoluteRange(sheet.name, range.col, range.fromRow, range.col, range.toRow),
   );
 }

@@ -411,6 +411,20 @@ describe('writeXlsx: charts', () => {
     expect(pkg.parts.get('[Content_Types].xml')).not.toMatch(/drawing|chart/);
   });
 
+  it('names its sheet in the formula as written, since c:f is not an escaped string', () => {
+    const pkg = readXlsx(
+      writeXlsx([{ name: 'cod_x0041_aici', rows, charts: [chart()] }]),
+    );
+    const formulas = all(pkg.xml('xl/charts/chart1.xml'), 'c:f').map(
+      (f) => f.textContent ?? '',
+    );
+    expect(formulas).toHaveLength(2);
+    for (const formula of formulas) {
+      expect(formula).toContain('cod_x0041_aici');
+      expect(formula).not.toContain('_x005F_');
+    }
+  });
+
   it('steps the value axis by a given whole unit, or leaves the step to the reader', () => {
     const stepped = write([chart({ majorUnit: 5 })]).xml(
       'xl/charts/chart1.xml',
