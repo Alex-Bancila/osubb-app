@@ -15,12 +15,13 @@ export const NAVIGATION_DENYLIST = [/^\/auth\/(?:callback|confirm)(?:[/?]|$)/];
  * (`pwa-config.ts`) since only a form that publishes needs it, and kept in its
  * own cache from the first form that loads it. Same origin only. The
  * Presence Code's QR (`assets/PresenceQr-<hash>.js`, R67 #1241) follows the
- * same rule: only the code screen loads it.
+ * same rule: only the code screen loads it. So does the download of a Form's
+ * Responses (`assets/ResponsesDownload-<hash>.js`, R70 #1279).
  */
 export function isEditorChunk(url: URL, origin: string): boolean {
   return (
     url.origin === origin &&
-    /^\/assets\/(?:FormattedTextEditor|PresenceQr)-[\w-]+\.js$/.test(
+    /^\/assets\/(?:FormattedTextEditor|PresenceQr|ResponsesDownload)-[\w-]+\.js$/.test(
       url.pathname,
     )
   );

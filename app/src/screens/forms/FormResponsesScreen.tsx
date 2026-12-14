@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import {
   useLocation,
   useNavigate,
@@ -59,6 +59,7 @@ import {
 } from './form-paths';
 import { answersLabel } from './forms-text';
 import { OptionBar, QuestionResultCard } from './QuestionResults';
+import { DownloadResponsesDialog } from './DownloadResponsesDialog';
 import { ResponsesByPerson } from './ResponsesByPerson';
 import { Stepper } from './Stepper';
 
@@ -551,9 +552,10 @@ export default function FormResponsesScreen() {
       { replace: true, state: location.state },
     );
 
-  const header = (title: string, count?: number) => (
+  const header = (title: string, count?: number, actions?: ReactNode) => (
     <PageHeader
       title={title}
+      actions={actions}
       badge={
         count === undefined && !archived ? undefined : (
           <>
@@ -654,7 +656,20 @@ export default function FormResponsesScreen() {
   return (
     <Page width="reading">
       {back}
-      {header(data.form.title, data.responseCount ?? 0)}
+      {header(
+        data.form.title,
+        data.responseCount ?? 0,
+        // R70 (#1279): a loc with answers downloads as an Excel file.
+        (data.responseCount ?? 0) > 0 ? (
+          <DownloadResponsesDialog
+            view={data}
+            formLocCount={
+              (locs.data ?? []).filter((loc) => loc.formId === data.form.id)
+                .length
+            }
+          />
+        ) : undefined,
+      )}
       <LocPicker
         view={data}
         locs={locsOnSide(listed, data.form.archivedAt !== null)}

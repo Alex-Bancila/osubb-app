@@ -27,8 +27,14 @@ function createInjectManifestOptions() {
     /* The Formatted Text editor (R60, §C) is fetched by the first form that
        needs it and cached then (`sw.ts`): publishing needs the network
        anyway, and no member pays for it on install. The Presence Code's QR
-       (R67, #1241) is the same: only an Event's managers ever load it. */
-    globIgnores: ['assets/FormattedTextEditor-*.js', 'assets/PresenceQr-*.js'],
+       (R67, #1241) is the same: only an Event's managers ever load it. So is
+       the download of a Form's Responses (R70, #1279): only Răspunsuri's
+       readers load its .xlsx writer, and only when they download. */
+    globIgnores: [
+      'assets/FormattedTextEditor-*.js',
+      'assets/PresenceQr-*.js',
+      'assets/ResponsesDownload-*.js',
+    ],
   } satisfies VitePWAOptions['injectManifest'];
 }
 
