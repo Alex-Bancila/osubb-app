@@ -7,7 +7,8 @@
 --   2. the whole Form: its writers, BC and the Moderator, nobody else;
 --   3. what comes back: the Form, its questions with earlier wordings, the
 --      locuri and the Responses with their answers;
---   4. a closed loc and an archived Form.
+--   4. a closed loc and an archived Form;
+--   5. Presence: who was taken off an Event's list, only for those who read it.
 --
 -- Fixture prefix 12780000-0000-0000-0000-0000000000NN.
 begin;
@@ -16,7 +17,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(58);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12780000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -312,6 +313,59 @@ select is(cardinality(pg_temp.gives('FE #1278', null)), 3, 'and still gets the w
 select pg_temp.as_member(6);
 select throws_ok($$ select public.form_responses_export(pg_temp.f('FE #1278'), pg_temp.k('Sub')) $$,
   'PT404', 'form_instance_not_found', 'an archived Form''s loc is no longer its item manager''s');
+reset role;
+
+
+-- ==================== 5. Presence ====================
+-- A Form of Echipa carried by the Presence of an Event of Sub that only Level
+-- 3 and above see: Echipa's Responsible (level 1) still reads the loc's
+-- Responses as the Form's writer, but not the Event's list of those present
+-- (event_presence_entries_read). 5 was taken off that list, 7 was not.
+select pg_temp.as_member(4);
+select public.create_form('FP #1278', null, 'separate', 0, pg_temp.one_choice(), pg_temp.g('Echipa #1278'));
+reset role;
+insert into public.events (title, type, starts_at, group_id, created_by, min_level)
+values ('EV #1278', 'activitate', now() - interval '1 hour', pg_temp.g('Sub #1278'), pg_temp.u(1), 3);
+insert into public.form_instances (form_id, group_id, label)
+values (pg_temp.f('FP #1278'), pg_temp.g('Sub #1278'), 'EV #1278');
+select pg_temp.keep('P', (select id from public.form_instances where label = 'EV #1278'));
+create function pg_temp.ev() returns bigint language sql stable security definer set search_path = '' as $$
+  select id from public.events where title = 'EV #1278'
+$$;
+insert into public.event_presence (event_id, form_instance_id, form_open_until)
+values (pg_temp.ev(), pg_temp.k('P'), now() + interval '6 days');
+insert into public.event_presence_entries (event_id, member_id, removed_at, removed_by)
+values (pg_temp.ev(), pg_temp.u(5), now(), pg_temp.u(1)),
+       (pg_temp.ev(), pg_temp.u(7), null, null);
+insert into public.form_responses (instance_id, member_id, role_at)
+values (pg_temp.k('P'), pg_temp.u(5), 'voluntar'), (pg_temp.k('P'), pg_temp.u(7), 'voluntar');
+create function pg_temp.removed_of(p_export jsonb, p_member uuid) returns jsonb language sql immutable as $$
+  select response->'presence_removed'
+    from jsonb_array_elements(p_export->'responses') as response
+   where (response->>'member_id')::uuid = p_member
+$$;
+
+select pg_temp.as_member(1);
+create temp table presence_bc as select public.form_responses_export(pg_temp.f('FP #1278'), pg_temp.k('P')) as export;
+select is((select export->'locs'->0->'presence_readable' from presence_bc), 'true'::jsonb,
+  'BC reads the Event''s list of those present, so the loc says so');
+select is((select pg_temp.removed_of(export, pg_temp.u(5)) from presence_bc), 'true'::jsonb,
+  'and the Response of a Member taken off it is marked');
+select is((select pg_temp.removed_of(export, pg_temp.u(7)) from presence_bc), 'false'::jsonb,
+  'and one still on it is not');
+
+select pg_temp.as_member(4);
+create temp table presence_writer as select public.form_responses_export(pg_temp.f('FP #1278'), pg_temp.k('P')) as export;
+select is((select jsonb_array_length(export->'responses') from presence_writer), 2,
+  'the Form''s writer reads both Responses of the Presence loc');
+select is((select count(*)::integer from public.event_presence_entries where event_id = pg_temp.ev()), 0,
+  'but not the Event''s list of those present, above their Level');
+select is((select export->'locs'->0->'presence_readable' from presence_writer), 'false'::jsonb,
+  'so the loc says the list is not theirs to read');
+select is((select pg_temp.removed_of(export, pg_temp.u(5)) from presence_writer), 'null'::jsonb,
+  'and who was taken off is not known to them, never "not taken off"');
+select is((select pg_temp.removed_of(public.form_responses_export(pg_temp.f('FS #1278'), pg_temp.single('FS #1278')), pg_temp.u(5))),
+  'null'::jsonb, 'off a Presence loc a Response carries no Presence mark');
 reset role;
 
 select * from finish();

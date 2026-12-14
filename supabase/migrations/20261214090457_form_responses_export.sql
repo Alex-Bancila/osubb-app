@@ -21,6 +21,13 @@
 --
 -- No contact details: the app reads them through public.member_contacts,
 -- which keeps its own rule (live level >= 5).
+--
+-- Presence (R67 decision 21): a Response on an Event's Presence loc stays
+-- when its Member is taken off the Event's list of those present, and the
+-- file marks it. Who reads that list is event_presence_entries_read's rule:
+-- live level >= 5 or the Event's managers. A loc's reader outside it (a
+-- Form's writer, for an Event above their Level) gets presence_readable
+-- false and presence_removed null: not known, never "not taken off".
 
 create function private.form_responses_export_impl(p_form_id bigint, p_instance_id bigint)
 returns jsonb
@@ -108,14 +115,18 @@ begin
         from public.form_questions as question
        where question.form_id = v_form.id), '[]'::jsonb),
     -- The locuri included: a single Form's one instance has no label or
-    -- Group; an Event's Presence loc names its Event.
+    -- Group; an Event's Presence loc names its Event, and whether the
+    -- caller reads who was taken off its list.
     'locs', coalesce((
       select jsonb_agg(jsonb_build_object(
-               'id',        instance.id,
-               'label',     instance.label,
-               'group_id',  instance.group_id,
-               'closed_at', instance.closed_at,
-               'event_id',  presence.event_id)
+               'id',                instance.id,
+               'label',             instance.label,
+               'group_id',          instance.group_id,
+               'closed_at',         instance.closed_at,
+               'event_id',          presence.event_id,
+               'presence_readable', presence.event_id is not null
+                                    and ((select private.caller_level()) >= 5
+                                         or coalesce(private.can_manage_event(presence.event_id), false)))
              order by instance.id)
         from public.form_instances as instance
         left join public.event_presence as presence on presence.form_instance_id = instance.id
@@ -123,7 +134,15 @@ begin
     -- Oldest first, as Răspunsuri lists them. A Mai multe variante answer's
     -- options come in the options' order.
     'responses', coalesce((
-      with chosen as (
+      with presence_locs as (
+        -- Decided once per Presence loc, by event_presence_entries_read's rule.
+        select presence.form_instance_id as instance_id,
+               presence.event_id,
+               ((select private.caller_level()) >= 5
+                or coalesce(private.can_manage_event(presence.event_id), false)) as readable
+          from public.event_presence as presence
+         where presence.form_instance_id = any (v_locs)
+      ), chosen as (
         select answer.response_id,
                answer.question_id,
                max(answer.text) as text,
@@ -162,16 +181,24 @@ begin
                'via_id',      coalesce(response.via_announcement_id, response.via_resource_id),
                'via_label',   response.via_label,
                'sent_at',     response.sent_at,
+               -- Null off a Presence loc, and where the caller may not know.
+               'presence_removed', case when presence_locs.readable
+                                       then entry.removed_at is not null end,
                'answers',     coalesce(per_response.answers, '[]'::jsonb))
              order by response.sent_at, response.id)
         from public.form_responses as response
         left join per_response on per_response.response_id = response.id
+        left join presence_locs on presence_locs.instance_id = response.instance_id
+        left join public.event_presence_entries as entry
+               on presence_locs.readable
+              and entry.event_id = presence_locs.event_id
+              and entry.member_id = response.member_id
        where response.instance_id = any (v_locs)), '[]'::jsonb));
 end;
 $$;
 
 comment on function private.form_responses_export_impl(bigint, bigint) is
-  'R70 (#1278): body of public.form_responses_export. PT404 form_not_found without a live Profile or for an unknown Form. With p_instance_id: PT404 form_instance_not_found unless that loc belongs to the Form and the caller reads its Responses (private.can_read_form_responses; a Member''s own Response does not count). Without it, the whole Form: PT404 form_not_found unless the caller writes it (private.form_writer_group_ids) or is at live level >= 6; it then covers the locuri they read. Returns {form: {id, title, instance_mode, group_id, archived_at}, questions: [{id, position, type, text, required, scale_min_label, scale_max_label, reworded, options: [{id, position, label, reworded}]}], locs: [{id, label, group_id, closed_at, event_id}], responses: [{id, instance_id, member_id, role_at, groups_at: [{id, name}] or null, via_kind, via_id, via_label, sent_at, answers: [{question_id, text, scale, option_ids}]}]}, Responses oldest first, option_ids in the options'' order. No contact details.';
+  'R70 (#1278): body of public.form_responses_export. PT404 form_not_found without a live Profile or for an unknown Form. With p_instance_id: PT404 form_instance_not_found unless that loc belongs to the Form and the caller reads its Responses (private.can_read_form_responses; a Member''s own Response does not count). Without it, the whole Form: PT404 form_not_found unless the caller writes it (private.form_writer_group_ids) or is at live level >= 6; it then covers the locuri they read. Returns {form: {id, title, instance_mode, group_id, archived_at}, questions: [{id, position, type, text, required, scale_min_label, scale_max_label, reworded, options: [{id, position, label, reworded}]}], locs: [{id, label, group_id, closed_at, event_id, presence_readable}], responses: [{id, instance_id, member_id, role_at, groups_at: [{id, name}] or null, via_kind, via_id, via_label, sent_at, presence_removed (true or false on a Presence loc whose list the caller reads -- live level >= 5 or the Event''s managers, as event_presence_entries_read -- null otherwise), answers: [{question_id, text, scale, option_ids}]}]}, Responses oldest first, option_ids in the options'' order. No contact details.';
 
 create function public.form_responses_export(p_form_id bigint, p_instance_id bigint default null)
 returns jsonb
