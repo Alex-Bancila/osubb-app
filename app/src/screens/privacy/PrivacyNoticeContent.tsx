@@ -16,9 +16,9 @@ import type { ReactNode } from 'react';
  * app older than the server's version (a tab left open across a Release)
  * offers a reload instead — see `PrivacyGate`.
  */
-export const PRIVACY_NOTICE_VERSION = '1.7';
+export const PRIVACY_NOTICE_VERSION = '1.8';
 /** The effective date as the document writes it (dd.mm.yyyy). */
-export const PRIVACY_NOTICE_DATE = '12.12.2026';
+export const PRIVACY_NOTICE_DATE = '14.12.2026';
 export const PRIVACY_NOTICE_TITLE =
   'Politica de confidențialitate a aplicației OSUBB';
 
@@ -337,6 +337,12 @@ export function PrivacyNoticeContent() {
           </li>
         </List>
         <p>
+          Cine vede răspunsurile la un formular le poate și descărca, într-un
+          fișier Excel: numele celor care au răspuns, rolul lor de atunci, data
+          și răspunsurile lor. BC, BCE și Moderatorul pot adăuga în fișier
+          emailul și telefonul.
+        </p>
+        <p>
           Numai tu îți vezi notificările, preferințele și dispozitivele abonate
           la notificări. Răspunsurile tale și prezența ta le vezi oricând.
         </p>
@@ -371,6 +377,13 @@ export function PrivacyNoticeContent() {
             grupului căruia îi aparține formularul, BC și Moderatorul. Doar BC
             și Moderatorul le pot șterge definitiv. Un răspuns trimis nu se mai
             poate modifica.
+          </li>
+          <li>
+            <Term>Fișierele cu răspunsuri descărcate:</Term> sunt copii în afara
+            aplicației, așa că ștergerea unui răspuns, a unui formular sau a
+            contului tău nu ajunge la ele. Cine descarcă un astfel de fișier îl
+            păstrează doar cât are nevoie de el, nu îl transmite în afara
+            organizației și îl șterge apoi.
           </li>
           <li>
             <Term>După încheierea calității de membru:</Term> contul devine
@@ -483,8 +496,14 @@ export function PrivacyNoticeContent() {
         <p>
           Versiunea {PRIVACY_NOTICE_VERSION} —{' '}
           <time dateTime={DATE_TIME}>{PRIVACY_NOTICE_DATE}</time>. Secțiunea
-          „Cine vede datele tale” adaugă coordonatorii grupului căruia îi
-          aparține un formular, iar secțiunea „Cât păstrăm datele” spune cine
+          „Cine vede datele tale” spune că răspunsurile la formulare pot fi
+          descărcate într-un fișier, iar secțiunea „Cât păstrăm datele” spune ce
+          se întâmplă cu aceste copii.
+        </p>
+        <p>
+          Versiunea 1.7 — <time dateTime="2026-12-12">12.12.2026</time>.
+          Secțiunea „Cine vede datele tale” adaugă coordonatorii grupului căruia
+          îi aparține un formular, iar secțiunea „Cât păstrăm datele” spune cine
           vede răspunsurile după ce formularul nu mai este folosit.
         </p>
         <p>

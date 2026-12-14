@@ -7,7 +7,8 @@
   jurnalele de conectare și cine află de semnalele de retenție, #1183), aprobată de Alex pe 2026-11-11;
   versiunea 1.5 (confirmarea mesajului pentru Voluntarii Activi, ruling R66, #1220), aprobată pe 2026-11-12;
   versiunea 1.6 (răspunsurile la formulare și prezența la evenimente, ruling R67, #1236), aprobată de Alex pe 2026-12-03;
-  versiunea 1.7 (cine citește răspunsurile la formularele unui grup, ruling R69, #1271), aprobată de Alex pe 2026-12-12.
+  versiunea 1.7 (cine citește răspunsurile la formularele unui grup, ruling R69, #1271), aprobată de Alex pe 2026-12-12;
+  versiunea 1.8 (descărcarea răspunsurilor la formulare, ruling R70, #1280), aprobată de Alex pe 2026-12-14.
   Regula versiunilor: orice schimbare de conținut incrementează „Versiunea” și data, în acest fișier și
   în app/src/screens/privacy/PrivacyNoticeContent.tsx, iar în același pull request o migrație ridică
   în org_settings `privacy_notice_version` la același număr; aplicația cere apoi fiecărui Membru o
@@ -17,7 +18,7 @@
 
 # Politica de confidențialitate a aplicației OSUBB
 
-**Versiunea 1.7 · în vigoare de la 12.12.2026**
+**Versiunea 1.8 · în vigoare de la 14.12.2026**
 
 Aplicația OSUBB („app.osubb.ro”) este aplicația internă a Organizației Studenților din Universitatea Babeș-Bolyai (OSUBB). Este folosită doar de membrii organizației, pe bază de invitație, pentru a organiza activitatea de voluntariat: taskuri și puncte, calendarul evenimentelor, anunțuri, formulare și notificări.
 
@@ -68,6 +69,8 @@ Vizibilitatea depinde de rol, exact ca în organizație:
 - **Coordonatorii grupului căruia îi aparține un formular**, și cei ai grupurilor de deasupra lui, văd toate răspunsurile la acel formular, inclusiv după ce nu mai este folosit sau după ce a fost arhivat.
 - **BC, BCE și Moderatorul** văd toate taskurile, evaluările și punctele, participarea (RSVP) și prezența la evenimente și datele de contact (email, telefon); **BC și Moderatorul** văd în plus toate răspunsurile la formulare, candidaturile și cererile din toate grupurile, istoricul rolurilor, confirmările acestei politici și confirmările mesajului pentru Voluntarii Activi.
 
+Cine vede răspunsurile la un formular le poate și descărca, într-un fișier Excel: numele celor care au răspuns, rolul lor de atunci, data și răspunsurile lor. BC, BCE și Moderatorul pot adăuga în fișier emailul și telefonul.
+
 Numai tu îți vezi notificările, preferințele și dispozitivele abonate la notificări. Răspunsurile tale și prezența ta le vezi oricând.
 
 ## 5. Cine ne ajută să prelucrăm datele (persoane împuternicite)
@@ -85,6 +88,7 @@ Nu transmitem datele niciunui terț pentru scopurile lui. Folosim următorii fur
 - **Cât ești membru:** toate datele de mai sus, pentru funcționarea aplicației.
 - **Notificările din aplicație:** cele citite se șterg la 90 de zile după ce le-ai primit; cele necitite rămân până le citești.
 - **Răspunsurile la formulare:** rămân și după ce formularul nu mai este folosit (de exemplu după ștergerea anunțului pe care se afla); de atunci, în afară de tine, le văd doar coordonatorii grupului căruia îi aparține formularul, BC și Moderatorul. Doar BC și Moderatorul le pot șterge definitiv. Un răspuns trimis nu se mai poate modifica.
+- **Fișierele cu răspunsuri descărcate:** sunt copii în afara aplicației, așa că ștergerea unui răspuns, a unui formular sau a contului tău nu ajunge la ele. Cine descarcă un astfel de fișier îl păstrează doar cât are nevoie de el, nu îl transmite în afara organizației și îl șterge apoi.
 - **După încheierea calității de membru:** contul devine inactiv și nu te mai poți conecta. Numele, rolurile, taskurile și punctele rămân în istoricul organizației, pentru raportări și aniversări, conform hotărârii organizației. Poți cere oricând ștergerea completă (secțiunea 7).
 - **Jurnale tehnice:** rândurile interne de livrare a notificărilor push se șterg după 7 zile; jurnalul emailurilor la Resend se păstrează 30 de zile; jurnalele de conectare ale Supabase se păstrează 7 zile, inclusiv după ștergerea contului; jurnalele de acces ale Cloudflare se păstrează conform politicilor Cloudflare. Toate acestea servesc securității.
 - **Abonamentele push:** până le dezactivezi tu sau până browserul le invalidează.
@@ -117,6 +121,8 @@ Aplicația păstrează în memoria browserului tău sesiunea de conectare, adres
 Când schimbăm această politică, publicăm noua versiune în aplicație, cu numărul și data ei, și îți cerem să confirmi că ai citit-o la următoarea conectare. Confirmarea ta (versiunea și momentul) este păstrată și vizibilă pentru BC și Moderator, ca dovadă că ai fost informat; ea nu este un consimțământ și nu schimbă nimic din datele tale.
 
 ---
+
+_Versiunea 1.8 — 14.12.2026. Secțiunea „Cine vede datele tale” spune că răspunsurile la formulare pot fi descărcate într-un fișier, iar secțiunea „Cât păstrăm datele” spune ce se întâmplă cu aceste copii._
 
 _Versiunea 1.7 — 12.12.2026. Secțiunea „Cine vede datele tale” adaugă coordonatorii grupului căruia îi aparține un formular, iar secțiunea „Cât păstrăm datele” spune cine vede răspunsurile după ce formularul nu mai este folosit._
 
