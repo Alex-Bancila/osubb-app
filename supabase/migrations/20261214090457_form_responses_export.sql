@@ -24,10 +24,13 @@
 --
 -- Presence (R67 decision 21): a Response on an Event's Presence loc stays
 -- when its Member is taken off the Event's list of those present, and the
--- file marks it. Who reads that list is event_presence_entries_read's rule:
--- live level >= 5 or the Event's managers. A loc's reader outside it (a
--- Form's writer, for an Event above their Level) gets presence_readable
--- false and presence_removed null: not known, never "not taken off".
+-- file marks it. Who reads that list is event_presence_entries_read's rule,
+-- decided once per Presence loc: the Event as events_read lets the caller
+-- read it (its Level, its Group, approved or their own unless live level
+-- >= 6), and live level >= 5 or the Event's managers. A loc's reader
+-- outside it (a Form's writer, for an Event above their Level) gets
+-- presence_readable false and presence_removed null: not known, never
+-- "not taken off".
 
 create function private.form_responses_export_impl(p_form_id bigint, p_instance_id bigint)
 returns jsonb
@@ -40,6 +43,7 @@ declare
   v_live boolean;
   v_form public.forms%rowtype;
   v_locs bigint[];
+  v_presence_readable bigint[];
 begin
   v_live := (select auth.uid()) is not null
             and coalesce(public.auth_is_member(), false)
@@ -70,6 +74,20 @@ begin
     end if;
     v_locs := array[p_instance_id];
   end if;
+
+  -- The Presence locuri whose list of those present the caller reads, as
+  -- event_presence_entries_read decides it (with events_read inside it).
+  select coalesce(array_agg(presence.form_instance_id), '{}'::bigint[])
+    into v_presence_readable
+    from public.event_presence as presence
+    join public.events as event on event.id = presence.event_id
+   where presence.form_instance_id = any (v_locs)
+     and private.can_read_event(event.group_id, event.min_level, (select auth.uid()))
+     and (event.approval_status = 'approved'
+          or event.created_by = (select auth.uid())
+          or private.caller_level() >= 6)
+     and (private.caller_level() >= 5
+          or coalesce(private.can_manage_event(event.id), false));
 
   return jsonb_build_object(
     'form', jsonb_build_object(
@@ -124,9 +142,7 @@ begin
                'group_id',          instance.group_id,
                'closed_at',         instance.closed_at,
                'event_id',          presence.event_id,
-               'presence_readable', presence.event_id is not null
-                                    and ((select private.caller_level()) >= 5
-                                         or coalesce(private.can_manage_event(presence.event_id), false)))
+               'presence_readable', instance.id = any (v_presence_readable))
              order by instance.id)
         from public.form_instances as instance
         left join public.event_presence as presence on presence.form_instance_id = instance.id
@@ -135,11 +151,9 @@ begin
     -- options come in the options' order.
     'responses', coalesce((
       with presence_locs as (
-        -- Decided once per Presence loc, by event_presence_entries_read's rule.
         select presence.form_instance_id as instance_id,
                presence.event_id,
-               ((select private.caller_level()) >= 5
-                or coalesce(private.can_manage_event(presence.event_id), false)) as readable
+               presence.form_instance_id = any (v_presence_readable) as readable
           from public.event_presence as presence
          where presence.form_instance_id = any (v_locs)
       ), chosen as (
@@ -198,7 +212,7 @@ end;
 $$;
 
 comment on function private.form_responses_export_impl(bigint, bigint) is
-  'R70 (#1278): body of public.form_responses_export. PT404 form_not_found without a live Profile or for an unknown Form. With p_instance_id: PT404 form_instance_not_found unless that loc belongs to the Form and the caller reads its Responses (private.can_read_form_responses; a Member''s own Response does not count). Without it, the whole Form: PT404 form_not_found unless the caller writes it (private.form_writer_group_ids) or is at live level >= 6; it then covers the locuri they read. Returns {form: {id, title, instance_mode, group_id, archived_at}, questions: [{id, position, type, text, required, scale_min_label, scale_max_label, reworded, options: [{id, position, label, reworded}]}], locs: [{id, label, group_id, closed_at, event_id, presence_readable}], responses: [{id, instance_id, member_id, role_at, groups_at: [{id, name}] or null, via_kind, via_id, via_label, sent_at, presence_removed (true or false on a Presence loc whose list the caller reads -- live level >= 5 or the Event''s managers, as event_presence_entries_read -- null otherwise), answers: [{question_id, text, scale, option_ids}]}]}, Responses oldest first, option_ids in the options'' order. No contact details.';
+  'R70 (#1278): body of public.form_responses_export. PT404 form_not_found without a live Profile or for an unknown Form. With p_instance_id: PT404 form_instance_not_found unless that loc belongs to the Form and the caller reads its Responses (private.can_read_form_responses; a Member''s own Response does not count). Without it, the whole Form: PT404 form_not_found unless the caller writes it (private.form_writer_group_ids) or is at live level >= 6; it then covers the locuri they read. Returns {form: {id, title, instance_mode, group_id, archived_at}, questions: [{id, position, type, text, required, scale_min_label, scale_max_label, reworded, options: [{id, position, label, reworded}]}], locs: [{id, label, group_id, closed_at, event_id, presence_readable}], responses: [{id, instance_id, member_id, role_at, groups_at: [{id, name}] or null, via_kind, via_id, via_label, sent_at, presence_removed (true or false on a Presence loc whose list the caller reads -- as event_presence_entries_read decides, the Event''s own read included -- null otherwise), answers: [{question_id, text, scale, option_ids}]}]}, Responses oldest first, option_ids in the options'' order. No contact details.';
 
 create function public.form_responses_export(p_form_id bigint, p_instance_id bigint default null)
 returns jsonb

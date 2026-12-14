@@ -17,7 +17,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(58);
+select plan(61);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$
   select ('12780000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
@@ -27,14 +27,14 @@ $$;
 -- 1 BC, 2 Moderator, 3 a BCE with no position, 4 the Responsible of Echipa
 -- (writes its Forms), 5 and 7 members of Echipa who answer, 6 the Manager of
 -- Sub (below Echipa: manages an item there, writes none of Echipa's Forms),
--- 8 claimless.
+-- 8 claimless, 9 a BCE who is also Echipa's second Responsible.
 insert into auth.users (id, email)
-select pg_temp.u(n), 'member.' || n || '.1278@test.local' from generate_series(1, 8) n;
+select pg_temp.u(n), 'member.' || n || '.1278@test.local' from generate_series(1, 9) n;
 insert into public.profiles (id, full_name, email, role, status)
 select pg_temp.u(n), 'Member #1278 ' || n, 'member.' || n || '.1278@test.local',
-  (case n when 1 then 'bc' when 2 then 'moderator' when 3 then 'bce' else 'voluntar' end)::public.member_role,
+  (case n when 1 then 'bc' when 2 then 'moderator' when 3 then 'bce' when 9 then 'bce' else 'voluntar' end)::public.member_role,
   'activ'::public.member_status
-from generate_series(1, 8) n;
+from generate_series(1, 9) n;
 
 insert into public.groups (name, category, min_level) values ('Dep #1278', 'department', 0);
 create function pg_temp.g(p_name text) returns bigint language sql stable security definer set search_path = '' as $$
@@ -49,6 +49,7 @@ insert into public.groups (name, category, min_level, parent_id) values
   ('Sub #1278', 'project', 0, pg_temp.g('Echipa #1278'));
 insert into public.group_members (group_id, member_id, group_role, position_title) values
   (pg_temp.g('Echipa #1278'), pg_temp.u(4), 'responsible', 'Coordonator'),
+  (pg_temp.g('Echipa #1278'), pg_temp.u(9), 'responsible', 'Coordonator adjunct'),
   (pg_temp.g('Echipa #1278'), pg_temp.u(5), 'member', null),
   (pg_temp.g('Echipa #1278'), pg_temp.u(7), 'member', null),
   (pg_temp.g('Sub #1278'),    pg_temp.u(5), 'member', null),
@@ -59,6 +60,7 @@ create function pg_temp.as_member(n integer) returns void language sql as $$
     when 1 then '{"member_role":"bc","member_level":6}'
     when 2 then '{"member_role":"moderator","member_level":9}'
     when 3 then '{"member_role":"bce","member_level":5}'
+    when 9 then '{"member_role":"bce","member_level":5}'
     when 8 then '{}'
     else '{"member_role":"voluntar","member_level":1}' end::jsonb)
 $$;
@@ -318,14 +320,15 @@ reset role;
 
 -- ==================== 5. Presence ====================
 -- A Form of Echipa carried by the Presence of an Event of Sub that only Level
--- 3 and above see: Echipa's Responsible (level 1) still reads the loc's
--- Responses as the Form's writer, but not the Event's list of those present
--- (event_presence_entries_read). 5 was taken off that list, 7 was not.
+-- 6 sees: Echipa's Responsibles (4 at level 1, 9 a BCE at level 5) still read
+-- the loc's Responses as the Form's writers, but not the Event's list of those
+-- present (event_presence_entries_read, whose events_read check holds even
+-- at level 5). 5 was taken off that list, 7 was not.
 select pg_temp.as_member(4);
 select public.create_form('FP #1278', null, 'separate', 0, pg_temp.one_choice(), pg_temp.g('Echipa #1278'));
 reset role;
 insert into public.events (title, type, starts_at, group_id, created_by, min_level)
-values ('EV #1278', 'activitate', now() - interval '1 hour', pg_temp.g('Sub #1278'), pg_temp.u(1), 3);
+values ('EV #1278', 'activitate', now() - interval '1 hour', pg_temp.g('Sub #1278'), pg_temp.u(1), 6);
 insert into public.form_instances (form_id, group_id, label)
 values (pg_temp.f('FP #1278'), pg_temp.g('Sub #1278'), 'EV #1278');
 select pg_temp.keep('P', (select id from public.form_instances where label = 'EV #1278'));
@@ -364,6 +367,14 @@ select is((select export->'locs'->0->'presence_readable' from presence_writer), 
   'so the loc says the list is not theirs to read');
 select is((select pg_temp.removed_of(export, pg_temp.u(5)) from presence_writer), 'null'::jsonb,
   'and who was taken off is not known to them, never "not taken off"');
+select pg_temp.as_member(9);
+create temp table presence_bce as select public.form_responses_export(pg_temp.f('FP #1278'), pg_temp.k('P')) as export;
+select is((select jsonb_array_length(export->'responses') from presence_bce), 2,
+  'a BCE who writes the Form reads both Responses too');
+select is((select export->'locs'->0->'presence_readable' from presence_bce), 'false'::jsonb,
+  'but level 5 does not read the list of an Event above their Level');
+select is((select pg_temp.removed_of(export, pg_temp.u(5)) from presence_bce), 'null'::jsonb,
+  'so the mark stays unknown to them as well');
 select is((select pg_temp.removed_of(public.form_responses_export(pg_temp.f('FS #1278'), pg_temp.single('FS #1278')), pg_temp.u(5))),
   'null'::jsonb, 'off a Presence loc a Response carries no Presence mark');
 reset role;
