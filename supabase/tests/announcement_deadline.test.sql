@@ -33,13 +33,13 @@ grant select on fx to authenticated;
 -- ==================== 1. the column ====================
 select has_column('public','announcements','deadline','announcements.deadline exists');
 select col_type_is('public','announcements','deadline','timestamp with time zone','the Termen is a timestamptz');
-select col_is_null('public','announcements','deadline','the Termen is optional');
+select col_not_null('public','announcements','deadline','the Termen is required (R71)');
 
 -- ==================== 2. direct compose with and without Termen ====================
 select pg_temp.test_login_leadership(pg_temp.u909(1));
 select lives_ok($$insert into announcements(title,body,group_id,audience)
   select 'Fără termen #909','Corp.',root,'local' from fx$$,
-  'an Announcement without a Termen is published');
+  'an Announcement that leaves the Termen out is published (R71: it takes a week)');
 select lives_ok($$insert into announcements(title,body,group_id,audience,deadline)
   select 'Cu termen #909','Corp.',root,'local',now() + interval '3 days' from fx$$,
   'an Announcement with a future Termen is published');
@@ -48,14 +48,15 @@ select throws_ok($$insert into announcements(title,body,group_id,audience,deadli
   '23514','deadline_in_past',
   'a signed-in author cannot publish a Termen in the past (R8)');
 reset role;
-select is((select deadline from announcements where title='Fără termen #909'), null,
-  'no Termen is stored as null');
+select is((select deadline from announcements where title='Fără termen #909'), now() + interval '7 days',
+  'a Termen left out is a week from the write (R71)');
 select is((select deadline from announcements where title='Cu termen #909'), now() + interval '3 days',
   'the Termen is stored as sent');
 select is((select count(*) from announcements where title='Termen trecut #909'), 0::bigint,
   'the refused Announcement was not stored');
 
--- Editing keeps, changes or clears the Termen; R8 judges it only at creation.
+-- Editing keeps or changes the Termen, never clears it (R71); R8 judges it
+-- only at creation.
 select pg_temp.test_login_leadership(pg_temp.u909(1));
 update announcements set pinned = true where title='Cu termen #909';
 reset role;
@@ -67,10 +68,10 @@ reset role;
 select is((select deadline from announcements where title='Cu termen #909'), now() + interval '5 days',
   'an edit changes the Termen');
 select pg_temp.test_login_leadership(pg_temp.u909(1));
-update announcements set deadline = null where title='Cu termen #909';
+select throws_ok($$update announcements set deadline = null where title='Cu termen #909'$$,
+  '23514','announcement_deadline_required',
+  'an edit cannot clear the Termen (R71)');
 reset role;
-select is((select deadline from announcements where title='Cu termen #909'), null,
-  'an edit clears the Termen');
 
 -- A write with no auth.uid() (seed, migrations) is not judged: demo data can
 -- show an expired Termen.

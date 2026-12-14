@@ -77,7 +77,7 @@ export function announcementChanges(
   parsed: {
     title: string;
     body: string;
-    deadline: string | null;
+    deadline: string;
     links: AttachedLink[];
   },
 ): AnnouncementChanges {

@@ -169,7 +169,7 @@ export type Database = {
           body: string
           code: string | null
           created_by: string | null
-          deadline: string | null
+          deadline: string
           event_id: number | null
           form_id: number | null
           form_instance_id: number | null
@@ -197,7 +197,7 @@ export type Database = {
           body: string
           code?: string | null
           created_by?: string | null
-          deadline?: string | null
+          deadline?: string
           event_id?: number | null
           form_id?: number | null
           form_instance_id?: number | null
@@ -224,7 +224,7 @@ export type Database = {
           body?: string
           code?: string | null
           created_by?: string | null
-          deadline?: string | null
+          deadline?: string
           event_id?: number | null
           form_id?: number | null
           form_instance_id?: number | null
@@ -3823,7 +3823,7 @@ export type Database = {
           body: string
           code: string | null
           created_by: string | null
-          deadline: string | null
+          deadline: string
           event_id: number | null
           form_id: number | null
           form_instance_id: number | null
@@ -5344,7 +5344,7 @@ export type Database = {
           body: string
           code: string | null
           created_by: string | null
-          deadline: string | null
+          deadline: string
           event_id: number | null
           form_id: number | null
           form_instance_id: number | null

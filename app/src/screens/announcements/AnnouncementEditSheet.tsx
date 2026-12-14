@@ -12,6 +12,7 @@ import {
 import {
   announcementSchema,
   fieldForReason,
+  UNCHANGED_TERMEN,
 } from '../../lib/schemas/announcement';
 import { useFormValidation } from '../../lib/use-form-validation';
 import {
@@ -187,9 +188,11 @@ function EditForm({
       groupId: announcement.groupId,
       links: draft.links,
       // R8 judges a Termen at creation only: an untouched one that has since
-      // passed is not checked (nor sent); a new one must not be in the past.
-      deadline:
-        deadlineChanged && draft.deadline
+      // passed is not checked (nor sent); a new one must not be in the past,
+      // and none at all is refused (R71).
+      deadline: !deadlineChanged
+        ? UNCHANGED_TERMEN
+        : draft.deadline
           ? (bucharestWallTimeToIso(draft.deadline) ?? '')
           : null,
     },

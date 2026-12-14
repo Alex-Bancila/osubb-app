@@ -330,8 +330,8 @@ select is(pg_temp.af_ids(pg_temp.g521_uid(5),
 select is(pg_temp.af_row(pg_temp.g521_uid(5),
             'select count(*) filter (where deadline is null) > 0 as some, count(*) filter (where deadline is null and expired is not false) as expired
                from public.announcement_feed(p_limit => 100)'),
-          '{"some": true, "expired": 0}'::jsonb,
-          'R62: an Announcement without a Termen is never expired');
+          '{"some": false, "expired": 0}'::jsonb,
+          'R71: no Announcement is without a Termen any more');
 select is(
   (select array_agg(page.id order by page_no, page.place)
      from generate_series(0, 9) as page_no,

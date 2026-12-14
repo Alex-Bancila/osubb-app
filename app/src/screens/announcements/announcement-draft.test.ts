@@ -4,6 +4,7 @@ import {
   draftFromAnnouncement,
   type AnnouncementDraft,
 } from './announcement-draft';
+import { UNCHANGED_TERMEN } from '../../lib/schemas/announcement';
 
 const stored = {
   title: 'Recrutare toamnă',
@@ -18,7 +19,7 @@ const stored = {
   ],
 };
 
-function parsed(draft: AnnouncementDraft, deadline: string | null = null) {
+function parsed(draft: AnnouncementDraft, deadline: string = UNCHANGED_TERMEN) {
   return {
     title: draft.title.trim(),
     body: draft.body.trim(),
@@ -76,7 +77,8 @@ describe('announcementChanges (#930)', () => {
     });
   });
 
-  it('sends a moved or cleared Termen', () => {
+  // A Termen can be moved, never cleared (R71): the form requires one.
+  it('sends a moved Termen', () => {
     const moved = { ...initial, deadline: '2026-10-03T12:00' };
     expect(
       announcementChanges(
@@ -85,10 +87,6 @@ describe('announcementChanges (#930)', () => {
         parsed(moved, '2026-10-03T09:00:00.000Z'),
       ),
     ).toEqual({ deadline: '2026-10-03T09:00:00.000Z' });
-    const cleared = { ...initial, deadline: '' };
-    expect(announcementChanges(initial, cleared, parsed(cleared))).toEqual({
-      deadline: null,
-    });
   });
 
   it('sends the whole list of Attached Links when any row changes (R46)', () => {

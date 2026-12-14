@@ -268,6 +268,8 @@ const REASON_COPY = new Map<string, string>([
   ['reason_required', 'Scrie motivul.'],
   ['reason_too_long', 'Motivul are cel mult 2000 de caractere.'],
   ['deadline_in_past', 'Termenul nu poate fi în trecut.'],
+  // R71: every Announcement and Deal has a Termen.
+  ['announcement_deadline_required', 'Alege termenul.'],
   ['starts_at_in_past', 'Începutul nu poate fi în trecut.'],
   ['link_label_too_long', 'Numele linkului are cel mult 120 de caractere.'],
   ['link_url_invalid', 'Adresa trebuie să înceapă cu http:// sau https://.'],

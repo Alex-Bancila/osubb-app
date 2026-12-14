@@ -135,6 +135,7 @@ it('says the limits in words a member can act on', () => {
   expect(reasonCopy('deadline_in_past')).toBe(
     'Termenul nu poate fi în trecut.',
   );
+  expect(reasonCopy('announcement_deadline_required')).toBe('Alege termenul.');
   expect(reasonCopy('phone_invalid')).toBe(
     'Scrie un număr de telefon valid (de exemplu 0730 655 145).',
   );

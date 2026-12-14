@@ -394,3 +394,39 @@ describe('AnnouncementEditSheet in review mode (spec 2026-10-11)', () => {
     expect(onDecided).not.toHaveBeenCalled();
   });
 });
+
+describe('AnnouncementEditSheet and the required Termen (R71)', () => {
+  it('saves another field of an Announcement whose Termen has passed, without sending the Termen', async () => {
+    const user = userEvent.setup();
+    supabaseMock.select.mockResolvedValueOnce({
+      data: [{ id: 3 }],
+      error: null,
+    });
+    const onSaved = vi.fn();
+    renderSheet(
+      <AnnouncementEditSheet
+        announcement={{
+          ...pending(),
+          approvalStatus: 'approved',
+          // A Termen the R71 backfill gave, long past.
+          deadline: '2026-10-18T09:00:00.000Z',
+          expired: true,
+        }}
+        open
+        onOpenChange={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Editează anunțul' });
+    const title = within(sheet).getByRole('textbox', { name: 'Titlu' });
+    await user.clear(title);
+    await user.type(title, 'Burse, actualizat');
+    await user.click(
+      within(sheet).getByRole('button', { name: 'Salvează modificările' }),
+    );
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(supabaseMock.update).toHaveBeenCalledWith({
+      title: 'Burse, actualizat',
+    });
+  });
+});

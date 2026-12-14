@@ -16,6 +16,7 @@ import {
   dealFieldForReason,
   dealSchema,
 } from '../../lib/schemas/deal';
+import { UNCHANGED_TERMEN } from '../../lib/schemas/announcement';
 import { useFormValidation } from '../../lib/use-form-validation';
 import { isAnnouncementRefusal } from '../../queries/announcements';
 import {
@@ -141,11 +142,14 @@ function DealForm({
       title: draft.title,
       body: draft.body,
       // As for an Announcement, a Termen is judged when it is set (R8): an
-      // untouched one that has since passed is neither checked nor sent.
+      // untouched one that has since passed is neither checked nor sent. A new
+      // Deal, or an edit that empties the field, is held to R71: a Termen.
       deadline:
-        deadlineChanged && draft.deadline
-          ? (bucharestWallTimeToIso(draft.deadline) ?? '')
-          : null,
+        deal && !deadlineChanged
+          ? UNCHANGED_TERMEN
+          : draft.deadline
+            ? (bucharestWallTimeToIso(draft.deadline) ?? '')
+            : null,
       links: draft.links,
       code: draft.code,
     },
@@ -246,7 +250,7 @@ function DealForm({
       <div className="grid gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <label htmlFor={`${id}-deadline`} className="text-sm font-medium">
-            Termen (opțional) — ora României
+            Termen — ora României
           </label>
           <InfoHint label="Despre termen" id={`${id}-deadline-hint`}>
             După termen, deal-ul dispare pentru membri și rămâne la echipă.
@@ -255,6 +259,7 @@ function DealForm({
         <DateTimePicker
           id={`${id}-deadline`}
           name="deadline"
+          required
           defaultTime="23:59"
           value={draft.deadline}
           onChange={(deadline) => patch({ deadline })}

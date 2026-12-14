@@ -89,11 +89,12 @@ export function AnnouncementFields({
       </div>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-deadline`} className="text-sm font-medium">
-          Termen (opțional) — ora României
+          Termen — ora României
         </label>
         <DateTimePicker
           id={`${id}-deadline`}
           name="deadline"
+          required
           defaultTime="23:59"
           value={draft.deadline}
           onChange={(deadline) => onChange({ deadline })}

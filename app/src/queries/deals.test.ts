@@ -55,7 +55,7 @@ describe('createDeal', () => {
       organizationGroupId: 1,
       title: 'Reducere',
       body: 'Detalii',
-      deadline: null,
+      deadline: '2030-10-07T20:59:00.000Z',
       links: [{ label: 'Magazin', url: 'https://example.ro' }],
       code: 'OSUBB20',
     });
@@ -68,7 +68,7 @@ describe('createDeal', () => {
       pinned: false,
       title: 'Reducere',
       body: 'Detalii',
-      deadline: null,
+      deadline: '2030-10-07T20:59:00.000Z',
       links: [{ label: 'Magazin', url: 'https://example.ro' }],
       code: 'OSUBB20',
     });

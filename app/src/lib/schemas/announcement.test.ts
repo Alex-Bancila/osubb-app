@@ -11,7 +11,7 @@ const valid = {
   body: 'Corp',
   groupId: 3,
   links: [] as { label: string; url: string }[],
-  deadline: null as string | null,
+  deadline: '2099-10-02T20:59:00.000Z' as string | null,
 };
 const check = (patch: Partial<typeof valid>) => {
   const result = announcementSchema.safeParse({ ...valid, ...patch });
@@ -35,7 +35,7 @@ it('trims every text, as announcements_guard_text does', () => {
     body: 'b'.repeat(4000),
     groupId: 3,
     links: [{ label: 'l'.repeat(120), url: 'https://osubb.ro/f' }],
-    deadline: null,
+    deadline: '2099-10-02T20:59:00.000Z',
   });
   // #909: a future Termen passes as the ISO instant the form produced.
   expect(
@@ -84,6 +84,8 @@ it.each([
   // #909: announcements_guard_deadline's rule, and a wall time Romania skips.
   [{ deadline: '2020-01-01T10:00:00.000Z' }, ['deadline: deadline_in_past']],
   [{ deadline: '' }, ['deadline: deadline_invalid']],
+  // R71: every Announcement has a Termen.
+  [{ deadline: null }, ['deadline: announcement_deadline_required']],
 ])('refuses %j with the guard’s reason', (patch, expected) => {
   expect(check(patch)).toEqual(expected);
 });
@@ -103,6 +105,7 @@ it('maps every reason the announcement guard raises to its field', () => {
       'link_url_too_long',
       'too_many_links',
       'deadline_in_past',
+      'announcement_deadline_required',
     ],
   );
 });

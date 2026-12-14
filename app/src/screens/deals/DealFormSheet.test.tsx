@@ -67,6 +67,19 @@ function nearDate(months: number, time: string) {
   return `${day.toISOString().slice(0, 10)}T${time}`;
 }
 
+/** R71: every Deal has a Termen; a test about something else picks next month's. */
+const TERMEN = nearDate(1, '23:59');
+async function setTermen(
+  user: ReturnType<typeof userEvent.setup>,
+  sheet: HTMLElement,
+) {
+  await pickDate(
+    user,
+    within(sheet).getByLabelText('Termen — ora României'),
+    TERMEN,
+  );
+}
+
 beforeEach(() => {
   resetSupabaseMock();
   caps.manageDeals = true;
@@ -119,9 +132,7 @@ describe('Deal nou (R45)', () => {
     expect(
       (await findFormattedText('Descriere', sheet)).closest('[data-slot]'),
     ).toHaveAttribute('data-slot', 'formatted-text-input');
-    const termen = within(sheet).getByLabelText(
-      'Termen (opțional) — ora României',
-    );
+    const termen = within(sheet).getByLabelText('Termen — ora României');
     expect(termen).toHaveAttribute('data-slot', 'date-picker');
     expect(termen).toHaveAccessibleDescription(
       'După termen, deal-ul dispare pentru membri și rămâne la echipă.',
@@ -157,9 +168,7 @@ describe('Deal nou (R45)', () => {
     const sheet = await openCompose(user);
     await user.type(within(sheet).getByLabelText('Titlu'), 'Acces gratuit');
     await user.type(await findFormattedText('Descriere', sheet), 'Detalii.');
-    const termen = within(sheet).getByLabelText(
-      'Termen (opțional) — ora României',
-    );
+    const termen = within(sheet).getByLabelText('Termen — ora României');
     // A deadline opens on the last minute of its day.
     await user.click(termen);
     expect(await screen.findByLabelText('Ora')).toHaveValue('23:59');
@@ -194,6 +203,7 @@ describe('Deal nou (R45)', () => {
       await user.type(within(sheet).getByLabelText(`Adresă link ${n}`), url);
     }
     await user.type(within(sheet).getByLabelText(/Cod/), ' OSUBB20 ');
+    await setTermen(user, sheet);
     await user.click(
       within(sheet).getByRole('button', { name: 'Publică deal-ul' }),
     );
@@ -208,7 +218,7 @@ describe('Deal nou (R45)', () => {
       pinned: false,
       title: 'Reducere 20%',
       body: 'Cărți.',
-      deadline: null,
+      deadline: bucharestWallTimeToIso(TERMEN),
       links: [
         { label: 'Magazin', url: 'https://example.ro' },
         { label: 'Regulament', url: 'https://example.ro/r' },
@@ -216,6 +226,21 @@ describe('Deal nou (R45)', () => {
       code: 'OSUBB20',
     });
     expect(await screen.findByText('Deal-ul a fost publicat.')).toBeVisible();
+  });
+
+  it('refuses to publish without a Termen (R71)', async () => {
+    const user = userEvent.setup();
+    renderWith(<NewDealControl />);
+    const sheet = await openCompose(user);
+    await user.type(within(sheet).getByLabelText('Titlu'), 'Acces gratuit');
+    await user.type(await findFormattedText('Descriere', sheet), 'Detalii.');
+    await user.click(
+      within(sheet).getByRole('button', { name: 'Publică deal-ul' }),
+    );
+    expect(supabaseMock.insert).not.toHaveBeenCalled();
+    expect(
+      within(sheet).getByLabelText('Termen — ora României'),
+    ).toHaveAccessibleDescription(expect.stringContaining('Alege termenul.'));
   });
 
   it('waits for the Groups before it can publish, instead of calling OSUBB missing', async () => {
@@ -234,6 +259,7 @@ describe('Deal nou (R45)', () => {
     const sheet = await openCompose(user);
     await user.type(within(sheet).getByLabelText('Titlu'), 'Acces gratuit');
     await user.type(await findFormattedText('Descriere', sheet), 'Detalii.');
+    await setTermen(user, sheet);
     await user.click(
       within(sheet).getByRole('button', { name: 'Publică deal-ul' }),
     );
@@ -249,6 +275,7 @@ describe('Deal nou (R45)', () => {
     await user.type(within(sheet).getByLabelText('Titlu'), 'Acces gratuit');
     await user.type(await findFormattedText('Descriere', sheet), 'Detalii.');
     await user.type(within(sheet).getByLabelText(/Cod/), 'X'.repeat(161));
+    await setTermen(user, sheet);
     await user.click(
       within(sheet).getByRole('button', { name: 'Publică deal-ul' }),
     );
@@ -267,6 +294,7 @@ describe('Deal nou (R45)', () => {
     const sheet = await openCompose(user);
     await user.type(within(sheet).getByLabelText('Titlu'), 'Acces gratuit');
     await user.type(await findFormattedText('Descriere', sheet), 'Detalii.');
+    await setTermen(user, sheet);
     await user.click(
       within(sheet).getByRole('button', { name: 'Publică deal-ul' }),
     );
@@ -287,6 +315,7 @@ describe('Deal nou (R45)', () => {
     await user.type(within(sheet).getByLabelText('Titlu'), 'Acces gratuit');
     const body = await findFormattedText('Descriere', sheet);
     await user.type(body, 'Detalii.');
+    await setTermen(user, sheet);
     await user.click(
       within(sheet).getByRole('button', { name: 'Publică deal-ul' }),
     );

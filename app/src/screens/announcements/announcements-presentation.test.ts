@@ -89,7 +89,7 @@ function rawRow(
     code: null,
     has_code: false,
     published_at: '2026-09-18T15:00:00.000Z',
-    deadline: null,
+    deadline: '2030-09-25T20:59:00.000Z',
     event_id: null,
     from_event: false,
     min_level: 0,

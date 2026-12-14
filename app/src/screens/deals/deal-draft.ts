@@ -41,7 +41,7 @@ export function draftFromDeal(
 type Parsed = {
   title: string;
   body: string;
-  deadline: string | null;
+  deadline: string;
   links: { label: string; url: string }[];
   code: string | null;
 };
