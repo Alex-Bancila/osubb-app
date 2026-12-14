@@ -111,6 +111,13 @@ function titleXml(title: string): string {
  * the value axis' `max` keeps it at the bottom, beside the last category,
  * where it would otherwise move to the top.
  */
+function majorUnitXml(step: number | undefined): string {
+  if (step === undefined) return '';
+  if (!Number.isFinite(step) || step <= 0)
+    throw new Error(`xlsx: a chart's majorUnit must be above 0, not ${step}`);
+  return `<c:majorUnit val="${step}"/>`;
+}
+
 export function chartXml(chart: XlsxChart, sheet: PreparedSheet): string {
   const bar = chart.kind === 'bar';
   const series =
@@ -151,7 +158,9 @@ export function chartXml(chart: XlsxChart, sheet: PreparedSheet): string {
     '<c:majorTickMark val="none"/><c:minorTickMark val="none"/>' +
     '<c:tickLblPos val="nextTo"/>' +
     `<c:crossAx val="${CAT_AX_ID}"/><c:crosses val="${bar ? 'max' : 'autoZero'}"/>` +
-    '<c:crossBetween val="between"/></c:valAx>';
+    '<c:crossBetween val="between"/>' +
+    majorUnitXml(chart.majorUnit) +
+    '</c:valAx>';
   return (
     XML_DECLARATION +
     `<c:chartSpace xmlns:c="${CHART_NS}" xmlns:a="${DRAWING_NS}" xmlns:r="${REL_NS}">` +

@@ -155,7 +155,9 @@ describe('writeXlsx: charts', () => {
 
   it('writes every chart element in its schema type’s order', () => {
     for (const kind of ['bar', 'column'] as const) {
-      const doc = write([chart({ kind })]).xml('xl/charts/chart1.xml');
+      const doc = write([chart({ kind, majorUnit: 2 })]).xml(
+        'xl/charts/chart1.xml',
+      );
       expectSchemaOrder(doc.documentElement, [
         'date1904',
         'lang',
@@ -407,6 +409,16 @@ describe('writeXlsx: charts', () => {
       paths.filter((p) => /drawing|chart|worksheets\/_rels/.test(p)),
     ).toEqual([]);
     expect(pkg.parts.get('[Content_Types].xml')).not.toMatch(/drawing|chart/);
+  });
+
+  it('steps the value axis by a given whole unit, or leaves the step to the reader', () => {
+    const stepped = write([chart({ majorUnit: 5 })]).xml(
+      'xl/charts/chart1.xml',
+    );
+    expect(val(one(stepped, 'c:valAx'), 'c:majorUnit')).toBe('5');
+    const free = write([chart()]).xml('xl/charts/chart1.xml');
+    expect(all(free, 'c:majorUnit')).toHaveLength(0);
+    expect(() => write([chart({ majorUnit: 0 })])).toThrow(/majorUnit/);
   });
 
   it('keeps a title on one line, within Excel’s 255 characters', () => {

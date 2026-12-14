@@ -34,6 +34,11 @@ export type XlsxChart = {
   values: XlsxColumnRange; // the numbers, same length as categories
   /** Where the chart sits: top-left cell and bottom-right cell, 0-based, exclusive end. */
   anchor: { fromCol: number; fromRow: number; toCol: number; toRow: number };
+  /**
+   * The value axis' step. Left out, the reader picks one, which for small
+   * counts may be 0.5: give a whole step when the values count things.
+   */
+  majorUnit?: number;
 };
 
 export type XlsxSheet = {

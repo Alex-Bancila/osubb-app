@@ -434,6 +434,11 @@ export type ExportLoc = {
   closedAt: string | null;
   /** The Event whose Presence carries this loc; null for any other loc. */
   eventId: number | null;
+  /**
+   * The viewer reads that Event's list of those present
+   * (`event_presence_entries_read`): the file may say who was taken off it.
+   */
+  presenceReadable: boolean;
 };
 
 /** One Response in a download, with its answers. */
@@ -447,6 +452,11 @@ export type ExportResponse = {
   via: FormVia | null;
   viaLabel: string | null;
   sentAt: string;
+  /**
+   * On a Presence loc whose list the viewer reads, whether the Member was
+   * taken off it (R67 decision 21); null anywhere else: not known.
+   */
+  presenceRemoved: boolean | null;
   answers: GivenAnswer[];
 };
 
@@ -484,6 +494,7 @@ export function readFormResponsesExport(data: Json): FormResponsesExport {
         groupId: asNumber(loc.group_id),
         closedAt: asString(loc.closed_at),
         eventId: asNumber(loc.event_id),
+        presenceReadable: loc.presence_readable === true,
       };
     }),
     responses: asArray(root.responses).map((raw) => {
@@ -507,6 +518,10 @@ export function readFormResponsesExport(data: Json): FormResponsesExport {
         via: kind && viaId !== null ? { kind, id: viaId } : null,
         viaLabel: asString(response.via_label),
         sentAt: asString(response.sent_at) ?? '',
+        presenceRemoved:
+          typeof response.presence_removed === 'boolean'
+            ? response.presence_removed
+            : null,
         answers: readGivenAnswers(response.answers),
       };
     }),

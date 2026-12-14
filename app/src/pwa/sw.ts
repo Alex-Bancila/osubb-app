@@ -80,7 +80,8 @@ if (supabaseRequests) registerRoute(supabaseRequests, new NetworkOnly());
    carries its hash, so a cached one never goes stale; the two newest are
    kept, the one in use and the one a new release brings. Only a script is
    kept: the page Pages sends for a chunk a Release removed is not. The
-   Presence Code's QR (R67, #1241) shares the rule and the cache. */
+   Presence Code's QR (R67, #1241) and the download of a Form's Responses
+   (R70, #1279) share the rule and the cache. */
 registerRoute(
   ({ url }) => isEditorChunk(url, self.location.origin),
   new CacheFirst({
@@ -90,8 +91,8 @@ registerRoute(
         cacheWillUpdate: async ({ response }) =>
           isCacheableEditorChunk(response) ? response : null,
       },
-      // Two for each chunk: the editor's and the Presence QR's.
-      new ExpirationPlugin({ maxEntries: 4 }),
+      // Two for each chunk: the editor's, the Presence QR's and the download's.
+      new ExpirationPlugin({ maxEntries: 6 }),
     ],
   }),
 );
