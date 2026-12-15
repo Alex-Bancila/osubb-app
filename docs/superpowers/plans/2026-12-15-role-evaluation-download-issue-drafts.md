@@ -43,16 +43,17 @@ A Role Evaluation decides who is listed for Voluntar Activ and which voters BC r
   - Evaluare, Tip, De la, Până la;
   - Prag minim, Procent, Data limită de intrare (Voluntar Activ only);
   - Linia înainte (`—` when none), Linia calculată (`Nicio linie: nimeni nu a atins pragul minim.` when none);
-  - Evaluați, Clasați, and for the Adunarea Generală, Voluntari cu Drept de Vot evaluați;
+  - for a run without a kept list (`members_recorded` false) that has a ranking, also `Linia recalculată azi`: the line today's recalculated ranking draws, which Clasament's results and the chart measure against;
+  - Evaluați, Clasați, and for the Adunarea Generală, Voluntari cu Drept de Vot evaluați (`Voluntari cu Drept de Vot în clasamentul recalculat` for a run without a kept list);
   - Candidați (Voluntar Activ only), Semnale;
   - Rulată de, Rulată la, Descărcat la;
-  - for a run without a kept list (`members_recorded` false) `Clasamentul este recalculat cu rolurile și punctele de azi: evaluarea a fost rulată înainte ca lista ei să fie păstrată.`, and for a run from before R58 (no ranking) `Evaluarea nu și-a păstrat clasamentul.`, with `—` for the values it never recorded.
+  - one closing note at most: for a run from before R58 (no ranking) `Evaluarea nu și-a păstrat clasamentul.`, with `—` for the values it never recorded; otherwise, for a run without a kept list (`members_recorded` false), `Clasamentul este recalculat cu rolurile și punctele de azi: evaluarea a fost rulată înainte ca lista ei să fie păstrată.`
 - **Clasament:** the header frozen with a filter; rows by place, then those under the Prag minim by points, then by name.
   - Voluntar Activ: Loc, Membru, Rol atunci, Email/Telefon when ticked, Puncte, Rezultat (`Atinge linia`, `Sub linie`, `Sub prag minim`).
   - Adunarea Generală: the voters alone, as the run's sheet lists them: Loc in the whole ranking (places may skip), Membru, Email/Telefon when ticked, Puncte, Rezultat; no Role column.
 - **Candidați** (Voluntar Activ only): Membru, Email/Telefon when ticked, Puncte, Decizie (`În așteptare`, `Promovat`, `Respins`, `Înlocuit`), Decisă de, Decisă la, Motiv.
 - **Semnale:** Membru, Rol la semnalare, Email/Telefon when ticked, Motiv (the page's three wordings), Puncte, Prag, Stare (`Deschis`, `Închis`), Închis la, and why it closed.
-- **Grafice:** a table of bands (`Puncte`, `Membri`) over everyone Clasament lists, and a column chart drawn from it. The band width is the smallest of 1, 2, 5 × 10ᵏ that covers the highest points in at most ten bands from 0. The label of the band holding the computed line adds `· linia {n}`, and the one holding the Prag minim adds `· prag minim`. No Grafice tab when Clasament is empty.
+- **Grafice:** a table of bands (`Puncte`, `Membri`) over everyone Clasament lists, and a column chart drawn from it. The bands start at 0 and reach the highest of the listed points, the computed line and the Prag minim; their width is the smallest of 1, 2, 5 × 10ᵏ (k ≥ 0) that does so in at most ten bands, so it is 1 when all of them are 0. The label of the band holding the computed line adds `· linia {n}`, and the one holding the Prag minim adds `· prag minim`. No Grafice tab when Clasament is empty.
 - **The chunk:** a lazy chunk like R70's download. The shared writer stays out of the precache and is cached at runtime; `sw-routes.ts` names the new chunk and `scripts/check-precache.mjs` still passes.
 
 ## Implementation boundary
