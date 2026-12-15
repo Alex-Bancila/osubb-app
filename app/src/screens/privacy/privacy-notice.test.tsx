@@ -106,7 +106,6 @@ it("says a Form's answers can be downloaded and what happens to those copies (R7
   render(<PrivacyNoticeContent />);
   const sentences = [
     'Cine vede răspunsurile la un formular le poate și descărca, într-un fișier Excel: numele celor care au răspuns, rolul lor de atunci, data și răspunsurile lor. BC, BCE și Moderatorul pot adăuga în fișier emailul și telefonul.',
-    'Fișierele cu răspunsuri descărcate: sunt copii în afara aplicației, așa că ștergerea unui răspuns, a unui formular sau a contului tău nu ajunge la ele. Cine descarcă un astfel de fișier îl păstrează doar cât are nevoie de el, nu îl transmite în afara organizației și îl șterge apoi.',
   ];
   for (const sentence of sentences) {
     expect(markdownText(body)).toContain(markdownText(sentence));
@@ -114,5 +113,23 @@ it("says a Form's answers can be downloaded and what happens to those copies (R7
       markdownText(sentence),
     );
   }
-  expect(PRIVACY_NOTICE_VERSION).toBe('1.8');
+});
+
+it('says BC and the Moderator can download a Role Evaluation, and that every downloaded copy stays outside the app (R72, #1287)', () => {
+  render(<PrivacyNoticeContent />);
+  const sentences = [
+    'BC și Moderatorul pot descărca, tot într-un fișier Excel, o evaluare de rol încheiată: valorile cu care a fost rulată, clasamentul, cu numele, rolul de atunci, punctele și locul fiecăruia, și candidații la promovare și semnalele de retenție, cu deciziile luate de atunci. Fișierul unei evaluări pentru Adunarea Generală îi cuprinde doar pe Voluntarii cu Drept de Vot. BC și Moderatorul pot adăuga în fișier emailul și telefonul.',
+    'Fișierele descărcate (răspunsuri la formulare și evaluări de rol): sunt copii făcute în clipa descărcării, în afara aplicației, așa că nimic din ce se schimbă după aceea nu ajunge la ele, nici ștergerea unui răspuns, a unui formular sau a contului tău. Cine descarcă un astfel de fișier îl păstrează doar cât are nevoie de el, nu îl transmite în afara organizației și îl șterge apoi.',
+  ];
+  for (const sentence of sentences) {
+    expect(markdownText(body)).toContain(markdownText(sentence));
+    expect(document.body.textContent?.replace(/\s+/g, '')).toContain(
+      markdownText(sentence),
+    );
+  }
+  // The 1.8 bullet named Form answers alone; it is gone, not kept beside.
+  expect(markdownText(body)).not.toContain(
+    markdownText('Fișierele cu răspunsuri descărcate'),
+  );
+  expect(PRIVACY_NOTICE_VERSION).toBe('1.9');
 });
