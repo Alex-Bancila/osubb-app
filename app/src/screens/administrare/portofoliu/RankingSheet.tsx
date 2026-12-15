@@ -102,6 +102,15 @@ function columns(
   ];
 }
 
+/**
+ * The last header names the kind's threshold in full, so it wraps; a
+ * name keeps the room the history table gives one (`min-w-44`).
+ */
+const RANKING_COLUMN_CLASS = {
+  member: 'min-w-44',
+  inside: '[&:is(th)]:whitespace-normal',
+};
+
 /** The rows listed, in the order the read returns them. */
 function RankingTable({
   rows,
@@ -121,6 +130,7 @@ function RankingTable({
     <DataTable
       columns={table}
       data={data}
+      columnClassName={RANKING_COLUMN_CLASS}
       emptyTitle={
         votersOnly
           ? 'Niciun Voluntar cu Drept de Vot nu a fost evaluat.'

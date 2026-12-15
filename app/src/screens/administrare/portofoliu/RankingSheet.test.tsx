@@ -72,6 +72,16 @@ it('lists every evaluated Member in the order given, with the rank or "sub pragu
       .getAllByRole('columnheader')
       .map((cell) => cell.textContent),
   ).toEqual(['Membru', 'Rol', 'Puncte', 'Loc', 'Atinge pragul de promovare']);
+  // The threshold's full name wraps, and a name keeps the room the history
+  // table gives one: jsdom lays nothing out, so the classes are the check.
+  expect(
+    within(table).getByRole('columnheader', {
+      name: 'Atinge pragul de promovare',
+    }),
+  ).toHaveClass('[&:is(th)]:whitespace-normal');
+  expect(
+    within(table).getByRole('columnheader', { name: 'Membru' }),
+  ).toHaveClass('min-w-44');
   // Columns are not sortable: the order is the read's.
   expect(within(table).queryByRole('button', { name: /Sortează/ })).toBeNull();
   const body = within(table)
