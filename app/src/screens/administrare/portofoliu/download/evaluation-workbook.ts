@@ -19,7 +19,12 @@ import type {
   RunCandidate,
   RunSignal,
 } from '../../../../queries/role-evaluations';
-import { KIND_LABEL, listedRankingRows, roleLabel } from '../portofoliu-text';
+import {
+  KIND_LABEL,
+  listedRankingRows,
+  roleLabel,
+  THRESHOLD_LABEL,
+} from '../portofoliu-text';
 
 /**
  * The file of one finished Role Evaluation (R72, #1286): Rezumat, Clasament,
@@ -51,8 +56,8 @@ export const SHEET_CHART = 'Grafice';
 
 const DASH = '—';
 
-/** Linia calculată of a run that ranked nobody (R58). */
-export const NO_LINE = 'Nicio linie: nimeni nu a atins pragul minim.';
+/** The threshold a run computed, when it ranked nobody (R58). */
+export const NO_THRESHOLD = 'Niciunul: nimeni nu a atins pragul minim.';
 
 /** Under Rezumat, for a run finished before #1146 kept its list (decision 9). */
 export const RECOMPUTED_NOTE =
@@ -61,12 +66,20 @@ export const RECOMPUTED_NOTE =
 /** Under Rezumat and on Clasament, for a run recorded before R58. */
 export const NO_RANKING_NOTE = 'Evaluarea nu și-a păstrat clasamentul.';
 
-/** Clasament's result column, the page's words. */
-export const RESULT = {
-  inside: 'Atinge linia',
-  below: 'Sub linie',
-  unranked: 'Sub prag minim',
-} as const;
+/**
+ * The Promotion Threshold inside a sentence, one per kind, as Semnale words
+ * it. The file never says "prag" alone: Prag minim is a threshold too.
+ */
+const THRESHOLD_IN_TEXT: Record<RoleEvaluationKind, string> = {
+  voluntar_activ: 'pragul de promovare',
+  adunarea_generala: 'pragul Adunării Generale',
+};
+
+/** The Promotion Threshold in a band's label: "prag de promovare 40". */
+function thresholdInLabel(kind: RoleEvaluationKind): string {
+  const label = THRESHOLD_LABEL[kind];
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
 
 export const DECISION_LABEL: Record<
   NonNullable<RunCandidate['decision']> | 'open',
@@ -192,21 +205,24 @@ export function summarySheet(input: EvaluationWorkbookInput): XlsxSheet {
       run.membership_cutoff === null ? DASH : formatDay(run.membership_cutoff),
     ]);
   rows.push(
-    ['Linia înainte', wholeOrDash(run.threshold_used)],
+    [`${THRESHOLD_LABEL[kind]} înainte`, wholeOrDash(run.threshold_used)],
     [
-      'Linia calculată',
+      `${THRESHOLD_LABEL[kind]} calculat`,
       run.threshold_computed !== null
         ? whole(run.threshold_computed)
         : old
           ? DASH
-          : NO_LINE,
+          : NO_THRESHOLD,
     ],
   );
   // The line Clasament's results and the chart are measured against, when
   // it is not the one the run recorded.
   if (recomputed) {
     const line = ranking[0]?.line ?? null;
-    rows.push(['Linia recalculată azi', line === null ? NO_LINE : whole(line)]);
+    rows.push([
+      `${THRESHOLD_LABEL[kind]} recalculat azi`,
+      line === null ? NO_THRESHOLD : whole(line),
+    ]);
   }
   rows.push(
     ['Evaluați', old ? DASH : wholeOrDash(run.evaluated_count)],
@@ -254,9 +270,10 @@ export function rankingRows(input: EvaluationWorkbookInput): RankingRow[] {
   );
 }
 
-export function resultOf(row: RankingRow): string {
-  if (!row.ranked) return RESULT.unranked;
-  return row.inside ? RESULT.inside : RESULT.below;
+/** Clasament's result column, in Semnale's words. */
+export function resultOf(kind: RoleEvaluationKind, row: RankingRow): string {
+  if (!row.ranked) return 'Sub pragul minim';
+  return `${row.inside ? 'Atinge' : 'Sub'} ${THRESHOLD_IN_TEXT[kind]}`;
 }
 
 /** Clasament: one row per Member the kind lists (decision 5). */
@@ -288,7 +305,11 @@ export function rankingSheet(input: EvaluationWorkbookInput): XlsxSheet {
   columns.push(
     ...contactColumns<RankingRow>(contacts),
     { title: 'Puncte', width: 10, cell: (row) => whole(row.taskPoints) },
-    { title: 'Rezultat', width: 16, cell: resultOf },
+    {
+      title: 'Rezultat',
+      width: 30,
+      cell: (row) => resultOf(kind, row),
+    },
   );
   return table(
     SHEET_RANKING,
@@ -431,6 +452,7 @@ export type PointBand = {
  * bands always add up to everyone listed.
  */
 export function pointBands(
+  kind: RoleEvaluationKind,
   points: readonly number[],
   line: number | null,
   floor: number | null,
@@ -453,7 +475,7 @@ export function pointBands(
       value !== null && value >= from && value <= to;
     const label = [
       width === 1 ? `${from}` : `${from}–${to}`,
-      ...(holds(line) ? [`linia ${line}`] : []),
+      ...(holds(line) ? [`${thresholdInLabel(kind)} ${line}`] : []),
       ...(holds(floor) ? ['prag minim'] : []),
     ].join(' · ');
     bands.push({
@@ -477,6 +499,7 @@ export function chartSheet(input: EvaluationWorkbookInput): XlsxSheet | null {
   // Every row of a ranking carries its line.
   const line = listed[0]?.line ?? null;
   const bands = pointBands(
+    kind,
     listed.map((row) => row.taskPoints),
     line,
     input.run.eligibility_floor,
