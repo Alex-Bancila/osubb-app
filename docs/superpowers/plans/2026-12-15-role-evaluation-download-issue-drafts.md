@@ -1,8 +1,8 @@
 # Downloading a Role Evaluation — issue drafts (ruling R72)
 
-**Status: drafts, not filed.** They wait for Alex's go-ahead, which also approves the Privacy Notice 1.9 text in the spec. Spec: `docs/superpowers/specs/2026-12-15-role-evaluation-download-design.md`.
+**Status: filed on 2026-12-15 on Alex's go-ahead ("Yes, file and build"), which also approved the Privacy Notice 1.9 text in the spec.** Issues 1 and 2 are #1286 and #1287. The bodies below are the drafts as reviewed; the published issues carry the GitHub numbers. Spec: `docs/superpowers/specs/2026-12-15-role-evaluation-download-design.md`.
 
-## How they will be filed
+## How they were filed
 
 - **No duplicate exists.** A search of `Alex-Bancila/osubb-app` on 2026-12-15 for an evaluation download found no issue and no open PR.
 - **The spec reaches `main` through a docs-only PR** of branch `claude/role-evaluation-download-design`, which also carries the glossary and the CLAUDE.md status line.

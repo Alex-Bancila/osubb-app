@@ -19,7 +19,7 @@ Why: a Role Evaluation decides who is listed for Voluntar Activ and which voters
 7. **One chart:** how many of the Members the Clasament tab lists fall in each band of points, about ten bands of one round width. The band holding the line and the band holding the Prag minim say so in their labels. An Adunarea Generală file counts the voters alone (decision 5), so every bar can be checked against Clasament.
 8. **Contacts on a tick.** The dialog has **Include emailul și telefonul**, off by default. Ticked, Clasament, Candidați and Semnale get Email and Telefon columns. BC and the Moderator already read contact details.
 9. **Every run downloads, older ones flagged.** A run finished before #1146 (1 November 2026) kept no list of whom it judged, so its Clasament is recomputed with today's Roles and points, and Rezumat says so in the sheet's own words. A run recorded before R58 has no ranking at all: its file has Rezumat, Candidați and Semnale, and Clasament says no ranking was kept.
-10. **Privacy Notice 1.9 ships in the same Release.** It says that BC and the Moderator may download a finished Role Evaluation, and that the bullet on downloaded copies covers it. Its text is below, for Alex's approval. The dialog carries no reminder.
+10. **Privacy Notice 1.9 ships in the same Release.** It says that BC and the Moderator may download a finished Role Evaluation, and that the bullet on downloaded copies covers it. Its text is below, approved by Alex on 2026-12-15. The dialog carries no reminder.
 
 ## Names
 
@@ -103,7 +103,7 @@ Issue 2 must reach production in the same Release as Issue 1, never after. If R7
 - The sheet styles and the chart's styling, matching R70's file.
 - Whether the run's Candidates and Signals are read by two selects or one, as long as no server change is needed.
 
-## Privacy Notice 1.9 (for Alex's approval)
+## Privacy Notice 1.9 (approved by Alex on 2026-12-15)
 
 Section 4, "Cine vede datele tale în organizație", gets a new paragraph after the one about downloading Form answers:
 
