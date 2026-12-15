@@ -26,7 +26,8 @@ Why: a Role Evaluation decides who is listed for Voluntar Activ and which voters
 - **Descarcă** is the action on a run in Istoricul evaluărilor; the dialog's title is **Descarcă evaluarea**.
 - The file's tabs are **Rezumat**, **Clasament**, **Candidați**, **Semnale** and **Grafice**.
 - The box reads **Include emailul și telefonul**, as R70's.
-- Clasament's result column reads **Atinge linia**, **Sub linie** or **Sub prag minim**, the page's words.
+- The file names the Promotion Threshold by its kind's name, **Prag de promovare** or **Prag Adunarea Generală**, and never says "linia" (#1291). It never says "prag" alone either, because the Prag minim is a threshold too.
+- Clasament's result column reads **Atinge pragul de promovare** or **Sub pragul de promovare** (**pragul Adunării Generale** for the other kind), or **Sub pragul minim**: the words Semnale uses for the same fact.
 
 ## What exists (main at 6ad06c84)
 
@@ -49,8 +50,8 @@ So the file needs **no server change**: every part is read today by BC and the M
 - **Rezumat:** two columns, label and value:
   - Evaluare (name), Tip, De la, Până la;
   - Prag minim, Procent, Data limită de intrare (Voluntar Activ only);
-  - Linia înainte (`—` when none), Linia calculată (`Nicio linie: nimeni nu a atins pragul minim.` when none);
-  - for a run from before #1146 that has a ranking, `Linia recalculată azi` beside Linia calculată: `role_evaluation_ranking` recomputes that run's ranking and its line from today's ledger, and Clasament's results and the chart measure against that line, which may differ from the one the run recorded;
+  - `<prag> înainte` (`—` when none) and `<prag> calculat` (`Niciunul: nimeni nu a atins pragul minim.` when none), where `<prag>` is Prag de promovare or Prag Adunarea Generală;
+  - for a run from before #1146 that has a ranking, `<prag> recalculat azi` beside `<prag> calculat`: `role_evaluation_ranking` recomputes that run's ranking and its threshold from today's ledger, and Clasament's results and the chart measure against that threshold, which may differ from the one the run recorded;
   - Evaluați, Clasați, and for an Adunarea Generală run, Voluntari cu Drept de Vot evaluați; for a run from before #1146 the voters are counted in today's recalculated ranking and the row says so (`Voluntari cu Drept de Vot în clasamentul recalculat`), since the run kept no list of its own;
   - Candidați (Voluntar Activ only), Semnale;
   - Rulată de, Rulată la, Descărcat la;
@@ -59,10 +60,10 @@ So the file needs **no server change**: every part is read today by BC and the M
 - **Clasament:** the header row frozen, a filter on it, column widths set. Rows by place, then those under the Prag minim by points, then by name.
   - Voluntar Activ: Loc, Membru, Rol atunci, Email and Telefon when ticked, Puncte, Rezultat.
   - Adunarea Generală: Loc (in the whole ranking), Membru, Email and Telefon when ticked, Puncte, Rezultat; voters alone (decision 5).
-  - Loc is empty for a Member under the Prag minim; Rezultat then reads `Sub prag minim`.
+  - Loc is empty for a Member under the Prag minim; Rezultat then reads `Sub pragul minim`.
 - **Candidați** (Voluntar Activ only): Membru, Email and Telefon when ticked, Puncte, Decizie (`În așteptare`, `Promovat`, `Respins`, `Înlocuit`), Decisă de, Decisă la, Motiv (BC's reason for a rejection). By points, then name.
 - **Semnale:** Membru, Rol la semnalare, Email and Telefon when ticked, Motiv (the page's three wordings), Puncte, Prag (the figure the holder fell under), Stare (`Deschis` or `Închis`), Închis la, and why it closed (the role changed, the next run replaced it, or the fact reversed). By points, then name.
-- **Grafice:** a two-column table, Puncte (the band, e.g. `40–49`) and Membri, and a column chart beside it drawn from those cells. The bands start at 0 and reach the highest of the listed points, the computed line and the Prag minim, so both marked bands exist even when every Member listed is below them (an Adunarea Generală file lists the voters alone); the width is the smallest of 1, 2, 5 × 10ᵏ (k ≥ 0) that does so in at most ten bands, 1 when all of them are 0. Task Points in a period fall below 0 when a reversal lands in a later period than the points it takes back; one band before 0, `sub 0`, holds every such figure, so the bands always add up to everyone listed. A band's label adds `· linia {n}` when it holds the computed line and `· prag minim` when it holds the Prag minim. A run with an empty Clasament has no Grafice tab.
+- **Grafice:** a two-column table, Puncte (the band, e.g. `40–49`) and Membri, and a column chart beside it drawn from those cells. The bands start at 0 and reach the highest of the listed points, the computed line and the Prag minim, so both marked bands exist even when every Member listed is below them (an Adunarea Generală file lists the voters alone); the width is the smallest of 1, 2, 5 × 10ᵏ (k ≥ 0) that does so in at most ten bands, 1 when all of them are 0. Task Points in a period fall below 0 when a reversal lands in a later period than the points it takes back; one band before 0, `sub 0`, holds every such figure, so the bands always add up to everyone listed. A band's label adds `· prag de promovare {n}` (or `· prag Adunarea Generală {n}`) when it holds the computed threshold and `· prag minim` when it holds the Prag minim. A run with an empty Clasament has no Grafice tab.
 - **Phones** download the same file, as R70's.
 - **The chunk:** the evaluation download is a lazy chunk, like R70's. The writer it shares with R70's download stays out of the precache and is cached at runtime; the service worker's runtime list names the new chunk too, and `scripts/check-precache.mjs` still passes.
 
