@@ -22,7 +22,7 @@ import {
   candidatesSheet,
   chartSheet,
   evaluationFileName,
-  NO_LINE,
+  NO_THRESHOLD,
   NO_RANKING_NOTE,
   pointBands,
   rankingSheet,
@@ -261,8 +261,8 @@ describe('Rezumat', () => {
       ['Prag minim', 10],
       ['Procent', '35 %'],
       ['Data limită de intrare', '31.03.2026'],
-      ['Linia înainte', 30],
-      ['Linia calculată', 40],
+      ['Prag de promovare înainte', 30],
+      ['Prag de promovare calculat', 40],
       ['Evaluați', 6],
       ['Clasați', 4],
       ['Candidați la promovare', 4],
@@ -278,7 +278,7 @@ describe('Rezumat', () => {
     expect(rows.map((row) => row[0])).not.toContain('Data limită de intrare');
     expect(rows.map((row) => row[0])).not.toContain('Candidați la promovare');
     expect(rows).toContainEqual(['Tip', 'Adunarea Generală']);
-    expect(rows).toContainEqual(['Linia înainte', '—']);
+    expect(rows).toContainEqual(['Prag Adunarea Generală înainte', '—']);
     expect(rows).toContainEqual(['Evaluați', 7]);
     expect(rows).toContainEqual(['Voluntari cu Drept de Vot evaluați', 3]);
   });
@@ -290,7 +290,10 @@ describe('Rezumat', () => {
         run: { ...RUN_AG, threshold_computed: null, ranked_count: 0 },
       }).rows,
     );
-    expect(rows).toContainEqual(['Linia calculată', NO_LINE]);
+    expect(rows).toContainEqual([
+      'Prag Adunarea Generală calculat',
+      NO_THRESHOLD,
+    ]);
   });
 
   it('a run from before #1146 names the line recalculated today beside the one it recorded, and says why', () => {
@@ -303,8 +306,8 @@ describe('Rezumat', () => {
         ranking: today,
       }).rows,
     );
-    expect(rows).toContainEqual(['Linia calculată', 40]);
-    expect(rows).toContainEqual(['Linia recalculată azi', 35]);
+    expect(rows).toContainEqual(['Prag de promovare calculat', 40]);
+    expect(rows).toContainEqual(['Prag de promovare recalculat azi', 35]);
     expect(rows.at(-2)).toEqual([]);
     expect(rows.at(-1)).toEqual([RECOMPUTED_NOTE]);
 
@@ -318,7 +321,10 @@ describe('Rezumat', () => {
       'Voluntari cu Drept de Vot în clasamentul recalculat',
       3,
     ]);
-    expect(voters).toContainEqual(['Linia recalculată azi', 50]);
+    expect(voters).toContainEqual([
+      'Prag Adunarea Generală recalculat azi',
+      50,
+    ]);
   });
 
   it('a run from before R58 has dashes for what it never recorded, and says it kept no ranking', () => {
@@ -336,7 +342,7 @@ describe('Rezumat', () => {
       'Prag minim',
       'Procent',
       'Data limită de intrare',
-      'Linia calculată',
+      'Prag de promovare calculat',
       'Evaluați',
       'Clasați',
     ])
@@ -350,12 +356,12 @@ describe('Clasament', () => {
     const sheet = rankingSheet(INPUT);
     expect(table(sheet.rows)).toEqual([
       ['Loc', 'Membru', 'Rol atunci', 'Puncte', 'Rezultat'],
-      [1, 'Ion Vlad', 'Voluntar', 55, 'Atinge linia'],
-      [2, 'Ana Pop', 'Voluntar', 40, 'Atinge linia'],
-      [3, 'Dănuț', 'Voluntar Activ', 12, 'Sub linie'],
-      [4, 'Eva Rus', 'Voluntar cu Drept de Vot', 11, 'Sub linie'],
-      [null, 'Mia Toma', 'Voluntar Activ', 3, 'Sub prag minim'],
-      [null, 'Radu Cozma', 'Recrut', 0, 'Sub prag minim'],
+      [1, 'Ion Vlad', 'Voluntar', 55, 'Atinge pragul de promovare'],
+      [2, 'Ana Pop', 'Voluntar', 40, 'Atinge pragul de promovare'],
+      [3, 'Dănuț', 'Voluntar Activ', 12, 'Sub pragul de promovare'],
+      [4, 'Eva Rus', 'Voluntar cu Drept de Vot', 11, 'Sub pragul de promovare'],
+      [null, 'Mia Toma', 'Voluntar Activ', 3, 'Sub pragul minim'],
+      [null, 'Radu Cozma', 'Recrut', 0, 'Sub pragul minim'],
     ]);
     expect(sheet.freezeHeader).toBe(true);
     expect(sheet.autoFilter).toBe(true);
@@ -364,9 +370,9 @@ describe('Clasament', () => {
   it('an Adunarea Generală file lists the voters alone, each with their place in the whole ranking', () => {
     expect(table(rankingSheet(AG_INPUT).rows)).toEqual([
       ['Loc', 'Membru', 'Puncte', 'Rezultat'],
-      [1, 'Victor Lazăr', 60, 'Atinge linia'],
-      [4, 'Eva Rus', 11, 'Sub linie'],
-      [null, 'Zoe Matei', 5, 'Sub prag minim'],
+      [1, 'Victor Lazăr', 60, 'Atinge pragul Adunării Generale'],
+      [4, 'Eva Rus', 11, 'Sub pragul Adunării Generale'],
+      [null, 'Zoe Matei', 5, 'Sub pragul minim'],
     ]);
   });
 
@@ -388,7 +394,7 @@ describe('Clasament', () => {
       'ion@example.test',
       '0700000001',
       55,
-      'Atinge linia',
+      'Atinge pragul de promovare',
     ]);
     expect(rows[2]?.slice(3, 5)).toEqual(['ana@example.test', null]);
     for (const sheet of [
@@ -514,64 +520,67 @@ describe('Grafice', () => {
 
   it('names the band of the line and the band of the Prag minim', () => {
     expect(
-      pointBands([55, 40, 12, 11, 3, 0], 40, 10).map((band) => [
-        band.label,
-        band.count,
-      ]),
+      pointBands('voluntar_activ', [55, 40, 12, 11, 3, 0], 40, 10).map(
+        (band) => [band.label, band.count],
+      ),
     ).toEqual([
       ['0–9', 2],
       ['10–19 · prag minim', 2],
       ['20–29', 0],
       ['30–39', 0],
-      ['40–49 · linia 40', 1],
+      ['40–49 · prag de promovare 40', 1],
       ['50–59', 1],
     ]);
   });
 
   it('one band may hold both; bands of one point are single numbers; no line names none', () => {
-    expect(pointBands([15, 12], 12, 10).map((band) => band.label)).toEqual([
+    expect(
+      pointBands('voluntar_activ', [15, 12], 12, 10).map((band) => band.label),
+    ).toEqual([
       '0–1',
       '2–3',
       '4–5',
       '6–7',
       '8–9',
       '10–11 · prag minim',
-      '12–13 · linia 12',
+      '12–13 · prag de promovare 12',
       '14–15',
     ]);
-    expect(pointBands([19, 11], 11, 10).at(5)?.label).toBe(
-      '10–11 · linia 11 · prag minim',
+    expect(pointBands('voluntar_activ', [19, 11], 11, 10).at(5)?.label).toBe(
+      '10–11 · prag de promovare 11 · prag minim',
     );
-    expect(pointBands([0, 1, 2], 2, 1).map((band) => band.label)).toEqual([
-      '0',
-      '1 · prag minim',
-      '2 · linia 2',
-    ]);
     expect(
-      pointBands([5, 3], null, 10).some((band) => band.label.includes('linia')),
+      pointBands('voluntar_activ', [0, 1, 2], 2, 1).map((band) => band.label),
+    ).toEqual(['0', '1 · prag minim', '2 · prag de promovare 2']);
+    expect(
+      pointBands('voluntar_activ', [5, 3], null, 10).some((band) =>
+        band.label.includes('prag de promovare'),
+      ),
     ).toBe(false);
   });
 
   it('puts points below 0 in one band before 0, so the bands add up to everyone listed', () => {
     // A reversal in a later period than the points it takes back.
-    const bands = pointBands([-5, 12, -1, 0], 12, 10);
+    const bands = pointBands('voluntar_activ', [-5, 12, -1, 0], 12, 10);
     expect(bands[0]).toEqual({ from: -5, to: -1, label: 'sub 0', count: 2 });
     expect(bands[1]?.label).toBe('0–1');
     expect(bands.reduce((sum, band) => sum + band.count, 0)).toBe(4);
     expect(
-      pointBands([3, 0], null, 0).some((band) => band.label === 'sub 0'),
+      pointBands('voluntar_activ', [3, 0], null, 0).some(
+        (band) => band.label === 'sub 0',
+      ),
     ).toBe(false);
   });
 
   it('reaches the line and the Prag minim even when everyone listed is below them', () => {
-    const bands = pointBands([5, 3], 100, 10);
+    const bands = pointBands('voluntar_activ', [5, 3], 100, 10);
     expect(bands.map((band) => [band.label, band.count])).toEqual([
       ['0–19 · prag minim', 2],
       ['20–39', 0],
       ['40–59', 0],
       ['60–79', 0],
       ['80–99', 0],
-      ['100–119 · linia 100', 0],
+      ['100–119 · prag de promovare 100', 0],
     ]);
   });
 
@@ -593,7 +602,10 @@ describe('Grafice', () => {
     const votersRows = table(voters?.rows ?? []);
     expect(votersRows[0]).toEqual(['Puncte', 'Voluntari cu Drept de Vot']);
     expect(votersRows.at(-1)).toEqual(['Total', 3]);
-    expect(votersRows.slice(1, -1)).toContainEqual(['50–59 · linia 50', 0]);
+    expect(votersRows.slice(1, -1)).toContainEqual([
+      '50–59 · prag Adunarea Generală 50',
+      0,
+    ]);
   });
 
   it('is left out when Clasament lists nobody, and for a run from before R58', () => {
@@ -636,6 +648,24 @@ describe('the file', () => {
         ranking: [],
       }).map((sheet) => sheet.name),
     ).toEqual(['Rezumat', 'Clasament', 'Candidați', 'Semnale']);
+  });
+
+  it('names the threshold by its kind, never "linia", on any tab of either kind (#1291)', () => {
+    const files = [
+      INPUT,
+      AG_INPUT,
+      // Recomputed today: one more threshold row.
+      { ...INPUT, run: { ...RUN_VA, members_recorded: false } },
+      { ...AG_INPUT, run: { ...RUN_AG, members_recorded: false } },
+      // Nobody reached the Prag minim: no threshold computed.
+      { ...INPUT, run: { ...RUN_VA, threshold_computed: null }, ranking: [] },
+    ];
+    for (const input of files) {
+      // Every cell, header, note, band label and chart title.
+      const text = JSON.stringify(buildEvaluationWorkbook(input));
+      expect(text).not.toMatch(/\blini[ae]\b|\blinie\b/i);
+      expect(text).toMatch(/[Pp]rag(ul)? (de promovare|Adunar)/);
+    }
   });
 
   it('is named after the kind, the run and the day in Romania, without characters a file name cannot hold', () => {
