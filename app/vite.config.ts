@@ -60,5 +60,23 @@ export default defineConfig({
        `React.lazy` per screen, once there are ten of them and the saving is
        real — not another bump of this number. */
     chunkSizeWarningLimit: 2000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              /* The .xlsx writer and its zip library (R70, R72), shared by
+                 two lazy downloads: named, so the precache can leave it out
+                 and the worker can cache it at runtime (`pwa-config.ts`,
+                 `sw-routes.ts`). Left to itself, the bundler would name the
+                 shared chunk after one of its modules, `index-<hash>.js`,
+                 the same name as the app's own entry. */
+              name: 'XlsxWriter',
+              test: /[\\/]src[\\/]lib[\\/]xlsx[\\/]|[\\/]node_modules[\\/]fflate[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   },
 });

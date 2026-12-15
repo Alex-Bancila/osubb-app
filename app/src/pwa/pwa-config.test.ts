@@ -29,11 +29,13 @@ describe('PWA build options', () => {
     ]);
   });
 
-  it('leaves the Formatted Text editor, the Presence QR and the Responses download out of the precache (R60, R67, R70)', () => {
+  it('leaves the Formatted Text editor, the Presence QR, both downloads and their .xlsx writer out of the precache (R60, R67, R70, R72)', () => {
     expect(createPwaOptions().injectManifest.globIgnores).toEqual([
       'assets/FormattedTextEditor-*.js',
       'assets/PresenceQr-*.js',
       'assets/ResponsesDownload-*.js',
+      'assets/EvaluationDownload-*.js',
+      'assets/XlsxWriter-*.js',
     ]);
   });
 
@@ -113,6 +115,11 @@ describe('service worker cache boundary', () => {
     // R70 (#1279): the download of a Form's Responses, by the same rule.
     expect(chunk(`${origin}/assets/ResponsesDownload-Bq9_x2.js`)).toBe(true);
     expect(chunk(`${origin}/assets/ResponsesDownload-Bq9_x2.css`)).toBe(false);
+    // R72 (#1286): the download of a Role Evaluation and the writer both share.
+    expect(chunk(`${origin}/assets/EvaluationDownload-C1d_e2.js`)).toBe(true);
+    expect(chunk(`${origin}/assets/XlsxWriter-Fq0-a9.js`)).toBe(true);
+    expect(chunk(`${origin}/assets/XlsxWriter-Fq0-a9.css`)).toBe(false);
+    expect(chunk(`${origin}/assets/xlsx-Fq0-a9.js`)).toBe(false);
   });
 
   it('keeps an answer for the editor’s chunk only when it is a script (R60)', () => {

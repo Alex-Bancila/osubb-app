@@ -27,24 +27,10 @@ import {
   countsText,
   lineText,
   roleLabel,
+  listedRankingRows,
   votersOnlyText,
 } from './portofoliu-text';
 import { Name, type Identities } from './shared';
-
-/**
- * The rows a kind's sheet lists. Both kinds rank everyone below BCE, but the
- * Adunarea Generală run judges the voters alone, so its sheet lists them
- * alone (Alex, 2026-10-25); each keeps their place in the whole ranking, the
- * one the line is read from, so the places may skip.
- */
-function listedRows(
-  kind: RoleEvaluationKind | undefined,
-  rows: readonly RankingRow[],
-): readonly RankingRow[] {
-  return kind === 'adunarea_generala'
-    ? rows.filter((row) => row.role === 'vot')
-    : rows;
-}
 
 function columns(
   identities: Identities,
@@ -179,7 +165,10 @@ export function RankingSheet({
 }) {
   const first = rows?.[0];
   const votersOnly = kind === 'adunarea_generala';
-  const listed = useMemo(() => listedRows(kind, rows ?? []), [kind, rows]);
+  const listed = useMemo(
+    () => listedRankingRows(kind, rows ?? []),
+    [kind, rows],
+  );
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetPortal>

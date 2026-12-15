@@ -16,6 +16,7 @@ import {
   rangeText,
   THRESHOLD_LABEL,
 } from './portofoliu-text';
+import { DownloadEvaluationDialog } from './DownloadEvaluationDialog';
 import { RunRankingSheet } from './RankingSheet';
 import { Name, type Identities } from './shared';
 
@@ -131,6 +132,14 @@ function historyColumns(
         </Button>
       ),
     },
+    {
+      // The whole run as an Excel file (R72).
+      id: 'download',
+      accessorFn: (row) => row.id,
+      header: 'Fișier',
+      ...plain,
+      cell: ({ row }) => <DownloadEvaluationDialog run={row.original} />,
+    },
   ];
   // The Adunarea Generală has no cutoff: a column of dashes says nothing.
   return kind === 'voluntar_activ'
@@ -139,18 +148,39 @@ function historyColumns(
 }
 
 /**
- * The viewport from which the history is a table (Tailwind's `2xl`): its
- * twelve columns need about 1 400 px, which the page has beside the sidebar
- * only from 1 536 px. Under it each run is a list row, so nothing scrolls
- * sideways.
+ * The viewport from which the history is a table (Tailwind's `2xl`). The
+ * page stops at 1 240 px, which leaves the table about 1 158 px; its twelve
+ * columns fit that only as `HISTORY_COLUMN_CLASS` lays them out, in about
+ * 1 100 px, which the page has beside the sidebar from about 1 450 px. Under
+ * it each run is a list row, so nothing scrolls sideways.
  */
 const HISTORY_TABLE_FROM = '96rem';
+
+/** A header of two words takes two lines; its cells keep to one. */
+const HEADER_WRAPS = '[&:is(th)]:whitespace-normal';
+
+/**
+ * How the columns share the width: the long headers on two lines, the run's
+ * name and its interval wrapping when they must, and a Member's name on one
+ * line.
+ */
+const HISTORY_COLUMN_CLASS = {
+  name: 'min-w-28 whitespace-normal',
+  range: 'whitespace-normal',
+  floor: HEADER_WRAPS,
+  cutoff: HEADER_WRAPS,
+  threshold_used: HEADER_WRAPS,
+  threshold_computed: HEADER_WRAPS,
+  counts: HEADER_WRAPS,
+  run_by: 'min-w-44',
+};
 
 /**
  * Istoricul evaluărilor: every finalised run of one kind with the values it
  * ranked by (period, Prag minim, Procent, Data limită de intrare), the line in
  * force before it and the line it computed, and how many Members it ranked. A
- * row opens the ranking of that run. The other kind's runs are in the other
+ * row opens the ranking of that run, or downloads the whole run as an Excel
+ * file (R72). The other kind's runs are in the other
  * kind's view.
  */
 export function HistoryPanel({
@@ -179,8 +209,7 @@ export function HistoryPanel({
           columns={columns}
           data={rows}
           emptyTitle="Nicio evaluare încă."
-          // A name keeps at least a word at 375 px (F-22).
-          columnClassName={{ run_by: 'min-w-36' }}
+          columnClassName={HISTORY_COLUMN_CLASS}
         />
       ) : (
         <ul className={rowListClass} aria-label="Istoricul evaluărilor">
@@ -212,16 +241,18 @@ export function HistoryPanel({
                 {pointsOrDash(run.threshold_used)} · calculat{' '}
                 {pointsOrDash(run.threshold_computed)} · {countsOrDash(run)}
               </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-1 justify-self-start"
-                aria-label={`Clasamentul evaluării „${run.name}”`}
-                onClick={() => setOpened(run)}
-              >
-                Deschide
-              </Button>
+              <span className="mt-1 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Clasamentul evaluării „${run.name}”`}
+                  onClick={() => setOpened(run)}
+                >
+                  Deschide
+                </Button>
+                <DownloadEvaluationDialog run={run} />
+              </span>
             </li>
           ))}
         </ul>
