@@ -396,6 +396,94 @@ export function useRetentionSignals() {
 }
 
 /**
+ * A Promotion Candidate one run listed, with what became of it (R72): still
+ * open (`decision` null), promoted, rejected with BC's `reason`, or
+ * superseded by a later run. `decidedBy` is null for a row no Member decided.
+ */
+export type RunCandidate = {
+  id: number;
+  memberId: string;
+  taskPoints: number;
+  thresholdUsed: number;
+  decision: 'promoted' | 'rejected' | 'superseded' | null;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  reason: string | null;
+};
+
+/**
+ * Every Promotion Candidate of one run, decided or not, highest points first:
+ * the download of a Role Evaluation (R72). BC and the Moderator read every row.
+ */
+export async function fetchRunCandidates(
+  runId: number,
+): Promise<RunCandidate[]> {
+  const rows = await readAllRows((from, to) =>
+    supabase
+      .from('promotion_candidates')
+      .select(
+        'id, member_id, task_points, threshold_used, decision, decided_at, decided_by, reason',
+      )
+      .eq('role_evaluation_id', runId)
+      .order('task_points', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    memberId: row.member_id,
+    taskPoints: row.task_points,
+    thresholdUsed: row.threshold_used,
+    // A CHECK constraint holds the three values.
+    decision: row.decision as RunCandidate['decision'],
+    decidedAt: row.decided_at,
+    decidedBy: row.decided_by,
+    reason: row.reason,
+  }));
+}
+
+/**
+ * A Retention Signal one run raised, open or closed (R72): `closedAs` says
+ * why it closed — the holder's Role changed, a later run superseded it, or
+ * the fact behind it no longer holds.
+ */
+export type RunSignal = Omit<RetentionSignal, 'roleEvaluationId'> & {
+  closedAt: string | null;
+  closedAs: 'role_changed' | 'superseded' | 'resolved' | null;
+};
+
+/**
+ * Every Retention Signal of one run, open or closed, lowest points first: the
+ * download of a Role Evaluation (R72). BC and the Moderator read every row.
+ */
+export async function fetchRunSignals(runId: number): Promise<RunSignal[]> {
+  const rows = await readAllRows((from, to) =>
+    supabase
+      .from('retention_signals')
+      .select(
+        'id, kind, member_id, role_at_listing, reason, task_points, threshold_used, created_at, closed_at, closed_as',
+      )
+      .eq('role_evaluation_id', runId)
+      .order('task_points', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    memberId: row.member_id,
+    roleAtListing: row.role_at_listing,
+    // CHECK constraints hold both sets of values.
+    reason: row.reason as RetentionSignal['reason'],
+    taskPoints: row.task_points,
+    thresholdUsed: row.threshold_used,
+    listedAt: row.created_at,
+    closedAt: row.closed_at,
+    closedAs: row.closed_as as RunSignal['closedAs'],
+  }));
+}
+
+/**
  * The Roles whose holders a run of each kind measures against its line
  * (R58): both kinds rank every Member below BCE (the Adunarea Generală kind
  * the very pool the Voluntar Activ kind does, Alex 2026-10-24), but only a

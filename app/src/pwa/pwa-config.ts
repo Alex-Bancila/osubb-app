@@ -29,11 +29,15 @@ function createInjectManifestOptions() {
        anyway, and no member pays for it on install. The Presence Code's QR
        (R67, #1241) is the same: only an Event's managers ever load it. So is
        the download of a Form's Responses (R70, #1279): only Răspunsuri's
-       readers load its .xlsx writer, and only when they download. */
+       readers load it, and only when they download. The download of a Role
+       Evaluation (R72, #1286) is BC's and the Moderator's alone, and the
+       .xlsx writer both downloads share is its own chunk (`vite.config.ts`). */
     globIgnores: [
       'assets/FormattedTextEditor-*.js',
       'assets/PresenceQr-*.js',
       'assets/ResponsesDownload-*.js',
+      'assets/EvaluationDownload-*.js',
+      'assets/XlsxWriter-*.js',
     ],
   } satisfies VitePWAOptions['injectManifest'];
 }

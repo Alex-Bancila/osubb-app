@@ -8,7 +8,7 @@ vi.mock('../../../lib/supabase', async () => {
   return { supabase: supabaseClientMock };
 });
 
-import { writeXlsx } from '../../../lib/xlsx';
+import { countStep, writeXlsx } from '../../../lib/xlsx';
 import {
   readFormInstanceResults,
   readFormResponsesExport,
@@ -21,7 +21,6 @@ import {
   answerCell,
   buildResponsesWorkbook,
   chartsSheet,
-  countStep,
   earlierWordings,
   historyCells,
   questionCounts,
