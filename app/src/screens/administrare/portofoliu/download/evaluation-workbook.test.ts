@@ -552,6 +552,17 @@ describe('Grafice', () => {
     ).toBe(false);
   });
 
+  it('puts points below 0 in one band before 0, so the bands add up to everyone listed', () => {
+    // A reversal in a later period than the points it takes back.
+    const bands = pointBands([-5, 12, -1, 0], 12, 10);
+    expect(bands[0]).toEqual({ from: -5, to: -1, label: 'sub 0', count: 2 });
+    expect(bands[1]?.label).toBe('0–1');
+    expect(bands.reduce((sum, band) => sum + band.count, 0)).toBe(4);
+    expect(
+      pointBands([3, 0], null, 0).some((band) => band.label === 'sub 0'),
+    ).toBe(false);
+  });
+
   it('reaches the line and the Prag minim even when everyone listed is below them', () => {
     const bands = pointBands([5, 3], 100, 10);
     expect(bands.map((band) => [band.label, band.count])).toEqual([

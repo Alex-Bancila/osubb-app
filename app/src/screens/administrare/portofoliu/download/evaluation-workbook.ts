@@ -426,6 +426,9 @@ export type PointBand = {
  * ten bands, decision 7). The band holding the line says so, and so does the
  * one holding the Prag minim; the bands reach both even when every Member
  * listed is below them (an Adunarea Generală file lists the voters alone).
+ * Task Points in a period fall below 0 when a reversal lands in a later
+ * period than the points it takes back: one band before 0 holds them, so the
+ * bands always add up to everyone listed.
  */
 export function pointBands(
   points: readonly number[],
@@ -436,6 +439,14 @@ export function pointBands(
   const largest = Math.max(0, ...points, line ?? 0, floor ?? 0);
   const width = bandWidth(largest);
   const bands: PointBand[] = [];
+  const negative = points.filter((value) => value < 0);
+  if (negative.length > 0)
+    bands.push({
+      from: Math.min(...negative),
+      to: -1,
+      label: 'sub 0',
+      count: negative.length,
+    });
   for (let from = 0; from <= largest; from += width) {
     const to = from + width - 1;
     const holds = (value: number | null) =>
