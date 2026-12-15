@@ -28,14 +28,17 @@ import {
   lineText,
   roleLabel,
   listedRankingRows,
+  THRESHOLD_IN_TEXT,
   votersOnlyText,
 } from './portofoliu-text';
 import { Name, type Identities } from './shared';
 
 function columns(
   identities: Identities,
-  withRole: boolean,
+  kind: RoleEvaluationKind,
 ): DataTableColumn<RankingRow>[] {
+  // Every row of a voters-only list would say the same Role.
+  const withRole = kind === 'voluntar_activ';
   return [
     {
       id: 'member',
@@ -76,7 +79,7 @@ function columns(
       enableSorting: false,
       cell: ({ row }) =>
         row.original.rank === null ? (
-          <span className="text-muted-foreground">sub prag minim</span>
+          <span className="text-muted-foreground">sub pragul minim</span>
         ) : (
           <span className="tabular-nums">{row.original.rank}</span>
         ),
@@ -84,7 +87,7 @@ function columns(
     {
       id: 'inside',
       accessorFn: (row) => row.inside,
-      header: 'Atinge linia',
+      header: `Atinge ${THRESHOLD_IN_TEXT[kind]}`,
       enableSorting: false,
       cell: ({ row }) =>
         row.original.inside ? (
@@ -99,24 +102,35 @@ function columns(
   ];
 }
 
+/**
+ * The last header names the kind's threshold in full, so it wraps; a
+ * name keeps the room the history table gives one (`min-w-44`).
+ */
+const RANKING_COLUMN_CLASS = {
+  member: 'min-w-44',
+  inside: '[&:is(th)]:whitespace-normal',
+};
+
 /** The rows listed, in the order the read returns them. */
 function RankingTable({
   rows,
-  votersOnly,
+  kind,
 }: {
   rows: readonly RankingRow[];
-  votersOnly: boolean;
+  kind: RoleEvaluationKind;
 }) {
+  const votersOnly = kind === 'adunarea_generala';
   const identities = useMemberIdentities(rows.map((row) => row.memberId));
   const table = useMemo(
-    () => columns(identities.data, !votersOnly),
-    [identities.data, votersOnly],
+    () => columns(identities.data, kind),
+    [identities.data, kind],
   );
   const data = useMemo(() => [...rows], [rows]);
   return (
     <DataTable
       columns={table}
       data={data}
+      columnClassName={RANKING_COLUMN_CLASS}
       emptyTitle={
         votersOnly
           ? 'Niciun Voluntar cu Drept de Vot nu a fost evaluat.'
@@ -130,7 +144,7 @@ function RankingTable({
  * One sheet for the whole ranking of a Simulation and of a finished run
  * (R58): every Member evaluated — for the Adunarea Generală, every voter
  * evaluated — in the order the read gives, with their Role, their points,
- * their place in the whole ranking — or `sub prag minim` when they did not
+ * their place in the whole ranking — or `sub pragul minim` when they did not
  * reach the Prag minim and so did not shape the percentile — and whether they
  * fall inside the line. The summary always counts everyone ranked and
  * evaluated, the figures the line comes from. Children replace the table
@@ -195,7 +209,9 @@ export function RankingSheet({
               <p className="m-0 text-sm text-muted-foreground">{note}</p>
             ) : null}
           </SheetHeader>
-          {children ?? <RankingTable rows={listed} votersOnly={votersOnly} />}
+          {children ?? (
+            <RankingTable rows={listed} kind={kind ?? 'voluntar_activ'} />
+          )}
         </SheetPopup>
       </SheetPortal>
     </Sheet>

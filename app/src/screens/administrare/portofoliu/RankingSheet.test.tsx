@@ -47,7 +47,7 @@ function rows(): RankingRow[] {
   }));
 }
 
-it('lists every evaluated Member in the order given, with the rank or "sub prag minim"', () => {
+it('lists every evaluated Member in the order given, with the rank or "sub pragul minim"', () => {
   show(
     <RankingSheet
       open
@@ -71,7 +71,17 @@ it('lists every evaluated Member in the order given, with the rank or "sub prag 
     within(table)
       .getAllByRole('columnheader')
       .map((cell) => cell.textContent),
-  ).toEqual(['Membru', 'Rol', 'Puncte', 'Loc', 'Atinge linia']);
+  ).toEqual(['Membru', 'Rol', 'Puncte', 'Loc', 'Atinge pragul de promovare']);
+  // The threshold's full name wraps, and a name keeps the room the history
+  // table gives one: jsdom lays nothing out, so the classes are the check.
+  expect(
+    within(table).getByRole('columnheader', {
+      name: 'Atinge pragul de promovare',
+    }),
+  ).toHaveClass('[&:is(th)]:whitespace-normal');
+  expect(
+    within(table).getByRole('columnheader', { name: 'Membru' }),
+  ).toHaveClass('min-w-44');
   // Columns are not sortable: the order is the read's.
   expect(within(table).queryByRole('button', { name: /Sortează/ })).toBeNull();
   const body = within(table)
@@ -94,8 +104,8 @@ it('lists every evaluated Member in the order given, with the rank or "sub prag 
     ['Voluntar', '40', '2', 'Da'],
     ['Voluntar Activ', '12', '3', 'Nu'],
     ['Voluntar cu Drept de Vot', '11', '4', 'Nu'],
-    ['Voluntar Activ', '3', 'sub prag minim', 'Nu'],
-    ['Recrut', '0', 'sub prag minim', 'Nu'],
+    ['Voluntar Activ', '3', 'sub pragul minim', 'Nu'],
+    ['Recrut', '0', 'sub pragul minim', 'Nu'],
   ]);
 });
 
@@ -125,7 +135,7 @@ it('lists only the voters on an Adunarea Generală sheet, each at their place am
   expect(sheet).toHaveTextContent('Prag Adunarea Generală: 40 de puncte');
   expect(sheet).toHaveTextContent('4 clasați din 6 evaluați');
   expect(sheet).toHaveTextContent(
-    'Sunt afișați doar Voluntarii cu Drept de Vot (3). Locul și linia sunt cele din clasamentul tuturor membrilor sub BCE.',
+    'Sunt afișați doar Voluntarii cu Drept de Vot (3). Locul și pragul Adunării Generale sunt cele din clasamentul tuturor membrilor sub BCE.',
   );
 
   const table = within(sheet).getByRole('table');
@@ -134,7 +144,7 @@ it('lists only the voters on an Adunarea Generală sheet, each at their place am
     within(table)
       .getAllByRole('columnheader')
       .map((cell) => cell.textContent),
-  ).toEqual(['Membru', 'Puncte', 'Loc', 'Atinge linia']);
+  ).toEqual(['Membru', 'Puncte', 'Loc', 'Atinge pragul Adunării Generale']);
   const body = within(table)
     .getAllByRole('row')
     .slice(1)
@@ -151,7 +161,7 @@ it('lists only the voters on an Adunarea Generală sheet, each at their place am
   ).toEqual([
     ['55', '1', 'Da'],
     ['11', '4', 'Nu'],
-    ['3', 'sub prag minim', 'Nu'],
+    ['3', 'sub pragul minim', 'Nu'],
   ]);
   expect(sheet).not.toHaveTextContent('Ana Pop');
   expect(sheet).not.toHaveTextContent('Dănuț');

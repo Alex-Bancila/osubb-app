@@ -61,6 +61,24 @@ const panel = async () =>
     })
   ).closest('section') as HTMLElement;
 
+/** Each header row's titles: the kind's threshold above its two figures, then the columns. */
+const headerRows = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('row')
+    .filter((row) => within(row).queryAllByRole('cell').length === 0)
+    .map((row) =>
+      within(row)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent)
+        .filter(Boolean),
+    );
+
+/** The table's rows of runs, under its two header rows. */
+const runRows = (container: HTMLElement) =>
+  within(container)
+    .getAllByRole('row')
+    .filter((row) => within(row).queryAllByRole('cell').length > 0);
+
 it('lists the runs of its kind newest first with their values, and opens the ranking of a run', async () => {
   db.runs = [RUN_VA, RUN_AG, RUN_VA_LATER];
   db.rankings.set(RUN_VA.id, rankedRows());
@@ -70,28 +88,28 @@ it('lists the runs of its kind newest first with their values, and opens the ran
 
   const table = within(history).getByRole('table');
   // The kind is the page's section, not a column.
-  expect(
-    within(table)
-      .getAllByRole('columnheader')
-      .map((cell) => cell.textContent),
-  ).toEqual([
-    'Nume',
-    'Interval',
-    'Prag minim',
-    'Procent',
-    'Data limită de intrare',
-    'Rulată de',
-    'Data',
-    'Linia înainte',
-    'Linia calculată',
-    'Clasați / evaluați',
-    'Clasament',
-    'Fișier',
+  // The kind's threshold names its two figures once, above them.
+  expect(headerRows(table)).toEqual([
+    ['Prag de promovare'],
+    [
+      'Nume',
+      'Interval',
+      'Prag minim',
+      'Procent',
+      'Data limită de intrare',
+      'Rulată de',
+      'Data',
+      'înainte',
+      'calculat',
+      'Clasați / evaluați',
+      'Clasament',
+      'Fișier',
+    ],
   ]);
-  const body = within(table)
-    .getAllByRole('row')
-    .slice(1)
-    .map((row) => within(row).getAllByRole('cell'));
+  expect(
+    within(table).getByRole('columnheader', { name: 'Prag de promovare' }),
+  ).toHaveAttribute('colspan', '2');
+  const body = runRows(table).map((row) => within(row).getAllByRole('cell'));
   // Newest run first, and only Voluntar Activ's; the Member who ran it opens
   // their card, the rest is text.
   expect(body.map((cells) => cells[0]?.textContent)).toEqual([
@@ -151,27 +169,23 @@ it('lists the runs of the Adunarea Generală and none of Voluntar Activ', async 
 
   const table = within(history).getByRole('table');
   // The Adunarea Generală has no Data limită de intrare: no column of dashes.
-  expect(
-    within(table)
-      .getAllByRole('columnheader')
-      .map((cell) => cell.textContent),
-  ).toEqual([
-    'Nume',
-    'Interval',
-    'Prag minim',
-    'Procent',
-    'Rulată de',
-    'Data',
-    'Linia înainte',
-    'Linia calculată',
-    'Clasați / evaluați',
-    'Clasament',
-    'Fișier',
+  expect(headerRows(table)).toEqual([
+    ['Prag Adunarea Generală'],
+    [
+      'Nume',
+      'Interval',
+      'Prag minim',
+      'Procent',
+      'Rulată de',
+      'Data',
+      'înainte',
+      'calculat',
+      'Clasați / evaluați',
+      'Clasament',
+      'Fișier',
+    ],
   ]);
-  const body = within(table)
-    .getAllByRole('row')
-    .slice(1)
-    .map((row) => within(row).getAllByRole('cell'));
+  const body = runRows(table).map((row) => within(row).getAllByRole('cell'));
   expect(body.map((cells) => cells[0]?.textContent)).toEqual(['AG toamnă']);
   expect(body[0]?.slice(1, 4).map((cell) => cell.textContent)).toEqual([
     '01.07.2026–20.09.2026',
@@ -193,9 +207,7 @@ it('shows a dash for a first run, which had no line in force before it', async (
   db.runs = [{ ...RUN_VA, threshold_used: null }];
   show(<Host />);
   const history = await panel();
-  const cells = within(
-    within(history).getAllByRole('row')[1] as HTMLElement,
-  ).getAllByRole('cell');
+  const cells = within(runRows(history)[0] as HTMLElement).getAllByRole('cell');
   expect(cells[7]?.textContent).toBe('—');
   expect(cells[8]?.textContent).toBe('42');
 });
@@ -207,9 +219,7 @@ it('explains a pre-R58 run has no ranking', async () => {
   const history = await panel();
 
   // Its own values were never recorded: dashes, not zeros.
-  const cells = within(
-    within(history).getAllByRole('row')[1] as HTMLElement,
-  ).getAllByRole('cell');
+  const cells = within(runRows(history)[0] as HTMLElement).getAllByRole('cell');
   expect(cells.slice(2, 5).map((cell) => cell.textContent)).toEqual([
     '—',
     '—',

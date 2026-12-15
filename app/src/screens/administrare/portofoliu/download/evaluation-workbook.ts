@@ -23,6 +23,7 @@ import {
   KIND_LABEL,
   listedRankingRows,
   roleLabel,
+  THRESHOLD_IN_TEXT,
   THRESHOLD_LABEL,
 } from '../portofoliu-text';
 
@@ -65,15 +66,6 @@ export const RECOMPUTED_NOTE =
 
 /** Under Rezumat and on Clasament, for a run recorded before R58. */
 export const NO_RANKING_NOTE = 'Evaluarea nu și-a păstrat clasamentul.';
-
-/**
- * The Promotion Threshold inside a sentence, one per kind, as Semnale words
- * it. The file never says "prag" alone: Prag minim is a threshold too.
- */
-const THRESHOLD_IN_TEXT: Record<RoleEvaluationKind, string> = {
-  voluntar_activ: 'pragul de promovare',
-  adunarea_generala: 'pragul Adunării Generale',
-};
 
 /** The Promotion Threshold in a band's label: "prag de promovare 40". */
 function thresholdInLabel(kind: RoleEvaluationKind): string {

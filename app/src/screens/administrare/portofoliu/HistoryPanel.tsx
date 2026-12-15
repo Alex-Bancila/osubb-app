@@ -92,21 +92,28 @@ function historyColumns(
       cell: ({ row }) => formatInstantDay(row.original.run_at),
     },
     {
-      // The line in force before the run: a first run had none. It is the
-      // line of the kind the page shows.
-      id: 'threshold_used',
-      accessorFn: (row) => row.threshold_used,
-      header: 'Linia înainte',
-      ...plain,
-      cell: ({ row }) => pointsOrDash(row.original.threshold_used),
-    },
-    {
-      // The line the run computed: none when nobody reached the Prag minim.
-      id: 'threshold_computed',
-      accessorFn: (row) => row.threshold_computed,
-      header: 'Linia calculată',
-      ...plain,
-      cell: ({ row }) => pointsOrDash(row.original.threshold_computed),
+      // The kind's Promotion Threshold over its two figures, as the phone
+      // list words it: "promovare" under each figure would not fit the page.
+      id: 'threshold',
+      header: THRESHOLD_LABEL[kind],
+      columns: [
+        {
+          // In force before the run: a first run had none.
+          id: 'threshold_used',
+          accessorFn: (row) => row.threshold_used,
+          header: 'înainte',
+          ...plain,
+          cell: ({ row }) => pointsOrDash(row.original.threshold_used),
+        },
+        {
+          // Computed by the run: none when nobody reached the Prag minim.
+          id: 'threshold_computed',
+          accessorFn: (row) => row.threshold_computed,
+          header: 'calculat',
+          ...plain,
+          cell: ({ row }) => pointsOrDash(row.original.threshold_computed),
+        },
+      ],
     },
     {
       id: 'counts',
@@ -151,7 +158,7 @@ function historyColumns(
  * The viewport from which the history is a table (Tailwind's `2xl`). The
  * page stops at 1 240 px, which leaves the table about 1 158 px; its twelve
  * columns fit that only as `HISTORY_COLUMN_CLASS` lays them out, in about
- * 1 100 px, which the page has beside the sidebar from about 1 450 px. Under
+ * 1 140 px, which the page has beside the sidebar from about 1 450 px. Under
  * it each run is a list row, so nothing scrolls sideways.
  */
 const HISTORY_TABLE_FROM = '96rem';
@@ -162,26 +169,24 @@ const HEADER_WRAPS = '[&:is(th)]:whitespace-normal';
 /**
  * How the columns share the width: the long headers on two lines, the run's
  * name and its interval wrapping when they must, and a Member's name on one
- * line.
+ * line. The kind's threshold stands once above its two figures (`înainte`,
+ * `calculat`): "promovare" over each would not fit (#1293).
  */
 const HISTORY_COLUMN_CLASS = {
   name: 'min-w-28 whitespace-normal',
   range: 'whitespace-normal',
   floor: HEADER_WRAPS,
   cutoff: HEADER_WRAPS,
-  threshold_used: HEADER_WRAPS,
-  threshold_computed: HEADER_WRAPS,
   counts: HEADER_WRAPS,
   run_by: 'min-w-44',
 };
 
 /**
  * Istoricul evaluărilor: every finalised run of one kind with the values it
- * ranked by (period, Prag minim, Procent, Data limită de intrare), the line in
- * force before it and the line it computed, and how many Members it ranked. A
- * row opens the ranking of that run, or downloads the whole run as an Excel
- * file (R72). The other kind's runs are in the other
- * kind's view.
+ * ranked by (period, Prag minim, Procent, Data limită de intrare), the kind's
+ * threshold in force before it and the one it computed, and how many Members
+ * it ranked. A row opens the ranking of that run, or downloads the whole run
+ * as an Excel file (R72). The other kind's runs are in the other kind's view.
  */
 export function HistoryPanel({
   kind,

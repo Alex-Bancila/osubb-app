@@ -40,6 +40,16 @@ export const THRESHOLD_LABEL: Record<RoleEvaluationKind, string> = {
   adunarea_generala: 'Prag Adunarea Generală',
 };
 
+/**
+ * The Promotion Threshold inside a sentence, one per kind: "sub pragul de
+ * promovare", "Atinge pragul Adunării Generale". Never "pragul" alone: the
+ * Prag minim is a threshold too.
+ */
+export const THRESHOLD_IN_TEXT: Record<RoleEvaluationKind, string> = {
+  voluntar_activ: 'pragul de promovare',
+  adunarea_generala: 'pragul Adunării Generale',
+};
+
 /** The name of each kind's Procent. */
 export const PERCENT_LABEL: Record<RoleEvaluationKind, string> = {
   voluntar_activ: 'Procent Voluntar Activ',
@@ -235,12 +245,14 @@ export function signalReasonText(
   >,
 ): string {
   if (signal.reason === 'not_ubb_student') return 'nu mai este student UBB';
+  const kind: RoleEvaluationKind =
+    signal.kind === 'adunarea_generala'
+      ? 'adunarea_generala'
+      : 'voluntar_activ';
   const reason =
     signal.reason === 'below_floor'
       ? 'sub pragul minim'
-      : signal.kind === 'adunarea_generala'
-        ? 'sub pragul Adunării Generale'
-        : 'sub pragul de promovare';
+      : `sub ${THRESHOLD_IN_TEXT[kind]}`;
   if (signal.taskPoints === null || signal.thresholdUsed === null)
     return reason;
   return `${reason} (${formatPoints(signal.taskPoints)} din ${formatPointCount(signal.thresholdUsed)})`;
@@ -281,11 +293,11 @@ export function countsText(ranked: number, evaluated: number): string {
 
 /**
  * Under the summary of an Adunarea Generală ranking, which lists the voters
- * alone: their places and the line are those of everyone ranked, so the
+ * alone: their places and the threshold are those of everyone ranked, so the
  * places may skip (Alex, 2026-10-25).
  */
 export function votersOnlyText(voters: number): string {
-  return `Sunt afișați doar Voluntarii cu Drept de Vot (${voters}). Locul și linia sunt cele din clasamentul tuturor membrilor sub BCE.`;
+  return `Sunt afișați doar Voluntarii cu Drept de Vot (${voters}). Locul și pragul Adunării Generale sunt cele din clasamentul tuturor membrilor sub BCE.`;
 }
 
 /**
