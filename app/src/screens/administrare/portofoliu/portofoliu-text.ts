@@ -245,10 +245,14 @@ export function signalReasonText(
   >,
 ): string {
   if (signal.reason === 'not_ubb_student') return 'nu mai este student UBB';
+  const kind: RoleEvaluationKind =
+    signal.kind === 'adunarea_generala'
+      ? 'adunarea_generala'
+      : 'voluntar_activ';
   const reason =
     signal.reason === 'below_floor'
       ? 'sub pragul minim'
-      : `sub ${THRESHOLD_IN_TEXT[signal.kind === 'adunarea_generala' ? 'adunarea_generala' : 'voluntar_activ']}`;
+      : `sub ${THRESHOLD_IN_TEXT[kind]}`;
   if (signal.taskPoints === null || signal.thresholdUsed === null)
     return reason;
   return `${reason} (${formatPoints(signal.taskPoints)} din ${formatPointCount(signal.thresholdUsed)})`;

@@ -158,7 +158,7 @@ function historyColumns(
  * The viewport from which the history is a table (Tailwind's `2xl`). The
  * page stops at 1 240 px, which leaves the table about 1 158 px; its twelve
  * columns fit that only as `HISTORY_COLUMN_CLASS` lays them out, in about
- * 1 140 px (1 158 px is the most the panel has), which the page has beside the sidebar from about 1 450 px. Under
+ * 1 140 px, which the page has beside the sidebar from about 1 450 px. Under
  * it each run is a list row, so nothing scrolls sideways.
  */
 const HISTORY_TABLE_FROM = '96rem';
@@ -185,10 +185,8 @@ const HISTORY_COLUMN_CLASS = {
  * Istoricul evaluărilor: every finalised run of one kind with the values it
  * ranked by (period, Prag minim, Procent, Data limită de intrare), the kind's
  * threshold in force before it and the one it computed, and how many Members
- * it ranked. A
- * row opens the ranking of that run, or downloads the whole run as an Excel
- * file (R72). The other kind's runs are in the other
- * kind's view.
+ * it ranked. A row opens the ranking of that run, or downloads the whole run
+ * as an Excel file (R72). The other kind's runs are in the other kind's view.
  */
 export function HistoryPanel({
   kind,
