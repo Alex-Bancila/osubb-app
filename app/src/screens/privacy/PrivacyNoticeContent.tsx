@@ -16,9 +16,9 @@ import type { ReactNode } from 'react';
  * app older than the server's version (a tab left open across a Release)
  * offers a reload instead — see `PrivacyGate`.
  */
-export const PRIVACY_NOTICE_VERSION = '1.8';
+export const PRIVACY_NOTICE_VERSION = '1.9';
 /** The effective date as the document writes it (dd.mm.yyyy). */
-export const PRIVACY_NOTICE_DATE = '14.12.2026';
+export const PRIVACY_NOTICE_DATE = '15.12.2026';
 export const PRIVACY_NOTICE_TITLE =
   'Politica de confidențialitate a aplicației OSUBB';
 
@@ -343,6 +343,15 @@ export function PrivacyNoticeContent() {
           emailul și telefonul.
         </p>
         <p>
+          BC și Moderatorul pot descărca, tot într-un fișier Excel, o evaluare
+          de rol încheiată: valorile cu care a fost rulată, clasamentul, cu
+          numele, rolul de atunci, punctele și locul fiecăruia, și candidații la
+          promovare și semnalele de retenție, cu deciziile luate de atunci.
+          Fișierul unei evaluări pentru Adunarea Generală îi cuprinde doar pe
+          Voluntarii cu Drept de Vot. BC și Moderatorul pot adăuga în fișier
+          emailul și telefonul.
+        </p>
+        <p>
           Numai tu îți vezi notificările, preferințele și dispozitivele abonate
           la notificări. Răspunsurile tale și prezența ta le vezi oricând.
         </p>
@@ -379,11 +388,14 @@ export function PrivacyNoticeContent() {
             poate modifica.
           </li>
           <li>
-            <Term>Fișierele cu răspunsuri descărcate:</Term> sunt copii în afara
-            aplicației, așa că ștergerea unui răspuns, a unui formular sau a
-            contului tău nu ajunge la ele. Cine descarcă un astfel de fișier îl
-            păstrează doar cât are nevoie de el, nu îl transmite în afara
-            organizației și îl șterge apoi.
+            <Term>
+              Fișierele descărcate (răspunsuri la formulare și evaluări de rol):
+            </Term>{' '}
+            sunt copii făcute în clipa descărcării, în afara aplicației, așa că
+            nimic din ce se schimbă după aceea nu ajunge la ele, nici ștergerea
+            unui răspuns, a unui formular sau a contului tău. Cine descarcă un
+            astfel de fișier îl păstrează doar cât are nevoie de el, nu îl
+            transmite în afara organizației și îl șterge apoi.
           </li>
           <li>
             <Term>După încheierea calității de membru:</Term> contul devine
@@ -496,9 +508,15 @@ export function PrivacyNoticeContent() {
         <p>
           Versiunea {PRIVACY_NOTICE_VERSION} —{' '}
           <time dateTime={DATE_TIME}>{PRIVACY_NOTICE_DATE}</time>. Secțiunea
-          „Cine vede datele tale” spune că răspunsurile la formulare pot fi
-          descărcate într-un fișier, iar secțiunea „Cât păstrăm datele” spune ce
-          se întâmplă cu aceste copii.
+          „Cine vede datele tale” spune că BC și Moderatorul pot descărca
+          evaluările de rol într-un fișier, iar secțiunea „Cât păstrăm datele”
+          spune că și aceste copii rămân în afara aplicației.
+        </p>
+        <p>
+          Versiunea 1.8 — <time dateTime="2026-12-14">14.12.2026</time>.
+          Secțiunea „Cine vede datele tale” spune că răspunsurile la formulare
+          pot fi descărcate într-un fișier, iar secțiunea „Cât păstrăm datele”
+          spune ce se întâmplă cu aceste copii.
         </p>
         <p>
           Versiunea 1.7 — <time dateTime="2026-12-12">12.12.2026</time>.
