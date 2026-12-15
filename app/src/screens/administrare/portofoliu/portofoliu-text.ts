@@ -4,6 +4,7 @@ import type { MemberIdentity } from '../../../components/member/member-identity'
 import type { RoleEvaluationKind } from '../../../lib/schemas/role-evaluation';
 import type {
   PromotionCandidate,
+  RankingRow,
   RetentionSignal,
   RoleEvaluation,
 } from '../../../queries/role-evaluations';
@@ -255,6 +256,22 @@ export function lineText(
 ): string {
   if (line === null) return 'Nimeni nu atinge pragul minim.';
   return `${THRESHOLD_LABEL[kind]}: ${formatPointCount(line)}`;
+}
+
+/**
+ * The rows a kind's ranking lists, on its sheet and in its downloaded file
+ * (R72). Both kinds rank everyone below BCE, but the Adunarea Generală run
+ * judges the voters alone, so it lists them alone (Alex, 2026-10-25); each
+ * keeps their place in the whole ranking, the one the line is read from, so
+ * the places may skip.
+ */
+export function listedRankingRows(
+  kind: RoleEvaluationKind | undefined,
+  rows: readonly RankingRow[],
+): readonly RankingRow[] {
+  return kind === 'adunarea_generala'
+    ? rows.filter((row) => row.role === 'vot')
+    : rows;
 }
 
 /** How many Members were ranked among those evaluated (one as one). */

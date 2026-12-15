@@ -38,6 +38,9 @@ export type {
 /** Excel's limit on a cell's text; the writer cuts longer text there. */
 export { MAX_CELL_CHARS } from './xml';
 
+/** Round steps for a chart's axis and for counting in bands. */
+export { bandWidth, countStep } from './axis';
+
 /** MIME type for the Blob. */
 export const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
