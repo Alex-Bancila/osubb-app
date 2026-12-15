@@ -191,7 +191,7 @@ it('says in its hint that a holder falls under the line of their own evaluation 
   );
   const hint = await screen.findByText(/Deținători ai rolului găsiți/);
   expect(hint).toHaveTextContent(
-    'Deținători ai rolului găsiți de o evaluare sub linia evaluării sale (pragul de promovare sau pragul Adunării Generale) sau sub pragul minim, și votanți care nu mai sunt studenți UBB. Retragerea unui rol este decizia BC, din panoul de roluri.',
+    'Deținători ai rolului găsiți de o evaluare sub pragul evaluării sale (pragul de promovare sau pragul Adunării Generale) sau sub pragul minim, și votanți care nu mai sunt studenți UBB. Retragerea unui rol este decizia BC, din panoul de roluri.',
   );
 });
 

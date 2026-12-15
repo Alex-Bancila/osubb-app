@@ -96,7 +96,7 @@ function historyColumns(
       // line of the kind the page shows.
       id: 'threshold_used',
       accessorFn: (row) => row.threshold_used,
-      header: 'Linia înainte',
+      header: `${THRESHOLD_LABEL[kind]} înainte`,
       ...plain,
       cell: ({ row }) => pointsOrDash(row.original.threshold_used),
     },
@@ -104,7 +104,7 @@ function historyColumns(
       // The line the run computed: none when nobody reached the Prag minim.
       id: 'threshold_computed',
       accessorFn: (row) => row.threshold_computed,
-      header: 'Linia calculată',
+      header: `${THRESHOLD_LABEL[kind]} calculat`,
       ...plain,
       cell: ({ row }) => pointsOrDash(row.original.threshold_computed),
     },
