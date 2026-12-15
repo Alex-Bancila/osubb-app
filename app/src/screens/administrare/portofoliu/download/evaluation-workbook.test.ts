@@ -650,6 +650,24 @@ describe('the file', () => {
     ).toEqual(['Rezumat', 'Clasament', 'Candidați', 'Semnale']);
   });
 
+  it('names the threshold by its kind, never "linia", on any tab of either kind (#1291)', () => {
+    const files = [
+      INPUT,
+      AG_INPUT,
+      // Recomputed today: one more threshold row.
+      { ...INPUT, run: { ...RUN_VA, members_recorded: false } },
+      { ...AG_INPUT, run: { ...RUN_AG, members_recorded: false } },
+      // Nobody reached the Prag minim: no threshold computed.
+      { ...INPUT, run: { ...RUN_VA, threshold_computed: null }, ranking: [] },
+    ];
+    for (const input of files) {
+      // Every cell, header, note, band label and chart title.
+      const text = JSON.stringify(buildEvaluationWorkbook(input));
+      expect(text).not.toMatch(/\blini[ae]\b|\blinie\b/i);
+      expect(text).toMatch(/[Pp]rag(ul)? (de promovare|Adunar)/);
+    }
+  });
+
   it('is named after the kind, the run and the day in Romania, without characters a file name cannot hold', () => {
     const now = new Date('2026-12-14T23:30:00Z'); // already the 15th in Romania
     expect(evaluationFileName(RUN_VA, now)).toBe(
