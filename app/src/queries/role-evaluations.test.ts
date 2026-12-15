@@ -41,6 +41,8 @@ import {
   fetchRetentionSignals,
   fetchRoleEvaluationRanking,
   fetchRoleEvaluations,
+  fetchRunCandidates,
+  fetchRunSignals,
   fetchThresholdChanges,
   latestRun,
   runRoleEvaluationCommand,
@@ -560,6 +562,128 @@ describe('the stored Retention Signals (R58)', () => {
   it('throws a failed read', async () => {
     db.results.set('retention_signals', { data: null, error: new Error('x') });
     await expect(fetchRetentionSignals()).rejects.toThrow('x');
+  });
+});
+
+describe('one run for its download (R72, #1286)', () => {
+  it('reads every Candidate of the run, decided or not, highest points first', async () => {
+    db.results.set('promotion_candidates', {
+      data: [
+        {
+          id: 7,
+          member_id: 'ion',
+          task_points: 55,
+          threshold_used: 40,
+          decision: 'rejected',
+          decided_at: '2026-10-20T10:00:00Z',
+          decided_by: 'bc',
+          reason: 'Prea puțin timp în organizație',
+        },
+        {
+          id: 8,
+          member_id: 'ana',
+          task_points: 41,
+          threshold_used: 40,
+          decision: null,
+          decided_at: null,
+          decided_by: null,
+          reason: null,
+        },
+      ],
+      error: null,
+    });
+    expect(await fetchRunCandidates(9)).toEqual([
+      {
+        id: 7,
+        memberId: 'ion',
+        taskPoints: 55,
+        thresholdUsed: 40,
+        decision: 'rejected',
+        decidedAt: '2026-10-20T10:00:00Z',
+        decidedBy: 'bc',
+        reason: 'Prea puțin timp în organizație',
+      },
+      {
+        id: 8,
+        memberId: 'ana',
+        taskPoints: 41,
+        thresholdUsed: 40,
+        decision: null,
+        decidedAt: null,
+        decidedBy: null,
+        reason: null,
+      },
+    ]);
+    const calls = db.calls.filter((call) => call[0] === 'promotion_candidates');
+    // This run's rows only, and every decision: no open-only filter.
+    expect(calls).toContainEqual([
+      'promotion_candidates',
+      'eq',
+      'role_evaluation_id',
+      9,
+    ]);
+    expect(calls.filter((call) => call[1] === 'is')).toEqual([]);
+    expect(
+      calls.filter((call) => call[1] === 'order').map((call) => call.slice(2)),
+    ).toEqual([
+      ['task_points', { ascending: false }],
+      ['id', { ascending: true }],
+    ]);
+  });
+
+  it('reads every Signal of the run, open or closed, lowest points first', async () => {
+    db.results.set('retention_signals', {
+      data: [
+        {
+          id: 3,
+          kind: 'voluntar_activ',
+          member_id: 'mia',
+          role_at_listing: 'activ',
+          reason: 'below_floor',
+          task_points: 3,
+          threshold_used: 10,
+          created_at: '2026-10-17T09:00:00Z',
+          closed_at: '2026-11-02T09:00:00Z',
+          closed_as: 'role_changed',
+        },
+      ],
+      error: null,
+    });
+    expect(await fetchRunSignals(9)).toEqual([
+      {
+        id: 3,
+        kind: 'voluntar_activ',
+        memberId: 'mia',
+        roleAtListing: 'activ',
+        reason: 'below_floor',
+        taskPoints: 3,
+        thresholdUsed: 10,
+        listedAt: '2026-10-17T09:00:00Z',
+        closedAt: '2026-11-02T09:00:00Z',
+        closedAs: 'role_changed',
+      },
+    ]);
+    const calls = db.calls.filter((call) => call[0] === 'retention_signals');
+    expect(calls).toContainEqual([
+      'retention_signals',
+      'eq',
+      'role_evaluation_id',
+      9,
+    ]);
+    expect(calls.filter((call) => call[1] === 'is')).toEqual([]);
+    expect(String(calls.find((call) => call[1] === 'select')?.[2])).toBe(
+      'id, kind, member_id, role_at_listing, reason, task_points, threshold_used, created_at, closed_at, closed_as',
+    );
+  });
+
+  it('throws a failed read rather than writing a file without them', async () => {
+    db.results.set('promotion_candidates', {
+      data: null,
+      error: new Error('c'),
+    });
+    db.results.set('retention_signals', { data: null, error: new Error('s') });
+    await expect(fetchRunCandidates(9)).rejects.toThrow('c');
+    await expect(fetchRunSignals(9)).rejects.toThrow('s');
   });
 });
 

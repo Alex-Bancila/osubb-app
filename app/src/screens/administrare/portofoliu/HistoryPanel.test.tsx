@@ -86,6 +86,7 @@ it('lists the runs of its kind newest first with their values, and opens the ran
     'Linia calculată',
     'Clasați / evaluați',
     'Clasament',
+    'Fișier',
   ]);
   const body = within(table)
     .getAllByRole('row')
@@ -111,6 +112,13 @@ it('lists the runs of its kind newest first with their values, and opens the ran
     ['01.09.2026', '42', '45', '9 / 14'],
     ['01.07.2026', '30', '42', '8 / 12'],
   ]);
+  // Each run downloads as a file (R72).
+  for (const name of ['Semestrul II', 'Semestrul I'])
+    expect(
+      within(table).getByRole('button', {
+        name: `Descarcă evaluarea „${name}”`,
+      }),
+    ).toBeVisible();
 
   await user.click(
     within(table).getByRole('button', {
@@ -158,6 +166,7 @@ it('lists the runs of the Adunarea Generală and none of Voluntar Activ', async 
     'Linia calculată',
     'Clasați / evaluați',
     'Clasament',
+    'Fișier',
   ]);
   const body = within(table)
     .getAllByRole('row')
@@ -287,6 +296,11 @@ it('lists the runs as rows under the width the table’s columns fit, so nothing
     // No cutoff to name: the Adunarea Generală has none.
     expect(rows[0]).not.toHaveTextContent('Data limită de intrare');
     expect(history).not.toHaveTextContent('Semestrul I');
+    expect(
+      within(rows[0] as HTMLElement).getByRole('button', {
+        name: 'Descarcă evaluarea „AG toamnă”',
+      }),
+    ).toBeVisible();
 
     db.rankings.set(RUN_AG.id, rankedRows());
     await user.click(

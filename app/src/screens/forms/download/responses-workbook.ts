@@ -4,12 +4,14 @@ import {
   bucharestWallParts,
 } from '../../../lib/calendar-time';
 import {
+  countStep,
   MAX_CELL_CHARS,
   type XlsxCell,
   type XlsxChart,
   type XlsxColumnRange,
   type XlsxSheet,
 } from '../../../lib/xlsx';
+import { fileNamePart } from '../../../lib/xlsx/save';
 import type {
   ExportResponse,
   FormResponsesExport,
@@ -386,16 +388,6 @@ const CHART_TO_COL = 11;
  * horizontal bars in the options' order; a scale is columns from 1 to 5 with
  * its average under the table.
  */
-/**
- * A whole step for an axis of counts, so no tick reads 0.5 of a Member: the
- * smallest of 1, 2, 5, 10, 20, 50 … that keeps it to ten steps.
- */
-export function countStep(largest: number): number {
-  for (let power = 1; ; power *= 10)
-    for (const step of [1, 2, 5].map((each) => each * power))
-      if (largest <= step * 10) return step;
-}
-
 export function chartsSheet(data: FormResponsesExport): XlsxSheet | null {
   const closed = data.questions
     .map((question, index) => ({ question, index }))
@@ -465,39 +457,19 @@ export function buildResponsesWorkbook(input: WorkbookInput): XlsxSheet[] {
   ];
 }
 
-/** Characters a file name on Windows, macOS or a phone cannot hold. */
-const UNSAFE_IN_FILE_NAME = /[<>:"/\\|?*]/g;
-
-/** Control characters, which no file name holds either. */
-function isControl(character: string): boolean {
-  const code = character.charCodeAt(0);
-  return code < 0x20 || code === 0x7f;
-}
-
 /**
- * `<Form title> – <loc or „toate locurile”> – <YYYY-MM-DD>.xlsx`, the day in
- * Romania; characters a file name cannot hold become a dash.
- */
-/**
- * `<Form> – <loc> – <day>.xlsx`. `loc` null is the whole Form ('toate
- * locurile'); a loc without a name (a single set's only loc) leaves its part out.
+ * `<Form> – <loc> – <day>.xlsx`, the day in Romania. `loc` null is the whole
+ * Form ('toate locurile'); a loc without a name (a single set's only loc)
+ * leaves its part out. Characters a file name cannot hold become a dash.
  */
 export function responsesFileName(
   formTitle: string,
   loc: { name: string | null } | null,
   now: Date = new Date(),
 ): string {
-  const clean = (text: string) =>
-    [...text]
-      .map((character) => (isControl(character) ? '-' : character))
-      .join('')
-      .replace(UNSAFE_IN_FILE_NAME, '-')
-      .replace(/\s+/g, ' ')
-      .trim();
-  const title = clean(formTitle).slice(0, 80) || 'Formular';
-  const where = clean(loc === null ? 'toate locurile' : (loc.name ?? '')).slice(
-    0,
-    80,
+  const title = fileNamePart(formTitle) || 'Formular';
+  const where = fileNamePart(
+    loc === null ? 'toate locurile' : (loc.name ?? ''),
   );
   const day = bucharestDayKey(now) ?? '';
   return `${[title, where, day].filter(Boolean).join(' – ')}.xlsx`;
