@@ -205,8 +205,8 @@ reset role;
 
 -- ==================== 6. Member Deletion (R59) ====================
 
-select is((private.member_deletion_goes(pg_temp.u(1)) ->> 'release_note_reads')::int, 1,
-  'a record goes with the account');
+select is(private.member_deletion_goes(pg_temp.u(1)) ? 'release_note_reads', false,
+  'the deletion preview does not count the record: nobody reads it, BC included (decision 11)');
 select is(private.member_deletion_holds(pg_temp.u(1)) ? 'release_note_reads.member_id', false,
   'a record does not hold the account');
 select is(private.member_deletion_holds(pg_temp.u(1)), '{}'::jsonb,
