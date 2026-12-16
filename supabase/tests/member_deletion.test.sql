@@ -189,7 +189,8 @@ insert into public.push_tokens (member_id, token, platform) values
   (pg_temp.u(10), '{"endpoint":"https://push.example/1087"}', 'web');
 insert into public.privacy_notice_acknowledgements (member_id, notice_version) values
   (pg_temp.u(10), '1.3');
--- R73: the app marks the Release Notes on the first sign-in.
+-- R73: the app marks the Release Notes on the first sign-in. The record goes
+-- with the account, but the preview below does not count it (decision 11).
 insert into public.release_note_reads (member_id, seen_through) values
   (pg_temp.u(10), '2026-12-04T17:22:22+02:00');
 insert into public.member_imports (member_id, sheet_email, sheet_row) values
@@ -382,7 +383,7 @@ select is(public.member_delete_preview(pg_temp.u(10)),
     'holds', '{}'::jsonb,
     'goes', jsonb_build_object(
       'group_members', 1, 'member_imports', 1, 'notifications', (select notifications from own1087),
-      'privacy_notice_acknowledgements', 1, 'push_tokens', 1, 'release_note_reads', 1,
+      'privacy_notice_acknowledgements', 1, 'push_tokens', 1,
       'role_history', 1),
     'last_holder', null),
   'a freshly invited Member: nothing holds the account, and the preview names what goes with it');

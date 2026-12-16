@@ -11,7 +11,7 @@
 --   2. Day one: every Member who exists now stands at the 7 December 2026
 --      Release (decision 13).
 --   3. public.mark_release_notes_seen, the only write path.
---   4. Member Deletion (R59): a record goes with the account.
+--   4. Member Deletion (R59): a record goes with the account, uncounted.
 
 -- ---------------------------------------------------------------------------
 -- 1. The record.
@@ -121,45 +121,14 @@ grant execute on function private.mark_release_notes_seen_impl(timestamptz) to a
 grant execute on function public.mark_release_notes_seen(timestamptz) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 4. Member Deletion (R59): a record is the account's own.
+-- 4. Member Deletion (R59): a record is the account's own, and uncounted.
 -- ---------------------------------------------------------------------------
--- Rebuilt from 20261203011827_event_presence.sql, their latest definitions;
--- only the release_note_reads rows are new.
-create or replace function private.member_deletion_goes(p_member_id uuid)
-returns jsonb
-language sql
-stable
-set search_path = ''
-as $$
-  select coalesce(jsonb_object_agg(goes.kind, goes.n) filter (where goes.n > 0), '{}'::jsonb)
-    from (values
-      ('adherence_message_reads',         (select count(*) from public.adherence_message_reads where member_id = p_member_id)),
-      ('announcement_reads',              (select count(*) from public.announcement_reads where member_id = p_member_id)),
-      ('deal_code_reveals',               (select count(*) from public.deal_code_reveals where member_id = p_member_id)),
-      ('email_digests',                   (select count(*) from private.email_digests where member_id = p_member_id)),
-      -- An ordinary membership only: a Group position is history.
-      ('group_members',                   (select count(*) from public.group_members
-                                            where member_id = p_member_id and group_role = 'member')),
-      ('member_group_unselected',         (select count(*) from public.member_group_unselected where member_id = p_member_id)),
-      ('member_imports',                  (select count(*) from public.member_imports where member_id = p_member_id)),
-      ('notification_email_preferences',  (select count(*) from public.notification_email_preferences where member_id = p_member_id)),
-      ('notification_push_preferences',   (select count(*) from public.notification_push_preferences where member_id = p_member_id)),
-      ('notifications',                   (select count(*) from public.notifications where member_id = p_member_id)),
-      -- #1239: wrong Presence Codes of the last hour, kept only for the limit.
-      ('presence_code_misses',            (select count(*) from private.presence_code_misses where member_id = p_member_id)),
-      ('privacy_notice_acknowledgements', (select count(*) from public.privacy_notice_acknowledgements where member_id = p_member_id)),
-      ('push_tokens',                     (select count(*) from public.push_tokens where member_id = p_member_id)),
-      -- R73: through which instant the Member has seen the Release Notes.
-      ('release_note_reads',              (select count(*) from public.release_note_reads where member_id = p_member_id)),
-      -- The Role and Status History about the Member, an earlier deactivation
-      -- included (R59 decision 2).
-      ('role_history',                    (select count(*) from public.role_history where member_id = p_member_id))
-    ) as goes(kind, n);
-$$;
-
-comment on function private.member_deletion_goes(uuid) is
-  'R59 (#1087): the rows that go with a deleted account, counted by table, only the non-zero ones. These columns are the only foreign keys into profiles that private.member_deletion_holds does not count. R66 adds the Member''s answer to the Adherence Message (adherence_message_reads); #1239 the wrong Presence Codes of the last hour (private.presence_code_misses), never history; R73 the Member''s Release Note record (release_note_reads).';
-
+-- A record goes with the account through the profiles cascade but is not
+-- counted by private.member_deletion_goes: nobody reads it, BC included, so
+-- the deletion preview does not name it either (decision 11). It must not
+-- hold the account: member_deletion_holds is rebuilt from
+-- 20261203011827_event_presence.sql, its latest definition; only the
+-- release_note_reads row of its exclusion list is new.
 create or replace function private.member_deletion_holds(p_member_id uuid)
 returns jsonb
 language plpgsql
@@ -243,4 +212,4 @@ end;
 $$;
 
 comment on function private.member_deletion_holds(uuid) is
-  'R59 (#1087): what holds an account, one key per referencing column ("tasks.created_by") with its count, only the non-zero ones. Read from the catalog: every foreign key into profiles or auth.users outside the auth schema counts, a SET NULL actor column and any other column of profiles included, except the login key profiles.id itself, the account''s own columns (private.member_deletion_goes, R66''s adherence_message_reads, #1239''s presence_code_misses and R73''s release_note_reads among them), an ordinary Group membership, the Role History about the Member and a profiles column naming the Member on their own row. #1239: event_presence_entries.member_id (a Presence) and event_presence.points_set_by hold an account.';
+  'R59 (#1087): what holds an account, one key per referencing column ("tasks.created_by") with its count, only the non-zero ones. Read from the catalog: every foreign key into profiles or auth.users outside the auth schema counts, a SET NULL actor column and any other column of profiles included, except the login key profiles.id itself, the account''s own columns (private.member_deletion_goes, R66''s adherence_message_reads, #1239''s presence_code_misses among them, and R73''s release_note_reads, which goes uncounted), an ordinary Group membership, the Role History about the Member and a profiles column naming the Member on their own row. #1239: event_presence_entries.member_id (a Presence) and event_presence.points_set_by hold an account.';

@@ -130,8 +130,6 @@ export function memberGoesItems(
         'coduri OSUBB Deals afișate',
       ),
     );
-  // R73: one row per Member, through which instant they saw the notes.
-  if (n('release_note_reads')) items.push('noutățile văzute');
   // R67 (#1239): kept an hour at most, for the limit on wrong codes.
   if (n('presence_code_misses'))
     items.push(

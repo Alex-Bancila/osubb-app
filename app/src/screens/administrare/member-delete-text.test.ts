@@ -98,14 +98,6 @@ it('names the Adherence Message: a save holds, an answer goes', () => {
   ]);
 });
 
-/* R73: the Member's Release Note record is their own and goes with them. */
-it('lists the Release Note record as going', () => {
-  expect(memberGoesItems({ release_note_reads: 1 })).toEqual([
-    'profilul și contul de conectare',
-    'noutățile văzute',
-  ]);
-});
-
 /* R67 (#1232): a Form the Member wrote, an instance they closed and a
    Response they sent all hold the account, under one kind. */
 it('names Forms once, whichever Form column holds the account', () => {
