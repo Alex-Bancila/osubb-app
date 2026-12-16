@@ -180,14 +180,18 @@ insert into public.group_members (group_id, member_id, group_role, position_titl
   (pg_temp.g('Grup #1087'), pg_temp.u(25), 'responsible', 'Responsabil #1087');
 
 -- What an invitation and a mistaken account leave behind: an Appointment
--- (above), a Notification, a device, a Privacy Acknowledgement, an import
--- record, a deactivation in Role History, an Auth identity and a PKCE flow.
+-- (above), a Notification, a device, a Privacy Acknowledgement, a Release
+-- Note record (R73), an import record, a deactivation in Role History, an
+-- Auth identity and a PKCE flow.
 insert into public.notifications (member_id, kind, title) values
   (pg_temp.u(10), 'system', 'Bun venit #1087');
 insert into public.push_tokens (member_id, token, platform) values
   (pg_temp.u(10), '{"endpoint":"https://push.example/1087"}', 'web');
 insert into public.privacy_notice_acknowledgements (member_id, notice_version) values
   (pg_temp.u(10), '1.3');
+-- R73: the app marks the Release Notes on the first sign-in.
+insert into public.release_note_reads (member_id, seen_through) values
+  (pg_temp.u(10), '2026-12-04T17:22:22+02:00');
 insert into public.member_imports (member_id, sheet_email, sheet_row) values
   (pg_temp.u(10), 'member.10.1087@test.local', 2);
 insert into public.role_history (member_id, from_role, to_role, from_status, to_status, changed_by, actor_kind, reason)
@@ -378,7 +382,8 @@ select is(public.member_delete_preview(pg_temp.u(10)),
     'holds', '{}'::jsonb,
     'goes', jsonb_build_object(
       'group_members', 1, 'member_imports', 1, 'notifications', (select notifications from own1087),
-      'privacy_notice_acknowledgements', 1, 'push_tokens', 1, 'role_history', 1),
+      'privacy_notice_acknowledgements', 1, 'push_tokens', 1, 'release_note_reads', 1,
+      'role_history', 1),
     'last_holder', null),
   'a freshly invited Member: nothing holds the account, and the preview names what goes with it');
 select is(public.member_delete_preview(pg_temp.u(25))->'holds',

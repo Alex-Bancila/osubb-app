@@ -2625,6 +2625,47 @@ export type Database = {
         }
         Relationships: []
       }
+      release_note_reads: {
+        Row: {
+          member_id: string
+          seen_through: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          member_id: string
+          seen_through: string
+          updated_at?: string
+        }
+        Update: {
+          member_id?: string
+          seen_through?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "release_note_reads_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "my_points"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "release_note_reads_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "release_note_reads_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       resources: {
         Row: {
           created_at: string
@@ -5104,6 +5145,7 @@ export type Database = {
         Args: { p_subject: string }
         Returns: number
       }
+      mark_release_notes_seen: { Args: { p_through: string }; Returns: string }
       mark_task_unfulfilled: {
         Args: {
           p_difficulty: number

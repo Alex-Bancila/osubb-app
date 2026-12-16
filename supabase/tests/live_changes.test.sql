@@ -20,7 +20,10 @@ create function pg_temp.excluded_tables() returns text[] language sql as $$
                'deal_code_reveals',
                -- #991: the volunteer import's record; the grid refetches
                -- after each import call it makes.
-               'member_imports', 'legacy_task_imports'];
+               'member_imports', 'legacy_task_imports',
+               -- R73: a Member's own Release Note record; the window reads
+               -- it once per session and nobody else reads it at all.
+               'release_note_reads'];
 $$;
 
 create function pg_temp.broadcasting_tables() returns text[] language sql as $$
