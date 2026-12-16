@@ -39,10 +39,12 @@ grant select on table public.release_note_reads to authenticated, service_role;
 
 create policy release_note_reads_read on public.release_note_reads
   for select to authenticated
-  using ((select public.auth_is_member()) and member_id = (select auth.uid()));
+  using ((select public.auth_is_member())
+         and member_id = (select auth.uid())
+         and (select private.caller_level()) >= 0);
 
 comment on policy release_note_reads_read on public.release_note_reads is
-  'R73: a Member reads their own record and nobody else''s, BC included (decision 11). Organization claims first (house rule 12).';
+  'R73: a live active Member reads their own record and nobody else''s, BC included (decision 11). Organization claims first, then a live activ Profile (caller_level() >= 0), since a deactivated Member keeps their uid and may keep a token that still claims membership (house rule 12, as R66''s adherence_message_reads_read).';
 
 -- ---------------------------------------------------------------------------
 -- 2. Day one (decision 13): the Release of 7 December 2026

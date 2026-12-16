@@ -29,7 +29,7 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(37);
+select plan(38);
 
 -- ==================== 1. Schema and grants ====================
 
@@ -106,9 +106,11 @@ insert into public.profiles (id, full_name, email, role, status) values
 select is((select count(*) from public.release_note_reads where member_id = pg_temp.u(1)), 0::bigint,
   'a Member created after the migration has no record (the app marks it on their first sign-in)');
 
--- Rows the sessions below must not see: B's and the claimless uid's own.
+-- Rows the sessions below must not see: B's, and the deactivated and the
+-- claimless uids' own.
 insert into public.release_note_reads (member_id, seen_through) values
   (pg_temp.u(2), '2026-12-11T10:00Z'),
+  (pg_temp.u(4), '2026-12-11T10:00Z'),
   (pg_temp.u(5), '2026-12-11T10:00Z');
 
 create function pg_temp.as_member(p_n integer) returns void language sql as $$
@@ -140,7 +142,7 @@ reset role;
 select is(
   (select array_agg(member_id order by member_id) from public.release_note_reads
     where member_id::text like '73000000-%'),
-  array[pg_temp.u(1), pg_temp.u(2), pg_temp.u(5)],
+  array[pg_temp.u(1), pg_temp.u(2), pg_temp.u(4), pg_temp.u(5)],
   'the marks wrote one row, the caller''s own, and touched no one else''s');
 select is((select seen_through from public.release_note_reads where member_id = pg_temp.u(2)),
   '2026-12-11T10:00Z'::timestamptz,
@@ -164,9 +166,12 @@ reset role;
 select pg_temp.as_member(4);
 select throws_ok($$ select public.mark_release_notes_seen('2026-12-10T10:00Z') $$,
   '42501', 'release_note_seen_forbidden', 'a deactivated Member with a stale token cannot mark');
+select is((select count(*) from public.release_note_reads), 0::bigint,
+  'a deactivated Member whose claims still say member reads nothing, their own row included (house rule 12)');
 reset role;
-select is((select count(*) from public.release_note_reads where member_id = pg_temp.u(4)), 0::bigint,
-  'the refused marks wrote nothing');
+select is((select seen_through from public.release_note_reads where member_id = pg_temp.u(4)),
+  '2026-12-11T10:00Z'::timestamptz,
+  'the refused mark left the deactivated Member''s record where it was');
 
 select pg_temp.test_clear_jwt();
 set local role anon;
