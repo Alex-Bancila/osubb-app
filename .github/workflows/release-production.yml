@@ -95,7 +95,7 @@ jobs:
             order="$(bash scripts/check-migration-order.sh --warn "$last")"
             printf '%s\n' "$order"
             late="$(printf '%s\n' "$order" | sed -n 's/^::warning::\(supabase[^ ]*\) .*/\1/p')"
-            notes="$(git diff --no-renames --name-only --diff-filter=A "$last..HEAD" -- 'app/release-notes/*.json')"
+            notes="$(git diff --no-renames --name-only --diff-filter=A "$last..HEAD" -- ':(glob)app/release-notes/*.json')"
           else
             since="since the beginning: no Release yet, production is empty"
             commits="$(git rev-list --count HEAD)"
@@ -104,7 +104,7 @@ jobs:
             functions="$(git ls-files supabase/functions | sed -n 's#^supabase/functions/\([^_/][^/]*\)/.*#\1#p' | sort -u)"
             config=""
             late=""
-            notes="$(git ls-files 'app/release-notes/*.json')"
+            notes="$(git ls-files ':(glob)app/release-notes/*.json')"
           fi
 
           # R73: the Release Notes this Release brings, grouped by Minimum

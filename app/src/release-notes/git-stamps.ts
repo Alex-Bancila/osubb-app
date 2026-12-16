@@ -22,7 +22,7 @@ export type GitStamp = { arrived: string; release: string | null };
  * Reads `git log --first-parent --diff-filter=A --no-renames
  * --format=@%H %cI --name-only -- app/release-notes` (newest first) into
  * each note's add, keyed by id. A file deleted and added again keeps its
- * **oldest** add, so a note never comes back as new. `arrived` is the
+ * **newest** add, so it shows again as new, as the Release report lists it. `arrived` is the
  * committer instant in UTC, so instants compare as strings.
  */
 export function parseAddLog(output: string): Map<string, NoteAdd> {
@@ -35,8 +35,8 @@ export function parseAddLog(output: string): Map<string, NoteAdd> {
       continue;
     }
     const id = NOTE_PATH.exec(line)?.[1];
-    // Newest first: a later block is an older add, and it wins.
-    if (id && commit) adds.set(id, commit);
+    // Newest first: the first block seen is the newest add, and it wins.
+    if (id && commit && !adds.has(id)) adds.set(id, commit);
   }
   return adds;
 }

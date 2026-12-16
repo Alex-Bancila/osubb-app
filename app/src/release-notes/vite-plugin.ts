@@ -14,11 +14,13 @@ const RESOLVED_ID = `\0${VIRTUAL_ID}`;
  * (then `id`, descending). A bad file name or a note the schema refuses
  * fails the build, naming the file. A note git has no stamp for (not yet
  * committed, or a build without history) arrives at its file name's date
- * and has no Release.
+ * and has no Release, unless `requireGit` (the staging and production
+ * builds), which fails naming the file.
  */
-function readReleaseNotes(
+export function readReleaseNotes(
   notesDir: string,
   stamps: Map<string, GitStamp>,
+  requireGit = false,
 ): ReleaseNote[] {
   const notes = readdirSync(notesDir)
     .filter((file) => file.endsWith('.json'))
@@ -40,6 +42,10 @@ function readReleaseNotes(
       if (!parsed.success)
         throw new Error(`Release Note ${file}: ${prettifyError(parsed.error)}`);
       const id = file.slice(0, -'.json'.length);
+      if (requireGit && !stamps.has(id))
+        throw new Error(
+          `Release Note ${file}: git has no stamp for it (commit the file; RELEASE_NOTES_REQUIRE_GIT=1).`,
+        );
       const stamp = stamps.get(id) ?? {
         arrived: new Date(`${date}T00:00:00Z`).toISOString(),
         release: null,
@@ -78,7 +84,11 @@ export function releaseNotesPlugin(): Plugin {
     load(id) {
       if (id !== RESOLVED_ID) return undefined;
       stamps ??= readGitStamps(repoRoot, process.env);
-      const notes = readReleaseNotes(notesDir, stamps);
+      const notes = readReleaseNotes(
+        notesDir,
+        stamps,
+        process.env.RELEASE_NOTES_REQUIRE_GIT === '1',
+      );
       return `export const releaseNotes = ${JSON.stringify(notes)};\n`;
     },
     configureServer(server) {

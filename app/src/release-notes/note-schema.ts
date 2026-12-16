@@ -49,7 +49,7 @@ export const releaseNoteFileSchema = z
     /** An in-app path only: one slash, never `//`. */
     link: z
       .string()
-      .regex(/^\/(?!\/)/, 'link must be an in-app path')
+      .regex(/^\/(?![/\\])/, 'link must be an in-app path')
       .optional(),
     /** Shown **Vezi** only to a Member who has this capability. */
     linkCapability: z.enum(LINK_CAPABILITIES).optional(),

@@ -51,6 +51,7 @@ describe('releaseNoteFileSchema', () => {
     ['an unknown role', { ...full, minimumRole: 'responsabil' }],
     ['an absolute link', { ...full, link: 'https://x.ro' }],
     ['a protocol-relative link', { ...full, link: '//evil' }],
+    ['a backslash link', { ...full, link: '/\\evil' }],
     ['linkCapability without link', { ...full, link: undefined }],
     ['an unknown key', { ...full, extra: 1 }],
   ])('rejects %s', (_name, value) => {

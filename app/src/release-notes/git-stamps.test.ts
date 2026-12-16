@@ -29,11 +29,11 @@ const RE_ADDED = [
 ].join('\n');
 
 describe('parseAddLog', () => {
-  it('keeps the first add of a file re-added later', () => {
+  it('keeps the newest add of a file re-added later', () => {
     const adds = parseAddLog(RE_ADDED);
     expect(adds.get('2026-12-01-a')).toEqual({
-      sha: 's1',
-      arrived: '2026-12-01T10:30:00.000Z',
+      sha: 's3',
+      arrived: '2026-12-12T07:00:00.000Z',
     });
     expect(adds.get('2026-12-10-b')).toEqual({
       sha: 's2',
@@ -192,6 +192,14 @@ describe('readGitStamps in a repository', () => {
     write('2026-12-09-b.json', 'B');
     commit('add b', '2026-12-09T10:00:00Z');
 
+    // Note c: added, removed, added again: the newest add counts.
+    write('2026-12-10-c.json', 'C');
+    commit('add c', '2026-12-10T10:00:00Z');
+    rmSync(path.join(repo(), 'app/release-notes/2026-12-10-c.json'));
+    commit('remove c', '2026-12-11T10:00:00Z');
+    write('2026-12-10-c.json', 'C again');
+    commit('add c again', '2026-12-12T10:00:00Z');
+
     git(root, [
       'clone',
       '-q',
@@ -218,6 +226,10 @@ describe('readGitStamps in a repository', () => {
       },
       '2026-12-09-b': {
         arrived: '2026-12-09T10:00:00.000Z',
+        release: '2026-12-20',
+      },
+      '2026-12-10-c': {
+        arrived: '2026-12-12T10:00:00.000Z',
         release: '2026-12-20',
       },
     });
