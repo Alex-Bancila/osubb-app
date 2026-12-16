@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-16
 - **Decided in:** the design session of 2026-12-16 (ruling R73), at Alex's request
-- **Status:** design approved in the session; not built.
+- **Status:** design approved in the session; built on branch `claude/role-based-update-notes-a08028`, not merged.
 - **Amends:** nothing. Adds `CONTEXT.md` §Access **Release Note** and §Term → identifier **Release Note → `app/release-notes/`, `release_note_reads`**. The Privacy Notice does not change (decision 11).
 
 ## The request

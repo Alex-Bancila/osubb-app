@@ -95,7 +95,7 @@ jobs:
             order="$(bash scripts/check-migration-order.sh --warn "$last")"
             printf '%s\n' "$order"
             late="$(printf '%s\n' "$order" | sed -n 's/^::warning::\(supabase[^ ]*\) .*/\1/p')"
-            notes="$(git diff --name-only --diff-filter=A "$last..HEAD" -- 'app/release-notes/*.json')"
+            notes="$(git diff --no-renames --name-only --diff-filter=A "$last..HEAD" -- 'app/release-notes/*.json')"
           else
             since="since the beginning: no Release yet, production is empty"
             commits="$(git rev-list --count HEAD)"
@@ -108,7 +108,9 @@ jobs:
           fi
 
           # R73: the Release Notes this Release brings, grouped by Minimum
-          # Role, so the reviewer reads their words before approving. Node
+          # Role, so the reviewer reads their words before approving. "Added"
+          # is the build's own (--no-renames): a renamed note is a new note
+          # that every Member is shown again, so it is listed here too. Node
           # reads the files and prints the lines, so no title or body passes
           # through the shell.
           release_notes="$(NOTES="$notes" node -e '
@@ -127,7 +129,13 @@ jobs:
               console.log("No Release Notes in this Release.");
               process.exit(0);
             }
-            const notes = files.map((file) => JSON.parse(fs.readFileSync(file, "utf8")));
+            const notes = files.map((file) => ({ ...JSON.parse(fs.readFileSync(file, "utf8")), file }));
+            for (const note of notes) {
+              if (!roles.some(([role]) => role === note.minimumRole)) {
+                console.error(`::error::${note.file} has the unknown minimumRole ${JSON.stringify(note.minimumRole)}.`);
+                process.exit(1);
+              }
+            }
             const out = [];
             for (const [role, heading] of roles) {
               const mine = notes.filter((note) => note.minimumRole === role);
