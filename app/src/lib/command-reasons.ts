@@ -808,6 +808,20 @@ const REASON_COPY = new Map<string, string>([
     'Mesajul tocmai a fost actualizat. Citește noua versiune.',
   ],
 
+  /* ---- Release Notes (R73): marking Ce e nou seen ---- */
+  [
+    'release_note_seen_through_required',
+    'Nu am putut salva noutățile văzute. Reîncarcă pagina.',
+  ],
+  [
+    'release_note_seen_in_future',
+    'Nu am putut salva noutățile văzute. Reîncarcă pagina.',
+  ],
+  [
+    'release_note_seen_forbidden',
+    'Sesiunea ta nu mai este activă. Conectează-te din nou.',
+  ],
+
   /* ---- Forms (R67, #1232): writing a Form, its lock, archive and delete ---- */
   // R69 (#1269): a Form's writers are its Group's leadership, BC and the
   // Moderator.
