@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config';
 import { barManifestsPlugin } from './src/pwa/bar-manifests.ts';
 import { headersPlugin } from './src/pwa/headers-plugin.ts';
 import { createPwaOptions } from './src/pwa/pwa-config.ts';
+import { releaseNotesPlugin } from './src/release-notes/vite-plugin.ts';
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -16,6 +17,7 @@ export default defineConfig({
     // After VitePWA: it copies the manifest VitePWA writes.
     barManifestsPlugin(),
     headersPlugin(),
+    releaseNotesPlugin(),
   ],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },

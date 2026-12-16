@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { NOTE_FILE_NAME, releaseNoteFileSchema } from './note-schema';
+import type { Capability } from '../lib/capabilities';
+import {
+  LINK_CAPABILITIES,
+  NOTE_FILE_NAME,
+  releaseNoteFileSchema,
+} from './note-schema';
+
+/* `LINK_CAPABILITIES` is exactly the keys of `Capabilities`: an unknown name
+   or a missing one fails to compile. Checked here, not in `note-schema.ts`,
+   which is also compiled for Node. */
+LINK_CAPABILITIES satisfies readonly Capability[];
+type MissingCapability = Exclude<
+  Capability,
+  (typeof LINK_CAPABILITIES)[number]
+>;
+const everyCapabilityListed: [MissingCapability] extends [never]
+  ? true
+  : never = true;
+void everyCapabilityListed;
 
 const full = {
   title: 'Taskuri noi',

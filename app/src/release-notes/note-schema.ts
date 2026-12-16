@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { Capability } from '../lib/capabilities';
 
 /** The lowest rank level that sees a note, by name. */
 export const MINIMUM_ROLE_LEVEL = {
@@ -19,8 +18,13 @@ const MINIMUM_ROLES = Object.keys(MINIMUM_ROLE_LEVEL) as [
   ...MinimumRole[],
 ];
 
-/** Every key of `Capabilities`; the check below fails to compile if one is missing. */
-const LINK_CAPABILITIES = [
+/**
+ * Every key of `Capabilities`. `note-schema.test.ts` fails to compile if one
+ * is missing or unknown: this file is also compiled for Node (`vite-plugin.ts`
+ * imports it from `vite.config.ts`), where `lib/capabilities.ts` and the app
+ * it imports cannot be.
+ */
+export const LINK_CAPABILITIES = [
   'managesAnyGroup',
   'manageTasks',
   'seeDirectory',
@@ -32,16 +36,7 @@ const LINK_CAPABILITIES = [
   'manageDeals',
   'manageDealsTeam',
   'pickDealsCoordinator',
-] as const satisfies readonly Capability[];
-
-type MissingCapability = Exclude<
-  Capability,
-  (typeof LINK_CAPABILITIES)[number]
->;
-const everyCapabilityListed: [MissingCapability] extends [never]
-  ? true
-  : never = true;
-void everyCapabilityListed;
+] as const;
 
 /** `<yyyy-mm-dd>-<slug>.json`; group 1 is the date. */
 export const NOTE_FILE_NAME = /^(\d{4}-\d{2}-\d{2})-[a-z0-9-]+\.json$/;
