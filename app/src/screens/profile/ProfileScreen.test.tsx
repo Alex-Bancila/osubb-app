@@ -18,6 +18,15 @@ import type { PromotionState } from '../../components/profile/promotion-state';
 import ProfileScreen from './ProfileScreen';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
+// R73: the build's Release Notes; Noutăți only reads them.
+const releaseNotesMock = vi.hoisted(() => ({
+  notes: [] as Array<Record<string, unknown>>,
+}));
+vi.mock('virtual:release-notes', () => ({
+  get releaseNotes() {
+    return releaseNotesMock.notes;
+  },
+}));
 // Promotion progress (#634) has its own suite; here it is only a slot, and
 // the page only asks whether the panel exists (#824).
 const promotionMock = vi.hoisted(() => ({
@@ -84,6 +93,7 @@ const capabilityMock = vi.hoisted(() => ({
 }));
 vi.mock('../../lib/capabilities', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/capabilities')>()),
+  useCapabilities: () => ({ data: undefined }),
   useCapability: (name: string) => ({
     data: name === 'manageRoles' ? capabilityMock.manageRoles : false,
   }),
@@ -375,6 +385,7 @@ describe('ProfileScreen', () => {
       group_ids: [10, 20, 30],
     };
     capabilityMock.manageRoles = false;
+    releaseNotesMock.notes = [];
 
     profileListeners.clear();
     setTestProfile({ ...mockProfile });
@@ -1222,7 +1233,7 @@ describe('ProfileScreen', () => {
     it('Preferințe holds Confidențialitate, then the way out', () => {
       render(<ProfileScreen />, { wrapper: onTab('preferinte') });
 
-      expect(panelNames()).toEqual(['Confidențialitate']);
+      expect(panelNames()).toEqual(['Noutăți', 'Confidențialitate']);
     });
 
     it('on a phone, Preferințe holds Bara de jos before Confidențialitate', () => {
@@ -1234,7 +1245,11 @@ describe('ProfileScreen', () => {
       try {
         render(<ProfileScreen />, { wrapper: onTab('preferinte') });
 
-        expect(panelNames()).toEqual(['Bara de jos', 'Confidențialitate']);
+        expect(panelNames()).toEqual([
+          'Bara de jos',
+          'Noutăți',
+          'Confidențialitate',
+        ]);
       } finally {
         Reflect.deleteProperty(navigator, 'userAgent');
       }
@@ -1588,6 +1603,76 @@ describe('ProfileScreen', () => {
         ).toHaveTextContent('Maria Enache');
         unmount();
       }
+    });
+  });
+
+  describe('Noutăți (R73)', () => {
+    const note = (id: string, minimumRole: string) => ({
+      id,
+      title: `Titlu ${id}`,
+      body: `Corp ${id}.`,
+      minimumRole,
+      arrived: '2026-12-15T10:00:00Z',
+      release: '2026-12-16',
+    });
+
+    it('lists the notes the current Role reaches', async () => {
+      const user = userEvent.setup();
+      releaseNotesMock.notes = [
+        note('pentru-toti', 'voluntar'),
+        note('doar-bc', 'bc'),
+      ];
+      authMock.claims = { member_role: 'bc', member_level: 6, group_ids: [] };
+      const bc = render(<ProfileScreen />, { wrapper: onTab('preferinte') });
+      await user.click(
+        screen.getByRole('button', { name: /Ce e nou în aplicație/ }),
+      );
+      expect(await screen.findByText('Titlu doar-bc')).toBeInTheDocument();
+      expect(screen.getByText('Titlu pentru-toti')).toBeInTheDocument();
+      bc.unmount();
+
+      authMock.claims = {
+        member_role: 'voluntar',
+        member_level: 1,
+        group_ids: [],
+      };
+      render(<ProfileScreen />, { wrapper: onTab('preferinte') });
+      await user.click(
+        screen.getByRole('button', { name: /Ce e nou în aplicație/ }),
+      );
+      expect(await screen.findByText('Titlu pentru-toti')).toBeInTheDocument();
+      expect(screen.queryByText('Titlu doar-bc')).not.toBeInTheDocument();
+    });
+
+    it('reads the build and writes nothing', async () => {
+      const user = userEvent.setup();
+      const rpc = vi.fn();
+      const supabase = (await import('../../lib/supabase'))
+        .supabase as unknown as Record<string, unknown>;
+      supabase.rpc = rpc;
+      releaseNotesMock.notes = [note('unu', 'voluntar')];
+      render(<ProfileScreen />, { wrapper: onTab('preferinte') });
+      await user.click(
+        screen.getByRole('button', { name: /Ce e nou în aplicație/ }),
+      );
+      expect(await screen.findByText('Titlu unu')).toBeInTheDocument();
+      expect(rpc).not.toHaveBeenCalledWith(
+        'mark_release_notes_seen',
+        expect.anything(),
+      );
+      delete supabase.rpc;
+    });
+
+    it('with no notes says Nicio noutate încă.', async () => {
+      const user = userEvent.setup();
+      releaseNotesMock.notes = [note('doar-bc', 'bc')];
+      render(<ProfileScreen />, { wrapper: onTab('preferinte') });
+      await user.click(
+        screen.getByRole('button', { name: /Ce e nou în aplicație/ }),
+      );
+      expect(
+        await screen.findByText('Nicio noutate încă.'),
+      ).toBeInTheDocument();
     });
   });
 
