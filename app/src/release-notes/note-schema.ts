@@ -49,7 +49,7 @@ export const NOTE_FILE_NAME = /^(\d{4}-\d{2}-\d{2})-[a-z0-9-]+\.json$/;
 export const releaseNoteFileSchema = z
   .strictObject({
     title: z.string().trim().min(1).max(80),
-    body: z.string().trim().min(1),
+    body: z.string().trim().min(1).max(300),
     minimumRole: z.enum(MINIMUM_ROLES),
     /** An in-app path only: one slash, never `//`. */
     link: z

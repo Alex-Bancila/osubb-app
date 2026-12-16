@@ -14,6 +14,13 @@ describe('releaseNoteFileSchema', () => {
     expect(releaseNoteFileSchema.safeParse(full).success).toBe(true);
   });
 
+  it('accepts a body of exactly 300 characters', () => {
+    expect(
+      releaseNoteFileSchema.safeParse({ ...full, body: 'a'.repeat(300) })
+        .success,
+    ).toBe(true);
+  });
+
   it('accepts a note without link', () => {
     const { link: _l, linkCapability: _c, ...rest } = full;
     expect(releaseNoteFileSchema.safeParse(rest).success).toBe(true);
@@ -21,6 +28,7 @@ describe('releaseNoteFileSchema', () => {
 
   it.each([
     ['a title of 81 characters', { ...full, title: 'a'.repeat(81) }],
+    ['a body of 301 characters', { ...full, body: 'a'.repeat(301) }],
     ['an empty body after trim', { ...full, body: '   ' }],
     ['an unknown role', { ...full, minimumRole: 'responsabil' }],
     ['an absolute link', { ...full, link: 'https://x.ro' }],
