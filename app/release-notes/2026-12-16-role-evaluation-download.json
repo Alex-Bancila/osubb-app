@@ -1,0 +1,7 @@
+{
+  "title": "Evaluările se descarcă în Excel",
+  "body": "Poți descărca orice evaluare încheiată din Istoricul evaluărilor, în Portofoliu Interne, ca fișier Excel cu rezumatul, clasamentul și semnalele ei.",
+  "minimumRole": "bc",
+  "link": "/administrare/portofoliu-interne",
+  "linkCapability": "manageRoles"
+}

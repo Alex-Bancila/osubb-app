@@ -1,0 +1,7 @@
+{
+  "title": "Formulare în grupuri",
+  "body": "Dacă ești manager sau responsabil într-un grup, poți crea formulare pentru el și pentru grupurile de sub el, în Administrare, la Formulare. Un formular aparține unui grup și se poate atașa doar în grupul lui și în cele de sub el.",
+  "minimumRole": "recrut",
+  "link": "/administrare/formulare",
+  "linkCapability": "managesAnyGroup"
+}

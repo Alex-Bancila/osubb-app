@@ -95,6 +95,7 @@ jobs:
             order="$(bash scripts/check-migration-order.sh --warn "$last")"
             printf '%s\n' "$order"
             late="$(printf '%s\n' "$order" | sed -n 's/^::warning::\(supabase[^ ]*\) .*/\1/p')"
+            notes="$(git diff --name-only --diff-filter=A "$last..HEAD" -- 'app/release-notes/*.json')"
           else
             since="since the beginning: no Release yet, production is empty"
             commits="$(git rev-list --count HEAD)"
@@ -103,7 +104,40 @@ jobs:
             functions="$(git ls-files supabase/functions | sed -n 's#^supabase/functions/\([^_/][^/]*\)/.*#\1#p' | sort -u)"
             config=""
             late=""
+            notes="$(git ls-files 'app/release-notes/*.json')"
           fi
+
+          # R73: the Release Notes this Release brings, grouped by Minimum
+          # Role, so the reviewer reads their words before approving. Node
+          # reads the files and prints the lines, so no title or body passes
+          # through the shell.
+          release_notes="$(NOTES="$notes" node -e '
+            const fs = require("fs");
+            const roles = [
+              ["recrut", "Everyone (Recrut)"],
+              ["voluntar", "Voluntar and above"],
+              ["activ", "Voluntar Activ and above"],
+              ["vot", "Voluntar cu Drept de Vot and above"],
+              ["bce", "BCE and above"],
+              ["bc", "BC and above"],
+              ["moderator", "Moderator"],
+            ];
+            const files = (process.env.NOTES || "").split("\n").filter(Boolean);
+            if (files.length === 0) {
+              console.log("No Release Notes in this Release.");
+              process.exit(0);
+            }
+            const notes = files.map((file) => JSON.parse(fs.readFileSync(file, "utf8")));
+            const out = [];
+            for (const [role, heading] of roles) {
+              const mine = notes.filter((note) => note.minimumRole === role);
+              if (mine.length === 0) continue;
+              out.push(`#### ${heading}`, "");
+              for (const note of mine) out.push(`- **${note.title}** — ${note.body}`);
+              out.push("");
+            }
+            console.log(out.join("\n").trimEnd());
+          ')"
 
           bullets() { if [ -n "$1" ]; then printf '%s\n' "$1" | sed 's/^/- `/; s/$/`/'; else echo "_none_"; fi; }
           count() { if [ -n "$1" ]; then printf '%s\n' "$1" | wc -l | tr -d ' '; else echo 0; fi; }
@@ -141,6 +175,12 @@ jobs:
               echo
               echo "\`supabase/config.toml\` changed too; function settings such as \`verify_jwt\` may differ."
             fi
+            echo
+            echo "### Release Notes ($(count "$notes"))"
+            echo
+            echo "What Members are shown after this Release, by the lowest Role that sees each note. Reword a note through a docs PR before approving."
+            echo
+            printf '%s\n' "$release_notes"
             echo
             echo "### Before you approve"
             echo
@@ -222,8 +262,18 @@ jobs:
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: supabase functions deploy --project-ref "$PROJECT_REF" --use-api
 
+      # The day this Release's tag will carry, fixed once (R73): the build
+      # stamps the Release Notes it brings with it, and the tag below reuses
+      # it, so a job that crosses midnight UTC cannot make the two differ.
+      - name: Fix the Release date
+        id: day
+        run: echo "release_date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Build with the production variables
         uses: ./.github/actions/build-web
+        env:
+          RELEASE_NOTES_REQUIRE_GIT: "1"
+          RELEASE_NOTES_RELEASE_DATE: ${{ steps.day.outputs.release_date }}
         with:
           supabase-url: ${{ vars.VITE_SUPABASE_URL }}
           supabase-key: ${{ vars.VITE_SUPABASE_ANON_KEY }}
@@ -312,12 +362,15 @@ jobs:
       # Written last, so a tag means every step above passed; the next
       # Release's report counts from it. Releasing the same commit twice in
       # one day finds its tag already there, which is success; a tag of that
-      # name on another commit is not.
+      # name on another commit is not. Its day is the one the build stamped
+      # the Release Notes with.
       - name: Tag the Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_DATE: ${{ steps.day.outputs.release_date }}
         run: |
-          tag="release/$(date -u +%F)-${GITHUB_SHA:0:7}"
+          [ -n "$RELEASE_DATE" ] || { echo "::error::No Release date was fixed before the build."; exit 1; }
+          tag="release/$RELEASE_DATE-${GITHUB_SHA:0:7}"
           if existing="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null)"; then
             if [ "$existing" != "$GITHUB_SHA" ]; then
               echo "::error::Tag $tag already exists on $existing, not on $GITHUB_SHA."

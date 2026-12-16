@@ -31,8 +31,8 @@ The workflow is `.github/workflows/release-production.yml`, two jobs:
    moment; and every `release/*` tag is in the commit's history. A refusal fails the job before anyone is
    asked to approve, and touches nothing — see [When the gate refuses](#when-the-gate-refuses). Then it reads
    **git**, not production: it writes
-   to the run's summary the commit going live, the migration files added and the Edge Functions whose
-   code changed, all counted from the newest `release/*` tag (the first Release lists everything). After
+   to the run's summary the commit going live, the migration files added, the Edge Functions whose
+   code changed and the Release Notes added (R73), all counted from the newest `release/*` tag (the first Release lists everything). After
    a Release that failed before its tag, some of those migrations may already be applied; production's
    own record is the `supabase migration list` that the `release` job prints before it pushes. The report
    also warns when a migration file that was already released has been edited (`db push` never
@@ -60,7 +60,16 @@ The workflow is `.github/workflows/release-production.yml`, two jobs:
 
 1. Open the run and read the **`report`** summary. Is the commit the one you expect? Are the migrations
    the ones you merged? Is there a warning about an edited migration?
-2. **Take a local dump of production** before approving, to your own encrypted disk. The dump is never a
+2. **Read the Release Notes section of the report** (ruling R73). It lists every note file under
+   `app/release-notes/` added since the last Release, grouped by the lowest Role that sees it: after the
+   Release, each Member is shown the ones their Role reaches, once, in **Ce e nou**. Read them as Members
+   will. To reword one, reject this run, change the file in place through a docs PR (never rename a file once it has been
+   released), then start a new Release from the new tip; a note that should not ship is removed the same
+   way. The production build stamps each note with this Release's date, the same day as its tag. Staging
+   and PR previews build with the whole git history too; a preview builds GitHub's merge of the PR into
+   `main`, so its new notes carry that merge commit's time and show with no Release date, under
+   **În curând**.
+3. **Take a local dump of production** before approving, to your own encrypted disk. The dump is never a
    workflow artifact: this repository is public. `supabase db dump` writes the schema only unless told
    otherwise, so take both:
 
@@ -72,7 +81,7 @@ The workflow is `.github/workflows/release-production.yml`, two jobs:
    The pooler URL with its password is in Bitwarden ("Supabase prod – pooler URL"). Delete dumps after
    30 days.
 
-3. Approve in the **Review deployments** banner of the run. Rejecting, or letting it wait, leaves
+4. Approve in the **Review deployments** banner of the run. Rejecting, or letting it wait, leaves
    production untouched.
 
 ## Smoke checks
