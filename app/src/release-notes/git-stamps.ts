@@ -67,18 +67,42 @@ function git(repoRoot: string, args: string[]) {
   });
 }
 
-/** Whether `ancestor` is in `tag`'s history; git exits 1 for "no". */
-function isAncestor(repoRoot: string, ancestor: string, tag: string) {
-  try {
-    git(repoRoot, ['merge-base', '--is-ancestor', ancestor, tag]);
-    return true;
-  } catch (error) {
-    if ((error as { status?: number }).status === 1) return false;
-    throw error;
-  }
+/**
+ * `RELEASE_NOTES_RELEASE_DATE`, the day the production build's own tag will
+ * carry. Unset, empty or blank is none (GitHub Actions passes an unset
+ * variable as `''`); anything else must be a `yyyy-mm-dd` or the build
+ * fails.
+ */
+export function releaseDateFromEnv(env: NodeJS.ProcessEnv): string | null {
+  const value = env.RELEASE_NOTES_RELEASE_DATE?.trim();
+  if (!value) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value))
+    throw new Error(
+      `RELEASE_NOTES_RELEASE_DATE must be a yyyy-mm-dd date, got ${JSON.stringify(env.RELEASE_NOTES_RELEASE_DATE)}.`,
+    );
+  return value;
 }
 
-function readStamps(repoRoot: string, env: NodeJS.ProcessEnv) {
+/**
+ * The date of the oldest `release/<yyyy-mm-dd>-…` tag whose history holds
+ * `sha`, or `null`. One git call per commit. Tags are read by their full
+ * name (`lstrip=2`): `refname:short` turns into `tags/release/…` when a
+ * branch has the same name.
+ */
+function oldestReleaseContaining(repoRoot: string, sha: string) {
+  const dates = git(repoRoot, [
+    'for-each-ref',
+    `--contains=${sha}`,
+    '--sort=creatordate',
+    '--format=%(refname:lstrip=2)',
+    'refs/tags/release/',
+  ])
+    .split(/\r?\n/)
+    .flatMap((tag) => RELEASE_TAG.exec(tag)?.[1] ?? []);
+  return dates.length ? dates.reduce((a, b) => (b < a ? b : a)) : null;
+}
+
+function readStamps(repoRoot: string, releaseDate: string | null) {
   /* A shallow checkout runs `git log` without complaint but shows every note
      added in its one commit, after every tag: no history to stamp from. */
   if (
@@ -103,36 +127,15 @@ function readStamps(repoRoot: string, env: NodeJS.ProcessEnv) {
     ]),
   );
 
-  // Oldest date first; `--sort=creatordate` breaks a tie between two of a day.
-  const tags = git(repoRoot, [
-    'for-each-ref',
-    '--sort=creatordate',
-    '--format=%(refname:short)',
-    'refs/tags/release/*',
-  ])
-    .split(/\r?\n/)
-    .flatMap((tag) => {
-      const date = RELEASE_TAG.exec(tag)?.[1];
-      return date ? [{ tag, date }] : [];
-    })
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  // One walk per add commit, stopped at the oldest tag that contains it.
+  // Several notes often share their add commit: one lookup each.
   const releaseBySha = new Map<string, string | null>();
   const releaseOf = (sha: string) => {
     if (!releaseBySha.has(sha))
-      releaseBySha.set(
-        sha,
-        tags.find(({ tag }) => isAncestor(repoRoot, sha, tag))?.date ?? null,
-      );
+      releaseBySha.set(sha, oldestReleaseContaining(repoRoot, sha));
     return releaseBySha.get(sha) ?? null;
   };
 
-  const releases = assignReleases(
-    adds,
-    releaseOf,
-    env.RELEASE_NOTES_RELEASE_DATE ?? null,
-  );
+  const releases = assignReleases(adds, releaseOf, releaseDate);
   const stamps = new Map<string, GitStamp>();
   for (const [id, { arrived }] of adds)
     stamps.set(id, { arrived, release: releases.get(id) ?? null });
@@ -150,8 +153,10 @@ export function readGitStamps(
   repoRoot: string,
   env: NodeJS.ProcessEnv,
 ): Map<string, GitStamp> {
+  // Checked before git, so a bad date fails the build even without history.
+  const releaseDate = releaseDateFromEnv(env);
   try {
-    return readStamps(repoRoot, env);
+    return readStamps(repoRoot, releaseDate);
   } catch (cause) {
     if (env.RELEASE_NOTES_REQUIRE_GIT === '1')
       throw new Error('Release Notes need the git history (fetch-depth: 0)', {
