@@ -88,7 +88,7 @@ One table, `public.release_note_reads`:
 
 - RLS on in the creating migration; one policy, the Member reads their own row (`auth_is_member()` and `member_id = auth.uid()`). No policy for anyone else: BC reads nothing (decision 11).
 - One command, `public.mark_release_notes_seen(p_through timestamptz)`: `private.require_active_member()`, then upserts the caller's row with `greatest(existing, p_through)`, so an old build open in a second tab never moves the record back. It refuses a `p_through` later than `now() + interval '1 day'` (`PT400 release_note_seen_in_future`), so a bad clock cannot silence every future note. Returns the stored value.
-- The migration inserts a row for every existing profile with `seen_through = '2026-12-04T17:22:22+02:00'` (decision 13), re-runnable (`on conflict do nothing`). Because `seed.sql` must stay re-runnable on staging, the demo seed relies on the same rule and adds nothing.
+- The migration inserts a row for every existing profile with `seen_through = '2026-12-04T17:22:22+02:00'` (decision 13), re-runnable (`on conflict do nothing`). `seed.sql` gives its demo Members the same row, re-runnably (`on conflict do nothing`), so local and staging demo sessions show the first notes.
 - Excluded by name in `live_changes.test.sql` (nothing reads it live) and put on the account's own list in Member Deletion, so the record never holds an account.
 - pgTAP `release_note_reads.test.sql`: own row only; claimless denied; the record never moves back; the future refusal; deleting a Member takes the row; the Member Deletion and grants rosters.
 
