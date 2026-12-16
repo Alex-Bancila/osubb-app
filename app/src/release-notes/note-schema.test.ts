@@ -52,6 +52,9 @@ describe('releaseNoteFileSchema', () => {
     ['an absolute link', { ...full, link: 'https://x.ro' }],
     ['a protocol-relative link', { ...full, link: '//evil' }],
     ['a backslash link', { ...full, link: '/\\evil' }],
+    ['a link with a tab', { ...full, link: '/\t/evil' }],
+    ['a link with a carriage return', { ...full, link: '/\r/evil' }],
+    ['a link with a line break', { ...full, link: '/\n/evil' }],
     ['linkCapability without link', { ...full, link: undefined }],
     ['an unknown key', { ...full, extra: 1 }],
   ])('rejects %s', (_name, value) => {

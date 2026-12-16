@@ -46,10 +46,18 @@ export const releaseNoteFileSchema = z
     title: z.string().trim().min(1).max(80),
     body: z.string().trim().min(1).max(300),
     minimumRole: z.enum(MINIMUM_ROLES),
-    /** An in-app path only: one slash, never `//`. */
+    /**
+     * An in-app path only: one slash, never `//` or `/\`, and no control
+     * character (a URL parser drops a tab or a line break, so `/\t/x` would
+     * become `//x`, another site).
+     */
     link: z
       .string()
-      .regex(/^\/(?![/\\])/, 'link must be an in-app path')
+      .regex(
+        // oxlint-disable-next-line no-control-regex -- refusing them is the point.
+        /^\/(?![/\\])[^\u0000-\u001f\u007f]*$/,
+        'link must be an in-app path',
+      )
       .optional(),
     /** Shown **Vezi** only to a Member who has this capability. */
     linkCapability: z.enum(LINK_CAPABILITIES).optional(),

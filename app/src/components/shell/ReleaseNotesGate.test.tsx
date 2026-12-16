@@ -205,6 +205,23 @@ it('a Voluntar sees only notes their Role reaches, grouped by Release date', asy
   expect((await axe.run(container)).violations).toEqual([]);
 });
 
+it('a Role change while the window is open shows what the new Role reaches', async () => {
+  const { rerender } = show();
+  const dialog = await screen.findByRole('dialog', { name: 'Ce e nou' });
+  expect(
+    within(dialog).queryByText('Raportul Portofoliului Interne'),
+  ).toBeNull();
+  // A promotion to BC reaches the app through a token refresh.
+  member.level = 6;
+  rerender();
+  expect(
+    await within(screen.getByRole('dialog', { name: 'Ce e nou' })).findByText(
+      'Raportul Portofoliului Interne',
+    ),
+  ).toBeVisible();
+  expect(marks()).toEqual([]);
+});
+
 it('Am înțeles marks through the newest unseen note, hidden ones included', async () => {
   const user = userEvent.setup();
   show();

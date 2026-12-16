@@ -42,8 +42,13 @@ function MemberReleaseNotes({ memberLevel }: { memberLevel: number }) {
   const [closed, setClosed] = useState(false);
   // The last window shown. It stays mounted, closed, after a mark moves the
   // record and the decision turns to `none`, so Base UI runs its exit
-  // transition and hands focus back instead of vanishing mid-close.
-  const [shown, setShown] = useState<ShowDecision | null>(null);
+  // transition and hands focus back instead of vanishing mid-close. It keeps
+  // the Role it was chosen for: a Role change while it is open (a token
+  // refresh after a promotion) shows what the new Role reaches, since closing
+  // marks those notes seen too.
+  const [shown, setShown] = useState<
+    (ShowDecision & { memberLevel: number }) | null
+  >(null);
   // The `through` a silent mark was last sent for: once per decision, and a
   // failure is not retried in this load.
   const silentlyMarked = useRef<string | null>(null);
@@ -61,7 +66,11 @@ function MemberReleaseNotes({ memberLevel }: { memberLevel: number }) {
   const adherenceWaits =
     adherence.isPending || (adherence.data != null && !adherence.data.answered);
   const opens = decision.kind === 'show' && !adherenceWaits;
-  if (opens && shown?.through !== decision.through) setShown(decision);
+  if (
+    opens &&
+    (shown?.through !== decision.through || shown.memberLevel !== memberLevel)
+  )
+    setShown({ ...decision, memberLevel });
   if (shown === null) return null;
 
   return (
