@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Capabilities } from '../../lib/capabilities';
-import { formatDate } from '../../lib/format';
 import type { ReleaseGroup } from '../../release-notes/select';
 
 const member = vi.hoisted(() => ({
@@ -81,10 +80,10 @@ it('heads each group with its Release date, or În curând before any Release', 
   const headings = screen.getAllByRole('heading', { level: 3 });
   expect(headings.map((heading) => heading.textContent)).toEqual([
     'În curând',
-    formatDate('2026-12-10'),
+    '10 dec. 2026',
   ]);
   const released = screen.getByRole('region', {
-    name: formatDate('2026-12-10'),
+    name: '10 dec. 2026',
   });
   expect(within(released).getByText('Termenul e obligatoriu')).toBeVisible();
   expect(within(released).getByText('O noutate fără Vezi.')).toBeVisible();

@@ -8,7 +8,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Capabilities } from '../../lib/capabilities';
 import type { MyAdherenceMessage } from '../../queries/adherence-message';
 import type { ReleaseNote } from '../../release-notes/types';
-import { formatDate } from '../../lib/format';
 import { keys } from '../../queries/keys';
 
 /* Newest `arrived` first, as the build writes them. */
@@ -139,7 +138,15 @@ function tree(client: QueryClient) {
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/acasa']}>
           <Routes>
-            <Route path="/acasa" element={<h1>Acasă</h1>} />
+            <Route
+              path="/acasa"
+              element={
+                <>
+                  <h1>Acasă</h1>
+                  <button type="button">Un buton din pagină</button>
+                </>
+              }
+            />
             <Route path="/grupuri" element={<h1>Grupuri</h1>} />
           </Routes>
           <ReleaseNotesGate />
@@ -183,7 +190,7 @@ it('a Voluntar sees only notes their Role reaches, grouped by Release date', asy
     within(dialog)
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent),
-  ).toEqual(['În curând', formatDate('2026-12-10')]);
+  ).toEqual(['În curând', '10 dec. 2026']);
   expect(within(dialog).getByText('Formulare de grup')).toBeVisible();
   expect(
     within(dialog).getByText('Grupurile își pot pune formularele.'),
@@ -355,4 +362,58 @@ it('does nothing for a session that is not an active Member', async () => {
   await settle();
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(db.rpc).not.toHaveBeenCalled();
+});
+
+it('opens with Am înțeles focused', async () => {
+  show();
+  const dialog = await screen.findByRole('dialog', { name: 'Ce e nou' });
+  const understood = within(dialog).getByRole('button', { name: 'Am înțeles' });
+  await waitFor(() => expect(understood).toHaveFocus());
+});
+
+it('closes smoothly after a successful mark, hands focus back and stays closed', async () => {
+  const user = userEvent.setup();
+  const { rerender } = show();
+  const page = screen.getByRole('button', { name: 'Un buton din pagină' });
+  page.focus();
+  const dialog = await screen.findByRole('dialog', { name: 'Ce e nou' });
+  await waitFor(() =>
+    expect(
+      within(dialog).getByRole('button', { name: 'Am înțeles' }),
+    ).toHaveFocus(),
+  );
+  // An exit transition that is still running when the mark lands: jsdom has
+  // none, so Base UI is handed one to wait for.
+  let finish = () => {};
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  Object.defineProperty(Element.prototype, 'getAnimations', {
+    configurable: true,
+    value: () => [{ finished } as unknown as Animation],
+  });
+  try {
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Am înțeles' }),
+    );
+    // The mark landed: the record moved and the decision is now `none`.
+    await waitFor(() => expect(db.seen).toBe('2026-12-16T10:00:00Z'));
+    await settle();
+    // Still mounted, closing: not cut off mid-transition.
+    const popup = document.querySelector('[data-release-notes]');
+    expect(popup).not.toBeNull();
+    expect(popup).toHaveAttribute('data-closed');
+    finish();
+    await waitFor(() =>
+      expect(document.querySelector('[data-release-notes]')).toBeNull(),
+    );
+  } finally {
+    // jsdom has no `getAnimations` of its own.
+    delete (Element.prototype as Partial<Element>).getAnimations;
+  }
+  await waitFor(() => expect(page).toHaveFocus());
+  rerender();
+  await settle();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(marks()).toEqual(['2026-12-16T10:00:00Z']);
 });

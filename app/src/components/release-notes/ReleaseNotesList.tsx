@@ -2,16 +2,19 @@ import { useId } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { useCapabilities } from '../../lib/capabilities';
-import { formatDate } from '../../lib/format';
+import { formatDateWithYear } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import type { ReleaseGroup } from '../../release-notes/select';
 import type { ReleaseNote } from '../../release-notes/types';
 import { SubHeading } from '../layout';
 import { buttonVariants } from '../ui/button';
 
-/** A group's heading: its Release's date, or **În curând** before any Release. */
+/**
+ * A group's heading: its Release's date with the year, since Profil's
+ * Noutăți spans years, or **În curând** before any Release.
+ */
 function releaseHeading(release: string | null): string {
-  return release === null ? 'În curând' : formatDate(release);
+  return release === null ? 'În curând' : formatDateWithYear(release);
 }
 
 /**

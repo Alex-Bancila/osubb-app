@@ -6,7 +6,7 @@ import {
   useMarkReleaseNotesSeen,
   useSeenThrough,
 } from '../../queries/release-notes';
-import { decide } from '../../release-notes/select';
+import { decide, type GateDecision } from '../../release-notes/select';
 import { ReleaseNotesDialog } from '../release-notes/ReleaseNotesDialog';
 
 /**
@@ -33,11 +33,17 @@ export function ReleaseNotesGate() {
   return <MemberReleaseNotes memberLevel={claims.member_level} />;
 }
 
+type ShowDecision = Extract<GateDecision, { kind: 'show' }>;
+
 function MemberReleaseNotes({ memberLevel }: { memberLevel: number }) {
   const adherence = useMyAdherenceMessage();
   const seen = useSeenThrough();
   const { mutate: mark } = useMarkReleaseNotesSeen();
   const [closed, setClosed] = useState(false);
+  // The last window shown. It stays mounted, closed, after a mark moves the
+  // record and the decision turns to `none`, so Base UI runs its exit
+  // transition and hands focus back instead of vanishing mid-close.
+  const [shown, setShown] = useState<ShowDecision | null>(null);
   // The `through` a silent mark was last sent for: once per decision, and a
   // failure is not retried in this load.
   const silentlyMarked = useRef<string | null>(null);
@@ -54,18 +60,19 @@ function MemberReleaseNotes({ memberLevel }: { memberLevel: number }) {
 
   const adherenceWaits =
     adherence.isPending || (adherence.data != null && !adherence.data.answered);
-  if (decision.kind !== 'show' || adherenceWaits) return null;
+  const opens = decision.kind === 'show' && !adherenceWaits;
+  if (opens && shown?.through !== decision.through) setShown(decision);
+  if (shown === null) return null;
 
-  const { through } = decision;
   return (
     <ReleaseNotesDialog
-      groups={decision.groups}
-      open={!closed}
+      groups={shown.groups}
+      open={opens && !closed}
       onClose={() => {
         if (closed) return;
         // Closed at once, whatever the mark's outcome.
         setClosed(true);
-        mark(through);
+        mark(shown.through);
       }}
     />
   );

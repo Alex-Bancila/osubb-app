@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { ReleaseGroup } from '../../release-notes/select';
 import { Button } from '../ui/button';
 import {
@@ -25,6 +26,9 @@ export function ReleaseNotesDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  // Focus starts on Am înțeles rather than the scroller, so Enter closes the
+  // window at once; Tab still reaches the scroller.
+  const understood = useRef<HTMLButtonElement>(null);
   return (
     <Dialog
       open={open}
@@ -34,6 +38,7 @@ export function ReleaseNotesDialog({
     >
       <DialogContent
         data-release-notes=""
+        initialFocus={understood}
         className="grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       >
         <DialogHeader>
@@ -49,7 +54,9 @@ export function ReleaseNotesDialog({
           <ReleaseNotesList groups={groups} onFollow={onClose} />
         </div>
         <DialogFooter>
-          <Button onClick={onClose}>Am înțeles</Button>
+          <Button ref={understood} onClick={onClose}>
+            Am înțeles
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
