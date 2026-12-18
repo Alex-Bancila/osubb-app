@@ -2627,3 +2627,17 @@ update form_instances instance
   from pg_temp.demo_form fixture
  where instance.form_id = fixture.id
    and instance.group_id is null;
+
+-- ---- Release Notes (R73): every demo Member at the 7 December 2026 Release ----
+-- The release_notes migration gives every Member who exists when it runs a
+-- record at that Release (decision 13), but on a fresh database it runs
+-- before this file adds anyone. The demo Members get the same record here,
+-- so a local or staging demo session shows the first notes as production
+-- Members will. Only demo Members: anyone else on staging without a record
+-- is a newcomer the app marks on their first sign-in (decision 4).
+-- Re-runnable: a record a demo session already moved stays.
+insert into public.release_note_reads (member_id, seen_through)
+select profile.id, '2026-12-04T17:22:22+02:00'::timestamptz
+  from public.profiles as profile
+ where profile.email like '%@demo.osubb'
+on conflict (member_id) do nothing;

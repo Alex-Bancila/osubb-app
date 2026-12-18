@@ -471,6 +471,10 @@ _Avoid_: GDPR approval, acceptance, agreement
 The deliberate, human-approved act of carrying `main` into the production environment. Distinct from Promotion, which is a Member moving up a Role.
 _Avoid_: Promote to production, deploy (in the sense of production), push to prod
 
+**Release Note** (Noutate):
+A short note about one change Members would notice, written with the change itself and reaching Members with the Release that carries it (ruling R73, 2026-12-16): a title, one or two plain sentences and, optionally, a **Vezi** link to a screen of the app. Each note names a Minimum Role (Rol minim) and reaches every Member at or above it; a change anyone may use through a Group position is written for every Role, since any Member may hold one. After a Release a Member sees, once, every note they have not yet seen that their Role reaches, together in one **Ce e nou** window grouped by Release date; closing it in any way counts as seen, and the notes stay readable under **Noutăți** in Profil. A Member new to the app sees none until the next Release, and a change of Role brings back no older note.
+_Avoid_: Changelog, patch notes, update announcement, pop-up; Announcement or Notification when a Release Note is meant
+
 ## Term → identifier
 
 Where a term above is not spelled the same way in the schema. Use the Term in prose and Romanian copy; use the identifier in code, migrations, issues, and tests. Read from `supabase/migrations/0001_core_schema.sql` unless noted otherwise.
@@ -504,6 +508,9 @@ Minimum Level → `groups.min_level` · Application Level → `groups.applicatio
 
 **Adherence Message → `adherence_message`, `adherence_message_reads`**:
 One row (`id = 1`) holds the heading, the body, the link and `version`, which moves only when BC asks everyone again (and with a first message); no message is `title` and `body` null. `adherence_message_reads` keeps, per Member, the latest `version` they answered: answered means at least the current one. A Member reads the message only through `my_adherence_message()`, never the table.
+
+**Release Note → `app/release-notes/`, `release_note_reads`**:
+Each note is a file in the repository, not a database row. `release_note_reads` keeps, per Member, the moment on `main` of the newest note they have seen (`seen_through`): seen means every note that reached `main` up to then, whatever its Minimum Role.
 
 **Grupuri preferate → `member_group_unselected`**:
 The table stores the Groups a Member **unticked**, one row each, so no row means preferred. It is written only by `public.set_unselected_groups` and read through `private.group_muted_for(group, member)`, which ignores a row below live level 5, on a locked Group, or where the Member holds a position on the Group's path. `public.my_group_preferences()` is the app's read.

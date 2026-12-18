@@ -177,6 +177,11 @@ insert into privacy_notice_acknowledgements (member_id, notice_version) values
 insert into adherence_message_reads (member_id, version) values
   ('ffffffff-0000-0000-0000-000000000006', 1),
   ('eeeeeeee-0000-0000-0000-000000000156', 1);
+-- R73: the Release Note record is own-row only; the row owned by the
+-- claimless uid exercises the own-row limb of release_note_reads_read.
+insert into release_note_reads (member_id, seen_through) values
+  ('ffffffff-0000-0000-0000-000000000006', '2026-12-04T17:22:22+02:00'),
+  ('eeeeeeee-0000-0000-0000-000000000156', '2026-12-04T17:22:22+02:00');
 -- #826: no migration seeds a Role Evaluation or a candidate; the owner writes
 -- these fixture rows as it writes every other one here (the commands need a
 -- BC session). The candidate owned by the claimless uid exercises the own-row
