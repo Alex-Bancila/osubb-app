@@ -450,6 +450,13 @@ export const keys = {
     status: (viewerId: string | undefined) =>
       ['adherence', 'status', { viewerId }] as const,
   },
+  /* Release Notes (R73): how far the Member has read, one row of their own.
+     Read once per load; a mark writes the stored value straight in. */
+  releaseNotes: {
+    all: ['releaseNotes'] as const,
+    seen: (memberId: string | undefined) =>
+      ['releaseNotes', 'seen', { memberId }] as const,
+  },
   /* Forms (R67): the Forms the viewer may place (Formulare), BC's lock and
      use of each, and one Form with its questions for the editor. One
      `['forms']` prefix, so any Form command or answer refreshes all three.

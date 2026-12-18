@@ -60,6 +60,10 @@ vi.mock('../../queries/push-subscription', () => ({
 vi.mock('./AdherenceMessageGate', () => ({
   AdherenceMessageGate: () => <div data-testid="adherence-message-gate" />,
 }));
+// R73: Ce e nou has its own suite too.
+vi.mock('./ReleaseNotesGate', () => ({
+  ReleaseNotesGate: () => <div data-testid="release-notes-gate" />,
+}));
 
 import AppShell from './AppShell';
 import type { Capabilities } from '../../lib/capabilities';
@@ -373,6 +377,14 @@ describe('AppShell', () => {
     // Outside the page's own area: it is a layer over the whole app.
     const gate = screen.getByTestId('adherence-message-gate');
     expect(screen.getByRole('main')).not.toContainElement(gate);
+  });
+
+  it('mounts Ce e nou after the Adherence Message, over every page (R73)', () => {
+    renderShell();
+    const adherence = screen.getByTestId('adherence-message-gate');
+    const notes = screen.getByTestId('release-notes-gate');
+    expect(screen.getByRole('main')).not.toContainElement(notes);
+    expect(adherence.nextElementSibling).toBe(notes);
   });
 
   it('owns vertical page scrolling in the shared content viewport', () => {

@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-16
 - **Decided in:** the design session of 2026-12-16 (ruling R73), at Alex's request
-- **Status:** design approved in the session; not built.
+- **Status:** design approved in the session; built (#1295 server, PR #1297; #1296 app, PR #1298); not Released.
 - **Amends:** nothing. Adds `CONTEXT.md` §Access **Release Note** and §Term → identifier **Release Note → `app/release-notes/`, `release_note_reads`**. The Privacy Notice does not change (decision 11).
 
 ## The request

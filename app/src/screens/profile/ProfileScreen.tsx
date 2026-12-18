@@ -58,6 +58,7 @@ import EditProfileSheet from './EditProfileSheet';
 import { JoiningSection } from './JoiningSection';
 import { PHONE_HINT, UNIVERSITY_HINT } from './profile-copy';
 import { PushDeviceCard } from './PushDeviceCard';
+import { ReleaseNotesCard } from './ReleaseNotesCard';
 import { PreferredGroupsCard } from './PreferredGroupsCard';
 import { RoleTimeline } from './RoleTimeline';
 import { SignOutDeviceLink } from './SignOutDeviceLink';
@@ -504,6 +505,8 @@ export default function ProfileScreen() {
               {/* The bar under the installed app, per phone; none on a
                   computer. */}
               <BottomBarCard />
+              {/* R73: every Release Note this Role reaches. */}
+              <ReleaseNotesCard />
               {/* The Privacy Notice (#771): always one tap away. */}
               <Panel title="Confidențialitate" flush>
                 <ul className={rowListClass}>

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   formatMonthCount,
   formatDate,
+  formatDateWithYear,
   formatDay,
   formatDayMonthYear,
   formatDayOrNull,
@@ -18,6 +19,13 @@ it.each([
   ['2026-11-12', '12 nov.'],
 ])('formats %s as %s', (iso, expected) => {
   expect(formatDate(iso)).toBe(expected);
+});
+
+it('formats a short date with its year, for a list that spans years', () => {
+  expect(formatDateWithYear('2026-12-16')).toBe('16 dec. 2026');
+  expect(formatDateWithYear('2027-05-03')).toBe('3 mai 2027');
+  expect(formatDateWithYear(null)).toBe('—');
+  expect(formatDateWithYear('2026-02-30')).toBe('—');
 });
 
 it('formats the long date a screen leads with', () => {

@@ -419,15 +419,20 @@ jobs:
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # No token left in .git/config for the build's code to find.
+      # No token left in .git/config for the build's code to find. The whole
+      # history with its tags: the build stamps each Release Note from git
+      # (R73) and refuses a shallow checkout.
       - if: steps.gate.outputs.ok == 'true'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Build with the staging variables
         if: steps.gate.outputs.ok == 'true'
         uses: ./.github/actions/build-web
+        env:
+          RELEASE_NOTES_REQUIRE_GIT: "1"
         with:
           supabase-url: ${{ vars.VITE_SUPABASE_URL }}
           supabase-key: ${{ vars.VITE_SUPABASE_ANON_KEY }}
@@ -471,10 +476,13 @@ jobs:
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # No token left in .git/config for the build's code to find.
+      # No token left in .git/config for the build's code to find. The whole
+      # history with its tags: the build stamps each Release Note from git
+      # (R73) and refuses a shallow checkout.
       - if: steps.gate.outputs.ok == 'true'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       # Staging's values: a preview is this PR's web app talking to staging's
@@ -486,6 +494,8 @@ jobs:
       - name: Build with the staging variables
         if: steps.gate.outputs.ok == 'true'
         uses: ./.github/actions/build-web
+        env:
+          RELEASE_NOTES_REQUIRE_GIT: "1"
         with:
           supabase-url: ${{ vars.VITE_SUPABASE_URL }}
           supabase-key: ${{ vars.VITE_SUPABASE_ANON_KEY }}

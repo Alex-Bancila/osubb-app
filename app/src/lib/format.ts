@@ -95,6 +95,17 @@ export function formatDate(iso: string | null): string {
   }).format(date);
 }
 
+/** `16 dec. 2026` — `formatDate` with the year, for dates a list keeps across years. */
+export function formatDateWithYear(iso: string | null): string {
+  const date = parseLocalDate(iso);
+  if (!date) return '—';
+  return new Intl.DateTimeFormat('ro-RO', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
 /** `miercuri, 26 august 2026` — long form, for the one date a screen leads with. */
 export function formatLongDate(date: Date): string {
   return new Intl.DateTimeFormat('ro-RO', {

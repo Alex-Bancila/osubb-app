@@ -26,6 +26,7 @@ import { decisionsBadgeLabel } from '../../screens/requests/requests-presentatio
 import { FabSlotContext } from '../layout/fab-context';
 import { Badge } from '../ui/badge';
 import { AdherenceMessageGate } from './AdherenceMessageGate';
+import { ReleaseNotesGate } from './ReleaseNotesGate';
 import { TabBar } from './TabBar';
 import {
   ANNOUNCEMENTS_PATH,
@@ -408,6 +409,9 @@ export default function AppShell() {
       {/* R66: BC's message to Voluntari Activi at UBB, over every page until
           it is answered. A dialog, so it draws in its own layer. */}
       <AdherenceMessageGate />
+      {/* R73: Ce e nou, the Release Notes the Member has not seen. Last, so it
+          waits for the Adherence Message and opens only once that is done. */}
+      <ReleaseNotesGate />
     </div>
   );
 }
